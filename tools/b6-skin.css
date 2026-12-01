@@ -1,0 +1,217 @@
+/* ============================================================
+   B6 TEST LOOK — "cool white with blue" (Chris, Dec 1, 2026)
+   One light theme, no day/night. This file is NOT part of the live or preview
+   calculator. tools/make-b6.js adds it to a copy of preview/index.html and
+   writes b6/index.html, which is served at calc.christoclose.com/b6/.
+   Rule from Chris: no accent color that could be mistaken for a DTI zone.
+   Green / yellow / red keep one meaning: good / heads up / over.
+   ============================================================ */
+
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 500; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 600; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-800-normal.woff2) format('woff2'); }
+
+/* ── The palette. Everything that used the theme's colors follows these. ── */
+html body {
+  --bg: #F4F7FB;
+  --surface: #FFFFFF;
+  --surface2: #EEF3F9;
+  --border: #C3CEDD;
+  --text: #13213F;
+  --text-muted: #4F5A73;
+  --text-light: #5B6780;
+  --header-bg: #13213F;     /* lender header stays dark until the lender side is redone (Stage 2) */
+  --gauge-track: #DCE4EF;
+  --navy: #13213F;
+  --navy-light: #22386B;
+  --teal: #1F5FBF;          /* the one accent: blue (buttons, links, slider line) */
+  --yellow: #9CD3FF;        /* was gold. Light blue now, so nothing looks like the DTI "yellow" zone */
+  --yellow-dark: #6DB8F2;
+  --green: #17803F;         /* text green, dark enough to read on white */
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 2px 8px rgba(19,33,63,0.08);
+  --shadow-lg: 0 6px 24px rgba(19,33,63,0.14);
+  --b6-ink: #13213F;
+  --b6-blue: #1F5FBF;
+  --b6-sky: #9CD3FF;
+  --b6-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #F4F7FB;
+  color: #13213F;
+}
+html body button, html body input, html body select, html body textarea { font-family: inherit; }
+
+/* One look for everyone: the night/day button is gone on this page */
+#mode-toggle { display: none !important; }
+#help-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; background: var(--b6-ink) !important; color: #fff !important; }
+
+/* ── Client header: light, no color band ── */
+.client-banner-wrap { background: var(--bg) !important; padding-top: 24px !important; }
+.client-banner-wrap > img { border-color: var(--b6-blue) !important; }
+.client-banner-wrap > div { color: var(--text-muted) !important; text-shadow: none !important; }
+.client-banner-wrap > div:nth-of-type(1) { font-family: 'DM Sans', sans-serif !important; font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.14em !important; color: var(--b6-blue) !important; }
+.client-banner-wrap > div:nth-of-type(2) { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
+.client-banner-wrap > div:nth-of-type(3) { color: var(--b6-ink) !important; font-weight: 600; }
+.client-banner-wrap a { border-radius: 999px !important; font-weight: 700; }
+.client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; }
+#help-btn-top { background: #FFFFFF !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
+
+/* ── The DTI section: a white panel with dark text (the bar itself works exactly as before) ── */
+#client-thermo-section, #client-thermo-section.is-sticky {
+  background: #FFFFFF !important;
+  border-top: 1.5px solid var(--border) !important;
+  border-bottom: 1.5px solid var(--border) !important;
+}
+#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(19,33,63,0.14) !important; }
+#client-thermo-section > div > div:first-child > div[style*="width:1px"] { background: var(--border) !important; }
+#client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
+#client-front-dti, #client-back-dti,
+#client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
+#client-thermo-track { background: var(--gauge-track) !important; height: 10px !important; border-radius: 5px !important; }
+#client-warn-tick, #client-max-tick { background: var(--b6-ink) !important; opacity: 0.6; }
+#client-compact-grid { border-top-color: var(--border) !important; }
+#client-compact-grid > div { color: var(--text-muted) !important; }
+#client-compact-grid > div > span:last-child:not(:first-child) { color: var(--b6-ink) !important; }
+#client-compact-grid > div > span:first-child { color: var(--text-muted) !important; }
+#cbr-shortfall-row > span { color: #c0392b !important; }
+#cbr-rental-detail-row, #cbr-ufmip-note, #cbr-no-pmi-row { color: var(--text-muted) !important; }
+/* The total: the light blue payment box */
+#client-housing-total-row {
+  background: var(--b6-sky) !important; color: var(--b6-ink) !important;
+  border-top: none !important; border-radius: 10px; margin-top: 6px !important; padding: 7px 12px !important; align-items: center !important;
+}
+#client-housing-label, #client-housing-total,
+#client-thermo-section.is-sticky #client-housing-label, #client-thermo-section.is-sticky #client-housing-total { color: var(--b6-ink) !important; }
+#client-housing-total { font-family: var(--b6-display); font-size: 18px !important; }
+/* The status message keeps its green / yellow / red when the section is pinned: make-b6.js removes the old white-on-navy rule for it */
+
+/* ── Type: Bricolage for titles and the big numbers ── */
+.client-val-text, .slider-block-val, .chip-val, .tax-ins-val, .lender-part-title, .client-house-v,
+#client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3 { font-family: var(--b6-display); }
+.ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
+
+/* ── Shapes: rounder, and the main buttons are pills ── */
+#client-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn),
+.client-house-btns button { border-radius: 999px !important; }
+#client-onboard-card { border-radius: 22px !important; }
+
+/* A small tag so nobody mistakes this page for the real calculator */
+.app-version::after { content: ' \00b7  B6 test look'; }
+
+/* ============================================================
+   LAYOUT — the B6 drawing: white cards on the cool white page.
+   No words, numbers or buttons are added or removed. Only where things sit and how big they are.
+   ============================================================ */
+
+/* ── The DTI bar: three zones (good / heads up / over) and a marker where the client is.
+      The marker sits at the same spot the old colored fill ended. make-b6.js copies the two limit
+      positions from the page's own marks into --b6-warn and --b6-max. ── */
+#client-thermo-track, #client-thermo-section.is-sticky #client-thermo-track {
+  --zg: #27ae60; --zy: #f5b041; --zr: #e74c3c;
+  overflow: visible !important;
+  background: linear-gradient(90deg,
+    var(--zg) 0 calc(var(--b6-warn, 78%) - 1.5px), #fff 0 calc(var(--b6-warn, 78%) + 1.5px),
+    var(--zy) 0 calc(var(--b6-max, 91%) - 1.5px),  #fff 0 calc(var(--b6-max, 91%) + 1.5px),
+    var(--zr) 0 100%) !important;
+}
+#client-warn-tick, #client-max-tick { display: none !important; }
+#client-thermo-fill { background: transparent !important; position: relative; max-width: 100%; border-radius: 0 !important; }
+#client-thermo-fill::after {
+  content: ''; position: absolute; right: -4px; top: -5px; bottom: -5px; width: 8px; border-radius: 4px;
+  background: var(--b6-ink); box-shadow: 0 0 0 2.5px #fff;
+}
+/* The message under the bar stays steady so it is always readable (the marker still pulses near the limit) */
+#client-status-badge.thermo-warn, #client-status-badge.thermo-over { animation: none !important; }
+
+/* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
+#client-thermo-section:not(.is-sticky) { background: transparent !important; border: none !important; }
+#client-thermo-section:not(.is-sticky) > div {
+  display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important;
+}
+#client-thermo-section:not(.is-sticky) > div::before {
+  content: ''; grid-row: 1 / 4; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow);
+}
+#client-thermo-section:not(.is-sticky) > div > * { grid-column: 1; position: relative; }
+/* row 1: the two DTI numbers. Back-end is the big one. */
+#client-thermo-section:not(.is-sticky) > div > div:first-child {
+  grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important;
+  gap: 12px !important; margin: 0 !important; padding: 20px 22px 0;
+}
+#client-thermo-section:not(.is-sticky) > div > div:first-child > div[style*="width:1px"] { display: none !important; }
+#client-thermo-section:not(.is-sticky) > div > div:first-child > div { flex-direction: column; gap: 4px !important; }
+#client-thermo-section:not(.is-sticky) > div > div:first-child > div:first-child { align-items: flex-end !important; padding-bottom: 4px; }
+#client-thermo-section:not(.is-sticky) > div > div:first-child > div:last-child { align-items: flex-start !important; }
+#client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
+#client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px) !important; line-height: 1; letter-spacing: -0.02em; }
+#client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px) !important; line-height: 1; }
+/* row 2: the bar */
+#client-thermo-section:not(.is-sticky) #client-thermo-track { grid-row: 2; height: 14px !important; border-radius: 7px !important; margin: 18px 22px 0 !important; }
+#client-thermo-section:not(.is-sticky) #client-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px #fff; }
+/* row 3: the message */
+#client-thermo-section:not(.is-sticky) #client-status-badge { grid-row: 3; margin: 16px 22px 20px; font-size: 13px !important; padding: 7px 12px !important; }
+/* row 4: payment box first, then the tiles */
+#client-thermo-section:not(.is-sticky) #client-compact-grid { grid-row: 4; margin-top: 14px; border-top: none !important; padding-top: 0 !important; gap: 10px !important; }
+#client-thermo-section:not(.is-sticky) #client-housing-total-row {
+  order: -1; margin: 0 0 4px !important; padding: 18px 22px !important; border-radius: 22px; gap: 12px;
+}
+#client-thermo-section:not(.is-sticky) #client-housing-label { font-family: 'DM Sans', sans-serif; font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em !important; text-transform: uppercase; line-height: 1.35; }
+#client-thermo-section:not(.is-sticky) #client-housing-total { font-size: clamp(30px, 9.5vw, 38px) !important; line-height: 1; letter-spacing: -0.02em; }
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) {
+  flex-direction: column; align-items: flex-start !important; justify-content: flex-start !important; gap: 3px !important;
+  background: #fff; border-radius: 16px; padding: 12px 16px !important; font-size: 13px !important; font-weight: 600; box-shadow: var(--shadow);
+}
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:first-child { flex: none !important; max-width: 100%; }
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-family: var(--b6-display); font-size: 21px; font-weight: 800 !important; line-height: 1.15; }
+#client-thermo-section:not(.is-sticky) #cbr-rental-detail-row,
+#client-thermo-section:not(.is-sticky) #cbr-ufmip-note,
+#client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 12px !important; padding: 0 6px !important; }
+
+/* ── Once pinned to the top while scrolling: the same information, small ── */
+#client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
+
+/* ── Everything below: each control is its own card ── */
+#client-sliders-section { padding: 0 16px 8px !important; }
+#client-sliders-section > div {
+  border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow);
+}
+.client-house.on { margin: 0 16px; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
+#client-sliders-section + div { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
+
+/* The "based on" strip sits straight on the page, no rules above and below */
+#client-thermo-spacer + div { border: none !important; padding: 26px 16px 22px !important; }
+
+/* ── Sliders: light track, blue fill, white handle with a blue ring (same size to grab as before) ── */
+input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, #2F7DE1 calc(14px + (100% - 28px) * var(--fill, 0)), #DCE4EF calc(14px + (100% - 28px) * var(--fill, 0)));
+}
+input[type="range"]::-webkit-slider-thumb { background: #fff; border: 4px solid #2F7DE1; box-shadow: 0 2px 6px rgba(19,33,63,0.25); }
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(47,125,225,0.35); }
+input[type="range"]::-moz-range-track { background: #DCE4EF; }
+input[type="range"]::-moz-range-progress { background: #2F7DE1; }
+input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7DE1; box-shadow: 0 2px 6px rgba(19,33,63,0.25); }
+
+/* "No mortgage insurance" stays green */
+#cbr-no-pmi-row > span { color: #17803F !important; }
+
+/* The tax lookup button: white with a blue outline (its old tint was teal, too close to the DTI green) */
+#tax-lookup-toggle:not(.open) { background: #fff !important; border-color: var(--b6-blue) !important; color: var(--b6-ink) !important; }
+#tax-lookup-toggle { padding: 11px 14px !important; font-size: 13.5px !important; }
+
+/* Near or over the limit, the marker gets a soft ring in that zone's color instead of fading in and out */
+#client-thermo-fill.thermo-warn, #client-thermo-fill.thermo-over { animation: none !important; }
+#client-thermo-fill.thermo-warn::after { animation: b6-ring-warn 1.8s ease-in-out infinite; }
+#client-thermo-fill.thermo-over::after { animation: b6-ring-over 0.9s ease-in-out infinite; }
+@keyframes b6-ring-warn { 0%,100% { box-shadow: 0 0 0 3px #fff, 0 0 0 3px rgba(245,176,65,0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(245,176,65,0.6); } }
+@keyframes b6-ring-over { 0%,100% { box-shadow: 0 0 0 3px #fff, 0 0 0 3px rgba(231,76,60,0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(231,76,60,0.6); } }
+@media (prefers-reduced-motion: reduce) { #client-thermo-fill::after { animation: none !important; } }
+
+/* Tile labels wrap on narrow phones instead of being cut off */
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:first-child { white-space: normal !important; overflow: visible !important; line-height: 1.25; }
+
+/* Type-your-own-number boxes use the full width of their row */
+.override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }

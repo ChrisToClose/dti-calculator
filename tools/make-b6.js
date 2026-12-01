@@ -1,0 +1,79 @@
+/* ============================================================
+   Builds the B6 test page (Chris, Dec 1, 2026).
+
+     node tools/make-b6.js
+
+   Takes preview/index.html exactly as it is, adds the B6 look (tools/b6-skin.css)
+   and switches night mode off, and writes b6/index.html. That page is served at
+   calc.christoclose.com/b6/ — a place to try the new look with real links.
+   It never changes preview/index.html or index.html, and nothing links to it.
+   Run it again whenever the preview page changes, so the test page stays current.
+   ============================================================ */
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const src = fs.readFileSync(path.join(ROOT, 'preview', 'index.html'), 'utf8');
+const skin = fs.readFileSync(path.join(__dirname, 'b6-skin.css'), 'utf8');
+
+function once(s, anchor) {
+  const n = s.split(anchor).length - 1;
+  if (n !== 1) throw new Error(`make-b6: expected "${anchor}" once in preview/index.html, found ${n}`);
+}
+
+let out = src;
+
+// 1. The look goes last in <head>, so it wins over the page's own styles
+once(out, '</head>');
+out = out.replace('</head>', () => `<meta name="robots" content="noindex, nofollow">
+<link rel="preload" href="/dti-calculator/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/dti-calculator/fonts/dm-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/dti-calculator/fonts/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style id="b6-skin">
+${skin}</style>
+</head>`);
+
+// 2. A banner like the preview one, so this page is never mistaken for the real calculator
+const previewBanner = '<div id="preview-banner"';
+once(out, previewBanner);
+out = out.replace(previewBanner, () => `<div id="b6-banner" style="background:#13213F;color:#fff;font:700 13px/1.4 'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-align:center;padding:8px 12px;">
+  B6 TEST LOOK &mdash; not the live calculator. Don't send this link to clients.
+</div>
+` + previewBanner);
+
+// 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
+const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
+  background: rgba(255,255,255,0.12) !important;
+  color: #fff !important;
+}
+`;
+once(out, stickyBadge);
+out = out.replace(stickyBadge, '');
+
+// 4. One light look: night mode is switched off on this page
+once(out, '</body>');
+out = out.replace('</body>', () => `<script id="b6-boot">
+/* B6 test look: one light theme for everyone. It is always "day" here, and the night/day button is hidden. */
+isDayTime = function(){ return true; };
+applyMode(false);
+/* The DTI bar is drawn as three zones. Copy the two limit positions the page already works out
+   (its "heads up" mark and its "limit" mark) so the zones change color at exactly those spots. */
+(function(){
+  var track = document.getElementById('client-thermo-track');
+  var warn = document.getElementById('client-warn-tick'), max = document.getElementById('client-max-tick');
+  if (!track || !warn || !max || !window.MutationObserver) return;
+  function sync(){
+    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
+    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+  }
+  var mo = new MutationObserver(sync);
+  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
+  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
+  sync();
+})();
+</script>
+</body>`);
+
+fs.mkdirSync(path.join(ROOT, 'b6'), { recursive: true });
+fs.writeFileSync(path.join(ROOT, 'b6', 'index.html'), out);
+const v = (src.match(/version:\s*'([0-9.]+)'/) || [])[1];
+console.log(`b6/index.html written from preview v${v} (${out.length - src.length} characters added)`);
