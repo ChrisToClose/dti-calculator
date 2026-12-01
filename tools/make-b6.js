@@ -86,6 +86,24 @@ applyMode(false);
   if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
   fix();
 })();
+/* The income-and-debts strip. It gets a name the B6 styles can find, and on wide screens it moves into
+   the DTI card (left column, always in view). On narrow screens it goes back to its usual spot. */
+(function(){
+  var spacer = document.getElementById('client-thermo-spacer'), sec = document.getElementById('client-thermo-section');
+  var grid = document.getElementById('client-compact-grid'), chips = document.getElementById('client-chips');
+  if (!spacer || !sec || !grid || !chips) return;
+  var basis = chips.parentNode, inner = grid.parentNode, home = spacer.parentNode;
+  if (basis.parentNode !== home) return;
+  basis.classList.add('b6-basis');
+  if (!window.matchMedia) return;
+  var wide = window.matchMedia('(min-width: 1000px)');
+  function place(){
+    if (wide.matches) { if (basis.parentNode !== inner) inner.insertBefore(basis, grid); }
+    else if (basis.parentNode !== home) home.insertBefore(basis, spacer.nextSibling);
+  }
+  if (wide.addEventListener) wide.addEventListener('change', place); else if (wide.addListener) wide.addListener(place);
+  place();
+})();
 </script>
 </body>`);
 
