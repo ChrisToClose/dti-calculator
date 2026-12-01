@@ -301,6 +301,16 @@ async function post(env, path, body) {
     const rec2 = JSON.parse(env.LOOKUP_KV.m.get('link:' + r2.body.id));
     check('co-borrower name (nm2) is stored with the link, max 40 characters', r2.status === 200 && rec2.p.nm2 && rec2.p.nm2.startsWith('Mike') && rec2.p.nm2.length === 40, JSON.stringify(rec2.p.nm2));
   }
+  {  /* lender address (Dec 1, 2026): ad (the house's address) is kept, capped at 120 characters */
+    const addr = '456 Oak Ave, St. Petersburg, FL';
+    const r3 = await post(env, '/link-create', { params: Object.assign({}, P, { ad: addr }), pin: 'correct horse 42' });
+    const rec3 = JSON.parse(env.LOOKUP_KV.m.get('link:' + r3.body.id));
+    const back = await post(env, '/link-get', { id: r3.body.id });
+    check('property address (ad) is stored with the link and comes back when the link is read', r3.status === 200 && rec3.p.ad === addr && back.body.params.ad === addr, JSON.stringify(rec3.p.ad));
+    const r4 = await post(env, '/link-create', { params: Object.assign({}, P, { ad: '9 ' + 'Long '.repeat(60) + 'Rd' }), pin: 'correct horse 42' });
+    const rec4 = JSON.parse(env.LOOKUP_KV.m.get('link:' + r4.body.id));
+    check('property address (ad) is cut at 120 characters', r4.status === 200 && !!rec4.p.ad && rec4.p.ad.length === 120, String(rec4.p.ad && rec4.p.ad.length));
+  }
   r = await post(env, '/link-get', { id: 'Nope123456' });
   check('unknown/expired link → "expired"', r.status === 404 && r.body.error === 'expired');
   r = await post(env, '/link-get', { id: '../../etc' });
