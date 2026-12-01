@@ -70,6 +70,22 @@ applyMode(false);
   mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
   sync();
 })();
+/* Wide screens show two columns, and the numbers column stays in view by itself.
+   So the page's own "pin the DTI section to the top" step is undone there the moment it happens.
+   Going back to a narrow window puts the pin back if the page still thinks it is pinned. */
+(function(){
+  var sec = document.getElementById('client-thermo-section'), spacer = document.getElementById('client-thermo-spacer');
+  if (!sec || !spacer || !window.matchMedia || !window.MutationObserver) return;
+  var wide = window.matchMedia('(min-width: 1000px)');
+  function fix(){
+    var pinnedInside = parseFloat(spacer.style.height) > 0;
+    if (wide.matches) { if (sec.classList.contains('is-sticky')) sec.classList.remove('is-sticky'); }
+    else if (pinnedInside && !sec.classList.contains('is-sticky')) sec.classList.add('is-sticky');
+  }
+  new MutationObserver(fix).observe(sec, { attributes: true, attributeFilter: ['class'] });
+  if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
+  fix();
+})();
 </script>
 </body>`);
 
