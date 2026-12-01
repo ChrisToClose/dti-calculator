@@ -489,6 +489,37 @@ body.dark-mode .lender-part-title { color: #fff; }
 .req-tag { display: inline-block; margin-left: 2px; padding: 2px 7px; border-radius: 20px; background: var(--amber); color: #1B3A6B; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
 .req-tag.done { display: none; }
 .req-msg { font-size: 12px; color: var(--red); font-weight: 600; margin: 4px 0 8px; }
+/* LENDER-ADDR (Chris, Dec 1, 2026): an optional specific house on the lender screen, and the
+   "home you're looking at" strip on the client screen. Colors come from the theme, so day and night both work. */
+.house-box { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 14px; background: var(--surface2); }
+.house-box input[type="text"] { width: 100%; height: 42px; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 0 12px; background: var(--surface); color: var(--text); font-size: 16px; font-family: inherit; }
+.house-row { display: flex; gap: 8px; margin-top: 8px; }
+.house-row > * { flex: 1; min-width: 0; }
+.house-btn { width: 100%; min-height: 42px; margin-top: 8px; padding: 6px 10px; border: 1.5px solid var(--teal); border-radius: var(--radius-sm); background: var(--teal); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
+.house-btn.ghost { background: none; border-color: var(--border); color: var(--text); }
+.house-btn:disabled { opacity: .7; cursor: default; }
+.house-status { font-size: 12px; margin-top: 8px; color: var(--text-muted); line-height: 1.5; }
+.house-suggest { position: absolute; left: 0; right: 0; top: 44px; z-index: 50; background: var(--surface); border: 1.5px solid var(--teal); border-radius: var(--radius-sm); box-shadow: 0 6px 20px rgba(0,0,0,0.18); overflow: hidden; }
+.house-suggest button { display: block; width: 100%; text-align: left; padding: 10px 12px; background: none; border: none; border-bottom: 1px solid var(--border); cursor: pointer; font-family: inherit; }
+.house-confirm { margin-top: 10px; padding: 12px; background: #fff8e1; border: 1.5px solid #f59e0b; border-radius: var(--radius-sm); color: #1B3A6B; font-size: 13px; line-height: 1.5; }
+.house-result { margin-top: 10px; padding: 12px; border: 1.5px solid #22c55e; border-radius: var(--radius-sm); background: var(--surface); }
+.house-result-title { font-size: 12px; font-weight: 700; color: #15803d; text-transform: uppercase; letter-spacing: .04em; }
+body.dark-mode .house-result-title { color: #4ade80; }   /* the darker green is hard to read on navy */
+.house-result-address { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 4px; overflow-wrap: anywhere; }
+.house-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 12px; }
+.house-facts .k { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 700; }
+.house-facts .v { font-size: 15px; font-weight: 800; color: var(--text); }
+.house-pick { display: flex; gap: 10px; align-items: flex-start; padding: 10px; margin-top: 6px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; line-height: 1.45; color: var(--text); }
+.house-pick.on { border-color: var(--teal); background: var(--surface2); }
+.house-pick input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--teal); }
+.house-pick small { display: block; font-size: 11.5px; color: var(--text-muted); }
+.client-house { display: none; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.client-house.on { display: flex; }
+.client-house-main { flex: 1 1 170px; min-width: 0; }
+.client-house-k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+.client-house-v { font-size: 15px; font-weight: 800; color: var(--text); overflow-wrap: anywhere; line-height: 1.35; margin-top: 2px; }
+.client-house-btns { display: flex; gap: 8px; flex: none; }
+.client-house-btns button { height: 44px; padding: 0 14px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: none; color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
 /* My Clients (Nov 16, 2026) */
 .mc-count { font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: .04em; }
 .mc-list { display: flex; flex-direction: column; gap: 8px; }
@@ -1613,6 +1644,46 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
           </span>
         </div>
 
+        <!-- LENDER-ADDR (Chris, Dec 1, 2026): optional. If he already knows the house, he loads its address here.
+             It travels in the client link (ad), and the client opens the link with that home's address and tax filled in. -->
+        <div class="house-box" id="house-box">
+          <div class="label-row"><span class="field-label">Property Address <span style="font-weight:600;color:var(--text-muted);text-transform:none;letter-spacing:0;">(optional)</span></span></div>
+          <div class="field-hint" style="margin:0 0 8px;">Know the house? Load it here and the client&rsquo;s link opens with this address and its tax already filled in. No house yet? Skip this.</div>
+          <div style="position:relative;">
+            <input type="text" id="house-street" placeholder="Street address (start typing)" autocomplete="off" maxlength="80" aria-label="Property street address">
+            <div class="house-suggest" id="house-suggest" role="listbox" style="display:none;"></div>
+          </div>
+          <div class="house-row">
+            <input type="text" id="house-city" placeholder="City" maxlength="40" aria-label="Property city">
+            <input type="text" id="house-unit" placeholder="Unit # (optional)" maxlength="12" aria-label="Property unit number">
+          </div>
+          <button type="button" class="house-btn" id="house-lookup-btn">Pull Tax Record</button>
+          <div class="house-status" id="house-status" style="display:none;"></div>
+          <div class="house-confirm" id="house-confirm" style="display:none;">
+            <div style="font-weight:800;">Is this the right property?</div>
+            <div id="house-confirm-found" style="font-weight:800;margin-top:6px;"></div>
+            <div id="house-confirm-reason" style="font-size:11px;color:#92400e;margin-top:4px;"></div>
+            <div class="house-row">
+              <button type="button" class="house-btn" id="house-confirm-yes" style="background:#1B3A6B;border-color:#1B3A6B;">Yes, use this property</button>
+              <button type="button" class="house-btn ghost" id="house-confirm-no" style="background:#fff;color:#92400e;border-color:#f59e0b;">No, I&rsquo;ll fix the address</button>
+            </div>
+          </div>
+          <div class="house-result" id="house-result" style="display:none;">
+            <div class="house-result-title">Tax Record Found</div>
+            <div class="house-result-address" id="house-result-address"></div>
+            <div class="house-facts">
+              <div><div class="k">Annual tax</div><div class="v" id="house-fact-tax"></div></div>
+              <div><div class="k">Tax year</div><div class="v" id="house-fact-year"></div></div>
+              <div><div class="k">Assessed</div><div class="v" id="house-fact-assessed"></div></div>
+            </div>
+            <div class="label-row"><span class="field-label">Which tax number goes in this client&rsquo;s payment?</span> <span class="req-tag" id="house-pick-req">Required</span></div>
+            <label class="house-pick" id="house-pick-est-row"><input type="radio" name="house-pick" id="house-pick-est" value="est"><span><b>Calculator&rsquo;s estimate at this price:</b> <span id="house-pick-est-val"></span><small>What a new owner would likely pay after the sale.</small></span></label>
+            <label class="house-pick" id="house-pick-bill-row"><input type="radio" name="house-pick" id="house-pick-bill" value="bill"><span><b>Current owner&rsquo;s bill:</b> <span id="house-pick-bill-val"></span><small>What the owner pays today. Taxes reset after a sale, so the buyer&rsquo;s bill is often higher.</small></span></label>
+            <div class="house-status" id="house-pick-custom" style="display:none;"></div>
+            <button type="button" class="house-btn ghost" id="house-remove">Remove This Address</button>
+          </div>
+        </div>
+
         <div class="location-tabs">
           <button class="loc-tab active" data-tab="zip">ZIP Code</button>
           <button class="loc-tab" data-tab="county">County</button>
@@ -2130,6 +2201,18 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
       <div id="client-chips" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;"></div>
       <div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
     </div>
+    <!-- LENDER-ADDR: the home this scenario is for — from Chris's link, or from the client's own tax lookup.
+         Change opens the tax lookup; Remove goes back to no address and the estimated tax. The price never moves. -->
+    <div class="client-house" id="client-house">
+      <div class="client-house-main">
+        <div class="client-house-k">The home you&rsquo;re looking at</div>
+        <div class="client-house-v" id="client-house-text"></div>
+      </div>
+      <div class="client-house-btns">
+        <button type="button" id="client-house-change">Change</button>
+        <button type="button" id="client-house-remove">Remove</button>
+      </div>
+    </div>
     <div id="client-sliders-section" style="padding:0 0 8px;">
 
       <div style="padding:16px;background:var(--surface);border-bottom:1px solid var(--border);">
@@ -2552,7 +2635,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.56.0',
+  version: '8.57.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -2978,6 +3061,9 @@ var S = {
   priceTouched:false, downTouched:false,   /* LENDER SPLIT: Chris must set both himself before a link can be made */
   clientName:'',
   coBorrowerName:'',
+  /* LENDER-ADDR: the optional specific house. houseTax = the county record that was pulled for it;
+     houseTaxPick = 'est' once Chris chooses the estimate (choosing the owner's bill shows as the tax amount itself). */
+  houseAddress:'', houseTax:null, houseTaxPick:null,
 };
 
 var watermarkTimer=null, watermarkActive=false;
@@ -3108,7 +3194,9 @@ async function lookupRealieAddress() {
       resultCard.style.display = 'block';
 
       // ── ADDR-FILL: the same address goes into "Property Address" in the Save section ──
-      fillSaveAddress(saveAddressText({ street: address, unit: unit, city: city, state: state, county: data.county || county }, data));
+      var houseText = saveAddressText({ street: address, unit: unit, city: city, state: state, county: data.county || county }, data);
+      fillSaveAddress(houseText);
+      setClientHouse(houseText);   /* LENDER-ADDR: the strip at the top now shows this home */
 
       statusEl.style.color = guidanceOnly ? 'var(--text-muted)' : '#16a34a';
       statusEl.textContent = guidanceOnly
@@ -3212,6 +3300,45 @@ function fillSaveAddress(text) {
   el.value = text;
   saveAddressAutoFilled = text;
 }
+
+/* LENDER-ADDR: the "home you're looking at" strip on the client screen. The address comes from Chris's
+   link (ad) or from the client's own tax lookup, and it is what Share and the PDF's QR code carry on. */
+var clientHouse = { text: '' };
+function setClientHouse(text){
+  text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  clientHouse.text = text;
+  var box = document.getElementById('client-house'), t = document.getElementById('client-house-text');
+  if (!box || !t) return;
+  t.textContent = text;
+  box.classList.toggle('on', !!text);
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var change = document.getElementById('client-house-change'), remove = document.getElementById('client-house-remove');
+  if (!change || !remove) return;
+  /* Change: open the tax lookup, ready for a different address */
+  change.addEventListener('click', function(){
+    var panel = document.getElementById('tax-lookup-panel');
+    if (panel && panel.style.display === 'none') toggleTaxLookup();
+    ['realie-address', 'realie-city', 'realie-unit'].forEach(function(id){ var e = document.getElementById(id); if (e) e.value = ''; });
+    var a = document.getElementById('realie-address');
+    if (a) { try { a.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} a.focus(); }
+  });
+  /* Remove: no address, and the tax goes back to the estimate for this price. The price is not touched. */
+  remove.addEventListener('click', function(){
+    setClientHouse('');
+    var sa = document.getElementById('save-address');
+    if (sa && saveAddressAutoFilled && sa.value.trim() === saveAddressAutoFilled) sa.value = '';
+    saveAddressAutoFilled = '';
+    ['realie-result-card', 'realie-guidance', 'tax-confirm-box', 'realie-new-construction-warning', 'realie-homestead-info'].forEach(function(id){
+      var e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
+    taxPendingApply = null; realiePendingAnnual = null; realieUsing = false;
+    var st = document.getElementById('realie-status');
+    if (st) { st.style.display = 'block'; st.style.color = 'var(--text-muted)'; st.textContent = 'Address removed. Your payment is back to the estimate for this price.'; }
+    var clear = document.getElementById('client-tax-override-clear');
+    if (clear) clear.click();
+  });
+});
 
 /* ADDR1: Google address autocomplete in the tax lookup.
    Suggestions come through the Worker (the Google key never touches this page). Picking one
@@ -3663,7 +3790,7 @@ function paintRequired(){
   if (S.downTouched)  { var m2 = document.getElementById('down-required-msg');  if (m2) m2.remove(); }
 }
 function refreshAll() {
-  try { return refreshAllInner(); } finally { paintSliders(); paintRequired(); }
+  try { return refreshAllInner(); } finally { paintSliders(); paintRequired(); paintHouse(); }
 }
 function refreshAllInner() {
   var price=S.purchasePrice, downAmt=Math.round(price*(S.downPct/100));
@@ -4353,9 +4480,210 @@ function buildClientUrl(){
   if (S.rentalActive)                         { p.ren = '1'; if(S.grossRent > 0) p.grn = S.grossRent; if(S.departingPitia > 0) p.pit = S.departingPitia; }
   if (S.clientName)                            p.nm  = S.clientName;
   if (S.coBorrowerName)                        p.nm2 = S.coBorrowerName;
+  if (S.houseAddress)                          p.ad  = S.houseAddress;   /* LENDER-ADDR: the specific house, if he loaded one */
 
   return base+'?client=1&'+new URLSearchParams(p).toString();
 }
+
+/* ============================================================
+   SECTION: LENDER-ADDR — an optional specific house (Chris, Dec 1, 2026)
+   "If I already know a property address, I should be able to have that address loaded in."
+   He types the address in step 6 and pulls its county tax record (the same lookup the client has).
+   He then picks which tax number goes in the client's payment — the calculator's estimate at this
+   price, or what the current owner pays today — and a link can't be made until he has picked.
+   The address travels in the link as "ad"; the tax travels the way it always has ("tax", only when
+   it isn't the estimate). Nothing here changes the math.
+   ============================================================ */
+var HOUSE = { busy: false, pending: null, seq: 0, timer: null, session: null };
+function houseEl(id){ return document.getElementById(id); }
+function houseStatus(text, color){
+  var el = houseEl('house-status'); if (!el) return;
+  el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; el.style.color = color || 'var(--text-muted)';
+}
+function houseBillMonthly(){ return S.houseTax ? Math.round((S.houseTax.annual / 12) * 100) / 100 : null; }
+/* What the payment would use with no typed tax amount: the county estimate at today's price. */
+function houseEstimateMonthly(){
+  if (S.countyMillRate == null) return null;
+  var r = calcAll({
+    income:S.income, otherDebts:S.otherDebts, rate:S.rate, loanType:S.loanType,
+    purchasePrice:S.purchasePrice, downPct:S.downPct, termYears:S.termYears,
+    hoa:S.hoa, floodActive:S.floodActive, floodIns:S.floodIns, cddActive:S.cddActive, cddAnnual:S.cddAnnual,
+    countyMillRate:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
+    rentalActive:S.rentalActive, grossRent:S.grossRent, departingPitia:S.departingPitia,
+    taxOverride:null, insOverride:S.insOverride, homestead:S.homestead
+  });
+  return r && !r.error && isFinite(r.monthlyTax) ? r.monthlyTax : null;
+}
+/* none = no house loaded · open = loaded, nothing picked yet · est / bill = his pick ·
+   custom = he typed his own tax amount with the pencil (that is a choice too). */
+function houseTaxState(){
+  if (!(S.houseAddress && S.houseTax)) return 'none';
+  if (S.taxOverride != null) return Math.abs(S.taxOverride - houseBillMonthly()) <= 0.005 ? 'bill' : 'custom';
+  return S.houseTaxPick === 'est' ? 'est' : 'open';
+}
+function setLenderTaxOverride(monthly){
+  S.taxOverride = monthly;
+  houseEl('tax-override-input').value = monthly.toFixed(2);
+  houseEl('tax-override-wrap').classList.add('visible');
+  houseEl('tax-pencil').classList.add('active');
+}
+function housePick(which){
+  if (!(S.houseAddress && S.houseTax)) return;
+  S.houseTaxPick = which;
+  if (which === 'bill') setLenderTaxOverride(houseBillMonthly()); else clearTaxOverride();
+  refreshAll();
+}
+function houseRemove(){
+  var wasBill = houseTaxState() === 'bill';
+  S.houseAddress = ''; S.houseTax = null; S.houseTaxPick = null; HOUSE.pending = null;
+  ['house-street', 'house-city', 'house-unit'].forEach(function(id){ houseEl(id).value = ''; });
+  houseEl('house-confirm').style.display = 'none';
+  houseEl('house-lookup-btn').textContent = 'Pull Tax Record';
+  houseStatus('');
+  if (wasBill) clearTaxOverride();      /* that bill belonged to the house that was just removed */
+  var m = houseEl('house-pick-msg'); if (m) m.remove();
+  refreshAll();
+}
+function houseApply(data, typed){
+  if (houseTaxState() === 'bill') clearTaxOverride();   /* a different house: the old house's bill no longer applies */
+  S.houseAddress = saveAddressText(typed, data).slice(0, 120);
+  S.houseTax = { annual: Number(data.annual_tax), year: data.tax_year || null, assessed: data.assessed_value || null, county: data.county || typed.county || '' };
+  S.houseTaxPick = null;
+  HOUSE.pending = null;
+  houseEl('house-confirm').style.display = 'none';
+  houseStatus('');
+  refreshAll();
+}
+async function houseLookup(){
+  if (HOUSE.busy) return;
+  var typed = { street: houseEl('house-street').value.replace(/\s+/g, ' ').trim(), city: houseEl('house-city').value.trim(),
+                unit: houseEl('house-unit').value.trim(), state: 'FL', county: S.countyName || '' };
+  if (!typed.street) { houseStatus('Enter the street address first.', 'var(--red)'); houseEl('house-street').focus(); return; }
+  if (!typed.county) { houseStatus('Enter the ZIP code or county just below first, then pull the tax record.', 'var(--red)'); return; }
+  var btn = houseEl('house-lookup-btn');
+  HOUSE.busy = true; HOUSE.pending = null;
+  btn.disabled = true; btn.textContent = 'Looking up\u2026';
+  houseEl('house-confirm').style.display = 'none';
+  houseStatus('Pulling the property tax record\u2026');
+  try {
+    var r = await fetch(CONFIG.workerUrl + '/realie-lookup', { method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ address: typed.street, city: typed.city, state: 'FL', county: typed.county, unit: typed.unit }) });
+    var data; try { data = JSON.parse(await r.text()); } catch (e) { throw new Error('Unexpected response. Please try again.'); }
+    if (!r.ok || data.error) throw new Error(data.error || 'Lookup failed. Please try again.');
+    if (!data.annual_tax || data.found === false) { houseStatus('No tax record found for this address. Check the street, the unit # and the county.', 'var(--red)'); return; }
+    if (data.needs_confirmation) {
+      /* Not an exact match: ask instead of guessing (same rule as the client's lookup). Nothing is used yet. */
+      HOUSE.pending = function(){ houseApply(data, typed); };
+      houseEl('house-confirm-found').textContent = (data.address_confirmed || 'No street address on the county record') + (data.county ? ' \u2014 ' + data.county + ' County' : '');
+      houseEl('house-confirm-reason').textContent = data.confirm_reason || '';
+      houseEl('house-confirm').style.display = 'block';
+      houseStatus('Please confirm the property before its tax record is used.', 'var(--amber)');
+      return;
+    }
+    houseApply(data, typed);
+  } catch (err) {
+    houseStatus(err.message || 'Something went wrong. Please try again.', 'var(--red)');
+  } finally {
+    HOUSE.busy = false; btn.disabled = false;
+    btn.textContent = S.houseTax ? 'Look Up a Different Address' : 'Pull Tax Record';
+  }
+}
+/* Redraws the house box from S. Runs after every refreshAll. */
+function paintHouse(){
+  var box = houseEl('house-result'); if (!box) return;
+  var state = houseTaxState();
+  box.style.display = state === 'none' ? 'none' : 'block';
+  var req = houseEl('house-pick-req'); if (req) req.classList.toggle('done', state !== 'open');
+  if (state !== 'open') { var m = houseEl('house-pick-msg'); if (m) m.remove(); }
+  if (state === 'none') return;
+  var bill = houseBillMonthly(), est = houseEstimateMonthly();
+  houseEl('house-result-address').textContent = S.houseAddress + (S.houseTax.county ? ' \u2014 ' + S.houseTax.county + ' County' : '');
+  houseEl('house-fact-tax').textContent = '$' + Math.round(S.houseTax.annual).toLocaleString() + '/yr';
+  houseEl('house-fact-year').textContent = S.houseTax.year || '\u2014';
+  houseEl('house-fact-assessed').textContent = S.houseTax.assessed ? '$' + Math.round(S.houseTax.assessed).toLocaleString() : '\u2014';
+  houseEl('house-pick-est-val').textContent = est != null ? fmt(est) + '/mo' : '\u2014';
+  houseEl('house-pick-bill-val').textContent = fmt(bill) + '/mo';
+  houseEl('house-pick-est').checked = state === 'est';
+  houseEl('house-pick-bill').checked = state === 'bill';
+  houseEl('house-pick-est-row').classList.toggle('on', state === 'est');
+  houseEl('house-pick-bill-row').classList.toggle('on', state === 'bill');
+  var custom = houseEl('house-pick-custom');
+  custom.style.display = state === 'custom' ? 'block' : 'none';
+  custom.textContent = state === 'custom' ? 'Using the amount you typed in Est. Property Tax below: ' + fmt(S.taxOverride) + '/mo.' : '';
+}
+function hideHouseSuggest(){ var b = houseEl('house-suggest'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } }
+async function chooseHouseSuggestion(placeId, label){
+  hideHouseSuggest();
+  var streetEl = houseEl('house-street');
+  streetEl.value = label;
+  try {
+    var d = await addrFetch('/address-details', { placeId: placeId, sessionToken: HOUSE.session });
+    HOUSE.session = null;   /* a pick ends the Google session */
+    if (!d || d.error) return;
+    if (d.street) streetEl.value = d.street;
+    if (d.city) houseEl('house-city').value = d.city;
+    if (d.unit) houseEl('house-unit').value = d.unit;
+    /* The address knows its county — set it, so the lookup and the tax estimate use the right one */
+    if (d.county && typeof COUNTIES === 'object') {
+      var want = String(d.county).toLowerCase().replace(/[^a-z]/g, '');
+      var name = Object.keys(COUNTIES).filter(function(c){ return c.toLowerCase().replace(/[^a-z]/g, '') === want; })[0];
+      if (name && S.countyName !== name) { selectCounty(name); houseStatus('County set to ' + name + '.'); }
+    }
+  } catch (e) { /* plain typing still works */ }
+}
+(function(){
+  function initHouse(){
+    var streetEl = houseEl('house-street'), box = houseEl('house-suggest');
+    if (!streetEl || !box) return;
+    houseEl('house-lookup-btn').addEventListener('click', houseLookup);
+    houseEl('house-remove').addEventListener('click', houseRemove);
+    houseEl('house-pick-est').addEventListener('change', function(){ if (this.checked) housePick('est'); });
+    houseEl('house-pick-bill').addEventListener('change', function(){ if (this.checked) housePick('bill'); });
+    houseEl('house-confirm-yes').addEventListener('click', function(){ if (HOUSE.pending) { var f = HOUSE.pending; HOUSE.pending = null; f(); } });
+    houseEl('house-confirm-no').addEventListener('click', function(){
+      HOUSE.pending = null; houseEl('house-confirm').style.display = 'none';
+      houseStatus('Check the street type (St / Ave / Dr), direction (N / S / E / W) and unit #, then look up again.');
+      streetEl.focus();
+    });
+    ['house-street', 'house-city', 'house-unit'].forEach(function(id){
+      houseEl(id).addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); hideHouseSuggest(); houseLookup(); } });
+    });
+    /* Google address suggestions, through the Worker (same service the client's lookup uses) */
+    streetEl.addEventListener('input', function(){
+      clearTimeout(HOUSE.timer);
+      var q = streetEl.value.trim();
+      if (q.length < 4) { hideHouseSuggest(); return; }
+      HOUSE.timer = setTimeout(async function(){
+        var mySeq = ++HOUSE.seq;
+        if (!HOUSE.session) HOUSE.session = newAddrSession();
+        try {
+          var d = await addrFetch('/address-suggest', { input: q, sessionToken: HOUSE.session });
+          if (mySeq !== HOUSE.seq) return;   /* an older answer arrived late — ignore it */
+          var list = (d && d.suggestions) || [];
+          if (!list.length) { hideHouseSuggest(); return; }
+          box.innerHTML = '';
+          list.forEach(function(sg){
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'house-suggest-item';
+            var m = document.createElement('div'); m.textContent = sg.main; m.style.cssText = 'font-size:14px;font-weight:700;color:var(--text);';
+            var s2 = document.createElement('div'); s2.textContent = sg.secondary; s2.style.cssText = 'font-size:12px;color:var(--text-muted);margin-top:2px;';
+            b.appendChild(m); b.appendChild(s2);
+            b.addEventListener('mousedown', function(e){ e.preventDefault(); });   /* keep focus so the tap registers */
+            b.addEventListener('click', function(){ chooseHouseSuggestion(sg.placeId, sg.main); });
+            box.appendChild(b);
+          });
+          var foot = document.createElement('div');
+          foot.textContent = 'Address suggestions by Google';
+          foot.style.cssText = 'font-size:10px;color:var(--text-muted);text-align:right;padding:4px 8px;';
+          box.appendChild(foot);
+          box.style.display = 'block';
+        } catch (e) { hideHouseSuggest(); }
+      }, 350);
+    });
+    streetEl.addEventListener('blur', function(){ setTimeout(hideHouseSuggest, 150); });
+    streetEl.addEventListener('keydown', function(e){ if (e.key === 'Escape') hideHouseSuggest(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHouse); else initHouse();
+})();
 
 /* ============================================================
    SECTION: REQUIRED FIELD VALIDATION
@@ -4430,6 +4758,8 @@ function validateSetup() {
   }
   need(S.downTouched, 'down-required-msg', 'Set the down payment before making the client link', 'down-slider');
   need(S.priceTouched, 'price-required-msg', 'Set the purchase price before making the client link \u2014 your best guess is fine if there is no house yet', 'price-slider');
+  /* LENDER-ADDR: with a house loaded, he picks the tax number himself — "I pick each time" (Chris, Dec 1, 2026) */
+  need(houseTaxState() !== 'open', 'house-pick-msg', 'Pick which tax number to use for this house before making the client link', 'house-pick-bill-row');
 
   /* Soft required: debts — warn if never touched */
   if (!S.debtsTouched) {
@@ -4649,6 +4979,10 @@ function getHumanToken() {
      type or FICO tier, missing price/income/rate) is a "problem":
      the client sees a "link problem" screen instead of a payment.
    ============================================================ */
+/* LENDER-ADDR: the address in a link is plain text, never markup — and it is only ever shown with textContent. */
+function cleanLinkAddress(v){
+  return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
 function readClientLink(p) {
   var problems = [];
   function raw(k) { var v = p.get(k); return (v == null || String(v).trim() === '') ? null : String(v).trim(); }
@@ -4703,6 +5037,7 @@ function readClientLink(p) {
     ts:            p.get('ts') || '',
     clientName:    p.get('nm') || '',
     coBorrowerName:p.get('nm2') || '',
+    address:       cleanLinkAddress(p.get('ad')),
   };
   return { values: values, problems: problems };
 }
@@ -4922,6 +5257,7 @@ function initClientView(p) {
     put('fi',  CS.floodActive && CS.floodIns !== 100, CS.floodIns);
     put('cdd', CS.cddActive, '1');
     put('ca',  CS.cddActive && CS.cddAnnual > 0, CS.cddAnnual);
+    put('ad',  !!clientHouse.text, clientHouse.text);   /* LENDER-ADDR: the home on screen right now (or none) */
     put('grn', CP.rentalActive && CS.grossRent > 0, CS.grossRent);
     put('pqp', CP.pmiOverride != null && PQ.price !== CS.purchasePrice, PQ.price);
     put('pqd', CP.pmiOverride != null && PQ.down !== CS.downPct, PQ.down);
@@ -4996,6 +5332,9 @@ function initClientView(p) {
   }
 
   /* -- Profile chips -- */
+  /* LENDER-ADDR: a home Chris loaded into the link shows at the top and fills "Property Address" for saving */
+  setClientHouse(CP.address);
+  fillSaveAddress(CP.address);
   var chipsEl = document.getElementById('client-chips');
   if (chipsEl && CP.income > 0) {
     var chipStyle='display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--text-muted);';

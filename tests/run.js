@@ -45,6 +45,8 @@
      LS. Lender screen: The Borrower (steps 1-5) then The House (6-7), link (8); no link until the down payment and the price are set by hand
      QH. Back to My Quote: hidden for now (never shown, and nothing on the client screen or in the guide points to it)
      EN. Email names: Save Scenario sends client_names ("Sarah & Mike") and the PDF shows "For: Sarah & Mike"; nothing extra when there are no names
+     LA. Lender address: optional "Property Address" in step 6 pulls the county tax record; Chris picks the estimate or the owner's bill
+         (no link until he picks); the link carries "ad"; the client sees the home at the top and can Change or Remove it (price untouched)
      AF. Address fill: the tax-lookup address fills "Property Address" in the Save section (never over what the client typed)
      PH. Phones (ZOOM1): on a touch screen every box you can type in is 16px or more (an iPhone zooms the page in,
         and leaves it zoomed, for anything smaller), no box or "Clear" button sticks out of its row and the page
@@ -767,6 +769,181 @@ async function readScreen(page, pattern) {
       if (both.pdfFor.join('|') !== 'For: Sarah & Mike') failures.push(`Email names: the PDF should carry one line "For: Sarah & Mike", got ${JSON.stringify(both.pdfFor)}`);
       if (none.names !== '' || none.pdfFor.length) failures.push(`Email names: with no names the field should be empty and the PDF should have no "For:" line (${JSON.stringify(none)})`);
     }
+  }
+
+  /* LA. LENDER-ADDR (Chris, Dec 1, 2026): "If I already know a property address, I should be able to have that address
+         loaded in" — and the client must be able to change it or remove it. Lender half first, then the client half. */
+  {
+    const LA = await lender.evaluate(async () => {
+      if (typeof houseLookup !== 'function' || !document.getElementById('house-street')) return { missing: true };
+      const out = {};
+      const keep = JSON.stringify(S); const realFetch = window.fetch;
+      const $ = (id) => document.getElementById(id);
+      const shown = (id) => getComputedStyle($(id)).display !== 'none';
+      const reply = (obj) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(obj), json: async () => obj });
+      const tidy = () => ['house-pick-msg', 'down-required-msg', 'price-required-msg', 'income-required-msg', 'location-required-msg', 'debts-warn-msg'].forEach((id) => { const m = $(id); if (m) m.remove(); });
+      const link = () => buildClientParams();
+      Object.assign(S, JSON.parse(JSON.stringify(window.__S0)), { clientName: 'Test', income: 9000, priceTouched: true, downTouched: true, debtsTouched: true });
+      clearTaxOverride(); refreshAll();
+      out.step = $('house-street').closest('.card').querySelector('.card-step').textContent.trim();
+      // no county yet → it asks for one and looks nothing up
+      let calls = 0; window.fetch = async () => { calls++; return reply({ found: false })(); };
+      $('house-street').value = '456 Oak Ave';
+      await houseLookup();
+      out.noCounty = calls + '|' + /ZIP code or county/.test($('house-status').textContent);
+      setLocation('Pinellas', COUNTIES['Pinellas']);
+      // no address loaded → a link is made exactly as before
+      out.noHouse = validateSetup() + '|' + ('ad' in link()) + '|' + ('tax' in link()) + '|' + shown('house-result');
+      // nothing found → nothing loaded
+      await houseLookup();
+      out.notFound = calls + '|' + S.houseAddress + '|' + (S.houseTax === null);
+      // found → the address and its record show; nothing is picked, the payment still uses the estimate, and no link yet
+      let sent = null;
+      window.fetch = async (u, o) => { sent = { u: String(u), b: JSON.parse(o.body) }; return reply({ annual_tax: 4468, tax_year: 2025, assessed_value: 301500, county: 'Pinellas', address_confirmed: '456 OAK AVE, ST PETERSBURG, FL 33701' })(); };
+      $('house-city').value = 'St. Petersburg';
+      await houseLookup();
+      out.sent = sent.u.replace(/^.*\//, '/') + '|' + sent.b.address + '|' + sent.b.city + '|' + sent.b.county + '|' + sent.b.state;
+      out.loaded = S.houseAddress;
+      out.record = [$('house-result-address').textContent, $('house-fact-tax').textContent, $('house-fact-year').textContent, $('house-fact-assessed').textContent].join('|');
+      out.open = houseTaxState() + '|' + S.taxOverride + '|' + shown('house-pick-req') + '|' + $('house-pick-bill-val').textContent + '|' + /^\$[\d,]+\/mo$/.test($('house-pick-est-val').textContent);
+      out.blocked = validateSetup() + '|' + ($('house-pick-msg') ? $('house-pick-msg').textContent : 'no message');
+      // he picks the owner's bill → that is the tax in the payment and in the link
+      $('house-pick-bill').click();
+      out.bill = houseTaxState() + '|' + S.taxOverride + '|' + $('tax-val').textContent + '|' + $('tax-badge').textContent + '|' + shown('house-pick-req');
+      out.billLink = validateSetup() + '|' + link().ad + '|' + link().tax + '|' + !!$('house-pick-msg');
+      // he switches to the estimate → the address stays in the link, the tax goes back to the estimate
+      $('house-pick-est').click();
+      out.est = houseTaxState() + '|' + S.taxOverride + '|' + link().ad + '|' + ('tax' in link()) + '|' + validateSetup();
+      // he types his own amount with the pencil → that counts as his choice
+      const ti = $('tax-override-input'); ti.value = '450'; ti.dispatchEvent(new Event('input', { bubbles: true }));
+      out.custom = houseTaxState() + '|' + validateSetup() + '|' + link().tax + '|' + /\$450\/mo/.test($('house-pick-custom').textContent);
+      // the bill is picked, then the county changes → that bill is dropped and he has to pick again
+      $('house-pick-bill').click();
+      setLocation('Hillsborough', COUNTIES['Hillsborough']);
+      out.afterCounty = houseTaxState() + '|' + S.taxOverride + '|' + validateSetup();
+      tidy();
+      // a near match asks first; "No" keeps the old house, "Yes" swaps to the county's address
+      const before = S.houseAddress;
+      window.fetch = reply({ annual_tax: 4800, tax_year: 2025, county: 'Hillsborough', address_confirmed: '100 MAIN AVE N, TAMPA, FL 33602', needs_confirmation: true, confirm_reason: 'street differs' });
+      $('house-street').value = '100 Main St'; $('house-city').value = 'Tampa';
+      await houseLookup();
+      out.nearAsk = shown('house-confirm') + '|' + (S.houseAddress === before);
+      $('house-confirm-no').click();
+      out.nearNo = shown('house-confirm') + '|' + (S.houseAddress === before);
+      await houseLookup(); $('house-confirm-yes').click();
+      out.nearYes = S.houseAddress + '|' + houseTaxState() + '|' + shown('house-confirm');
+      // remove (with the bill picked) → no address, no bill, and a link is made as before
+      $('house-pick-bill').click();
+      $('house-remove').click();
+      out.removed = [S.houseAddress, S.houseTax === null, String(S.taxOverride), 'ad' in link(), 'tax' in link(), $('house-street').value, shown('house-result'), validateSetup()].join('|');
+      // a very long address is cut to 120 characters
+      window.fetch = reply({ annual_tax: 1200, tax_year: 2025, county: 'Hillsborough', address_confirmed: 'X' });
+      $('house-street').value = '9 ' + 'Long '.repeat(40) + 'Rd';
+      await houseLookup();
+      out.longCut = S.houseAddress.length;
+      $('house-remove').click();
+      window.fetch = realFetch; Object.assign(S, JSON.parse(keep)); clearTaxOverride(); refreshAll(); tidy();
+      return out;
+    });
+    if (LA.missing) failures.push('Lender address: the lender screen has no "Property Address" box (step 6 should let Chris load a specific house)');
+    else {
+      const want = {
+        step: '6',
+        noCounty: '0|true',
+        noHouse: 'true|false|false|false',
+        notFound: '1||true',
+        sent: '/realie-lookup|456 Oak Ave|St. Petersburg|Pinellas|FL',
+        loaded: '456 Oak Ave, St. Petersburg, FL',
+        record: '456 Oak Ave, St. Petersburg, FL \u2014 Pinellas County|$4,468/yr|2025|$301,500',
+        open: 'open|null|true|$372/mo|true',
+        blocked: 'false|Pick which tax number to use for this house before making the client link',
+        bill: 'bill|372.33|$372/mo|ACTUAL|false',
+        billLink: 'true|456 Oak Ave, St. Petersburg, FL|372.33|false',
+        est: 'est|null|456 Oak Ave, St. Petersburg, FL|false|true',
+        custom: 'custom|true|450|true',
+        afterCounty: 'open|null|false',
+        nearAsk: 'true|true', nearNo: 'false|true',
+        nearYes: '100 Main Ave N, Tampa, FL 33602|open|false',
+        removed: '|true|null|false|false||false|true',
+        longCut: 120,
+      };
+      const NAMES = {
+        step: 'the address box sits in step 6 (The House)', noCounty: 'with no ZIP or county it asks for one and looks nothing up',
+        noHouse: 'with no address a link is made exactly as before (no address, no tax in it)', notFound: 'a lookup that finds nothing loads nothing',
+        sent: 'the lookup sends the street, city, county and FL', loaded: 'the address is kept the way he typed it',
+        record: 'the record shows the address, annual tax, tax year and assessed value', open: 'after a lookup nothing is picked and the payment still uses the estimate',
+        blocked: 'no link until he picks a tax number', bill: 'picking the owner\'s bill puts it in the payment', billLink: 'the link carries the address and the owner\'s bill',
+        est: 'picking the estimate keeps the address and sends no tax amount', custom: 'an amount typed with the pencil counts as his choice',
+        afterCounty: 'changing the county drops the picked bill and he must pick again', nearAsk: 'a near match asks before using anything', nearNo: '"No" keeps the house that was loaded',
+        nearYes: '"Yes" swaps to the county\'s address, and the tax pick starts over', removed: 'Remove clears the address, the bill and the boxes; a link is made as before', longCut: 'an address is never longer than 120 characters',
+      };
+      for (const k of Object.keys(want)) if (LA[k] !== want[k]) failures.push(`Lender address: ${NAMES[k]} — expected "${want[k]}", got "${LA[k]}"`);
+    }
+
+    // The client's half: a link with a home in it
+    await client.goto(BASE + '&tax=372.33&ad=' + encodeURIComponent('456 Oak Ave, St. Petersburg, FL'));
+    await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
+    const LC = await client.evaluate(async () => {
+      if (!document.getElementById('client-house') || typeof setClientHouse !== 'function') return { missing: true };
+      const out = {};
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms || 60));
+      const $ = (id) => document.getElementById(id);
+      const strip = () => (getComputedStyle($('client-house')).display !== 'none') + '|' + $('client-house-text').textContent;
+      const state = () => [strip(), $('client-tax-val').textContent, $('client-tax-badge').textContent, $('client-price').value, $('save-address').value].join('|');
+      const reply = (obj) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(obj) });
+      let shared = null; navigator.share = (d) => { shared = d; return Promise.resolve(); };
+      const shareLink = async () => { shared = null; $('btn-share-scenario').click(); await wait(); const q = new URL(shared.url).searchParams; return q.get('ad') + '|' + q.get('tax') + '|' + q.get('pp'); };
+      out.start = state();
+      out.shareStart = await shareLink();
+      // Change → the tax lookup opens, ready for a different address; looking one up swaps the home
+      $('client-house-change').click();
+      out.changeOpens = ($('tax-lookup-panel').style.display !== 'none') + '|' + $('realie-address').value;
+      $('realie-address').value = '12 Palm Way'; $('realie-city').value = 'Gulfport'; $('realie-unit').value = '3B'; $('realie-county').value = 'Pinellas';
+      window.fetch = reply({ annual_tax: 3600, tax_year: 2025, county: 'Pinellas', address_confirmed: '12 PALM WAY 3B, GULFPORT, FL' });
+      await lookupRealieAddress(); await wait();
+      out.changed = state();
+      out.shareChanged = await shareLink();
+      // Remove → no home, the estimate is back, the price has not moved
+      $('client-house-remove').click(); await wait();
+      out.removed = state();
+      out.shareRemoved = await shareLink();
+      // their own lookup afterwards shows the strip again
+      $('realie-address').value = '789 Pine St'; $('realie-city').value = 'Largo'; $('realie-unit').value = '';
+      window.fetch = reply({ annual_tax: 2400, tax_year: 2025, county: 'Pinellas', address_confirmed: '789 PINE ST, LARGO, FL' });
+      await lookupRealieAddress(); await wait();
+      out.ownLookup = strip();
+      return out;
+    });
+    if (LC.missing) failures.push('Lender address: the client screen has no "home you\'re looking at" strip');
+    else {
+      const estTax = LC.removed ? LC.removed.split('|')[2] : '';
+      const want = {
+        start: 'true|456 Oak Ave, St. Petersburg, FL|$372/mo|ACTUAL|400000|456 Oak Ave, St. Petersburg, FL',
+        shareStart: '456 Oak Ave, St. Petersburg, FL|372.33|400000',
+        changeOpens: 'true|',
+        changed: 'true|12 Palm Way, Unit 3B, Gulfport, FL|$300/mo|ACTUAL|400000|12 Palm Way, Unit 3B, Gulfport, FL',
+        shareChanged: '12 Palm Way, Unit 3B, Gulfport, FL|300|400000',
+        removed: 'false||' + estTax + '|EST|400000|',
+        shareRemoved: 'null|null|400000',
+        ownLookup: 'true|789 Pine St, Largo, FL',
+      };
+      const NAMES = { start: 'a link with a home opens with the address at the top, Chris\'s tax number, and "Property Address" filled in', shareStart: 'Share carries the home and its tax',
+        changeOpens: 'Change opens the tax lookup with an empty address box', changed: 'looking up a different home swaps the address and the tax; the price stays',
+        shareChanged: 'Share carries the home the client switched to', removed: 'Remove hides the home, the tax goes back to the estimate, the price stays, "Property Address" is emptied',
+        shareRemoved: 'after Remove, Share carries no address and no typed tax', ownLookup: 'a later lookup shows the home at the top again' };
+      for (const k of Object.keys(want)) if (LC[k] !== want[k]) failures.push(`Lender address (client): ${NAMES[k]} — expected "${want[k]}", got "${LC[k]}"`);
+      if (!/^\$[\d,]+\/mo$/.test(estTax) || estTax === '$372/mo' || estTax === '$300/mo') failures.push(`Lender address (client): after Remove the tax should be the estimate, got "${estTax}"`);
+    }
+
+    // An address in a link is only ever text: markup is not run, and it is cut at 120 characters
+    await client.goto(BASE + '&ad=' + encodeURIComponent('<img src=x onerror="window.__laHit=1">9 Bad St ' + 'y'.repeat(200)));
+    await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
+    const LX = await client.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 120));
+      const t = document.getElementById('client-house-text');
+      return t ? { hit: window.__laHit === 1, kids: t.children.length, len: t.textContent.length, tags: /[<>]/.test(t.textContent), has: /9 Bad St/.test(t.textContent) } : { none: true };
+    });
+    if (!LX.none && (LX.hit || LX.kids !== 0 || LX.len > 120 || LX.tags || !LX.has)) failures.push(`Lender address (client): an address from a link must be shown as plain text, 120 characters at most (${JSON.stringify(LX)})`);
   }
 
   /* AF. ADDR-FILL (Chris, Nov 16, 2026): the address from the tax lookup goes into "Property Address" in the
