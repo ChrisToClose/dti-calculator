@@ -1,0 +1,34 @@
+# Checks the B6 test page (b6/index.html) whenever the preview page, the B6 tools or the test page change.
+# A red X means the test page is out of date (run: node tools/make-b6.js) or its startup code broke.
+# This is separate from "Math tests" and "Publish preview to live": it never blocks a publish.
+# When the B6 look moves into the preview page for real, this file, tools/check-b6.js and b6/ go away.
+name: B6 test page
+
+on:
+  push:
+    paths:
+      - "preview/index.html"
+      - "tools/**"
+      - "b6/**"
+      - ".github/workflows/b6-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  b6-check:
+    # Same pin as "Math tests": Playwright 1.56.0 cannot install on Ubuntu 26.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install test tools
+        run: npm ci --no-audit --no-fund
+      - name: Install headless browser
+        run: npx playwright install --with-deps chromium
+      - name: Check the B6 test page
+        run: node tools/check-b6.js

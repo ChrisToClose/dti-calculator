@@ -8,6 +8,9 @@
    calc.christoclose.com/b6/ — a place to try the new look with real links.
    It never changes preview/index.html or index.html, and nothing links to it.
    Run it again whenever the preview page changes, so the test page stays current.
+
+     node tools/make-b6.js --check     writes nothing; says whether b6/index.html is current
+     node tools/check-b6.js            that check, plus a test that the startup steps are independent
    ============================================================ */
 const fs = require('fs');
 const path = require('path');
@@ -183,7 +186,15 @@ out = out.replace('</body>', () => `<script id="b6-boot">
 </script>
 </body>`);
 
-fs.mkdirSync(path.join(ROOT, 'b6'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'b6', 'index.html'), out);
+const target = path.join(ROOT, 'b6', 'index.html');
 const v = (src.match(/version:\s*'([0-9.]+)'/) || [])[1];
+if (process.argv.includes('--check')) {
+  // Check only, write nothing: is the saved test page exactly what this script would build right now?
+  const saved = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+  if (saved === out) { console.log(`b6/index.html is current (built from preview v${v})`); process.exit(0); }
+  console.error('b6/index.html is OUT OF DATE: preview/index.html or the B6 files changed since it was built.\nFix: run  node tools/make-b6.js  and commit b6/index.html.');
+  process.exit(1);
+}
+fs.mkdirSync(path.dirname(target), { recursive: true });
+fs.writeFileSync(target, out);
 console.log(`b6/index.html written from preview v${v} (${out.length - src.length} characters added)`);
