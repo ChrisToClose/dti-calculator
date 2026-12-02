@@ -1335,10 +1335,10 @@ html body button, html body input, html body select, html body textarea { font-f
 .client-banner-wrap > div { color: var(--text-muted) !important; text-shadow: none !important; }
 /* "ChrisToClose's" is written like the brand name, blue with a navy "To", so it stands out from the navy title under it.
    make-b6.js wraps the "To" so it can take its own color. (Chris picked this one, Dec 1, 2026) */
-.client-banner-wrap > div:nth-of-type(1) { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
+.client-banner-wrap > .b6-brand { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
 .client-banner-wrap .b6-to { color: var(--b6-ink); }
-.client-banner-wrap > div:nth-of-type(2) { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
-.client-banner-wrap > div:nth-of-type(3) { color: var(--b6-ink) !important; font-weight: 600; }
+.client-banner-wrap > .b6-title { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
+.client-banner-wrap > .b6-who { color: var(--b6-ink) !important; font-weight: 600; }
 .client-banner-wrap a { border-radius: 999px !important; font-weight: 700; }
 .client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; }
 #help-btn-top { background: #FFFFFF !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
@@ -1350,7 +1350,7 @@ html body button, html body input, html body select, html body textarea { font-f
   border-bottom: 1.5px solid var(--border) !important;
 }
 #client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(19,33,63,0.14) !important; }
-#client-thermo-section > div > div:first-child > div[style*="width:1px"] { background: var(--border) !important; }
+#client-thermo-section .b6-dti-divider { background: var(--border) !important; }
 #client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
 #client-front-dti, #client-back-dti,
 #client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
@@ -1412,22 +1412,22 @@ html body button, html body input, html body select, html body textarea { font-f
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
 #client-thermo-section:not(.is-sticky) { background: transparent !important; border: none !important; }
-#client-thermo-section:not(.is-sticky) > div {
+#client-thermo-section:not(.is-sticky) > .b6-dti {
   display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important;
 }
-#client-thermo-section:not(.is-sticky) > div::before {
+#client-thermo-section:not(.is-sticky) > .b6-dti::before {
   content: ''; grid-row: 1 / 4; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow);
 }
-#client-thermo-section:not(.is-sticky) > div > * { grid-column: 1; position: relative; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > * { grid-column: 1; position: relative; }
 /* row 1: the two DTI numbers. Back-end is the big one. */
-#client-thermo-section:not(.is-sticky) > div > div:first-child {
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row {
   grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important;
   gap: 12px !important; margin: 0 !important; padding: 20px 22px 0;
 }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div[style*="width:1px"] { display: none !important; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div { flex-direction: column; gap: 4px !important; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div:first-child { align-items: flex-end !important; padding-bottom: 4px; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div:last-child { align-items: flex-start !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-divider { display: none !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > div { flex-direction: column; gap: 4px !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-back { align-items: flex-start !important; }
 #client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
 #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px) !important; line-height: 1; letter-spacing: -0.02em; }
 #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px) !important; line-height: 1; }
@@ -1462,7 +1462,7 @@ html body button, html body input, html body select, html body textarea { font-f
   border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow);
 }
 .client-house.on { margin: 0 16px; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
-#client-sliders-section + div { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
+#client-sliders-section + .b6-save { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
 
 /* The "based on" strip sits straight on the page, no rules above and below */
 .b6-basis { border: none !important; padding: 26px 16px 22px !important; }
@@ -1506,11 +1506,11 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
    already stays put by itself.
    ============================================================ */
 @media (min-width: 1000px) {
-  #client-main > div:first-child {
+  #client-main > .b6-page {
     max-width: 1232px !important; padding: 0 84px; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
   }
-  #client-main > div:first-child > * { grid-column: 2; min-width: 0; }
+  #client-main > .b6-page > * { grid-column: 2; min-width: 0; }
 
   /* Header: one compact bar across the top. Photo and name on the left, buttons on the right. */
   .client-banner-wrap {
@@ -1519,13 +1519,13 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     text-align: left !important; padding: 22px 0 20px !important;
   }
   .client-banner-wrap > img { grid-column: 1; grid-row: 1 / span 4; width: 88px !important; height: 88px !important; margin: 0 !important; }
-  .client-banner-wrap > div:nth-of-type(1) { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: 20px !important; }
-  .client-banner-wrap > div:nth-of-type(2) { grid-column: 2; grid-row: 2; font-size: 30px !important; margin: 0 0 2px !important; }
-  .client-banner-wrap > div:nth-of-type(3) { grid-column: 2; grid-row: 3; margin: 0 !important; }
-  .client-banner-wrap > div:nth-of-type(4) { grid-column: 2; grid-row: 4; }
-  .client-banner-wrap > div:nth-of-type(5) { grid-column: 3; grid-row: 1 / span 3; margin: 0 !important; justify-content: flex-end !important; flex-wrap: nowrap !important; align-self: center; }
-  .client-banner-wrap > div:nth-of-type(5) > a { flex: none !important; min-width: 0 !important; max-width: none !important; padding: 0 20px; height: 44px !important; font-size: 14px !important; }
-  .client-banner-wrap > div:nth-of-type(6) { grid-column: 3; grid-row: 4; text-align: right; margin: 0 !important; }
+  .client-banner-wrap > .b6-brand { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: 20px !important; }
+  .client-banner-wrap > .b6-title { grid-column: 2; grid-row: 2; font-size: 30px !important; margin: 0 0 2px !important; }
+  .client-banner-wrap > .b6-who { grid-column: 2; grid-row: 3; margin: 0 !important; }
+  .client-banner-wrap > .b6-co { grid-column: 2; grid-row: 4; }
+  .client-banner-wrap > .b6-cta { grid-column: 3; grid-row: 1 / span 3; margin: 0 !important; justify-content: flex-end !important; flex-wrap: nowrap !important; align-self: center; }
+  .client-banner-wrap > .b6-cta > a { flex: none !important; min-width: 0 !important; max-width: none !important; padding: 0 20px; height: 44px !important; font-size: 14px !important; }
+  .client-banner-wrap > .b6-eho { grid-column: 3; grid-row: 4; text-align: right; margin: 0 !important; }
   /* The round "?" always floats in the corner here; the margin keeps it clear of the cards */
   #help-btn-top { display: none !important; }
   body.float-wait #help-btn { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
@@ -1536,7 +1536,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     position: sticky !important; top: 16px !important; left: auto !important; right: auto !important;
     background: transparent !important; border: none !important; box-shadow: none !important; padding-top: 0 !important; z-index: 5;
   }
-  #client-thermo-section > div { max-width: none !important; padding: 0 !important; }
+  #client-thermo-section > .b6-dti { max-width: none !important; padding: 0 !important; }
   #client-thermo-spacer { display: none !important; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px !important; }
   #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px !important; }
@@ -1546,22 +1546,22 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   /* Income and debts: one slim line inside the DTI card, under the message. They are what the DTI number
      is built from and the client cannot change them, so they stay in view on the left.
      make-b6.js moves the strip into the card on wide screens and back out on narrow ones. */
-  #client-thermo-section:not(.is-sticky) > div::before { grid-row: 1 / 5; }
+  #client-thermo-section:not(.is-sticky) > .b6-dti::before { grid-row: 1 / 5; }
   #client-thermo-section #client-compact-grid { grid-row: 5 !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
   #client-thermo-section .b6-basis {
     grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important;
   }
-  #client-thermo-section .b6-basis > div:first-child { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
   #client-thermo-section .b6-basis > #client-chips { justify-content: flex-start !important; gap: 2px 18px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
   #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); }
-  #client-thermo-section .b6-basis > div:last-child { display: none; }
+  #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
   #client-sliders-section { padding: 0 0 8px !important; }
   #client-sliders-section > div { max-width: none !important; }
   #client-sliders-section > div:first-child { margin-top: 0; }
   .client-house.on { margin: 0 0 12px; }
-  #client-sliders-section + div { margin: 12px 0 0; }
+  #client-sliders-section + .b6-save { margin: 12px 0 0; }
 }
 /* Wide screens: no empty band under the footer. That room exists on phones so the floating "?" never covers
    the last lines; on a wide screen the "?" sits off in the corner, clear of the footer. (Chris, Dec 1, 2026) */
@@ -1570,17 +1570,17 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 }
 /* Roomy desktops: the corner "?" has space beside the columns, so the side margins can shrink */
 @media (min-width: 1300px) {
-  #client-main > div:first-child { max-width: 1176px !important; padding: 0 28px; }
+  #client-main > .b6-page { max-width: 1176px !important; padding: 0 28px; }
 }
 /* Short laptop screens: tighten the left column so all of it fits without scrolling */
 @media (min-width: 1000px) and (max-height: 760px) {
-  #client-thermo-section:not(.is-sticky) > div > div:first-child { padding-top: 14px; }
+  #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 14px; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #client-thermo-section .b6-basis { padding: 8px 0 10px !important; }
-  #client-thermo-section .b6-basis > div:first-child { margin-bottom: 2px !important; font-size: 10px !important; }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px !important; font-size: 10px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { font-size: 12.5px !important; }
   #client-thermo-section:not(.is-sticky) #cbr-rental-detail-row, #client-thermo-section:not(.is-sticky) #cbr-ufmip-note, #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 11px !important; line-height: 1.3; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 10px !important; }
@@ -1618,12 +1618,12 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 /* ── Header: light, like the client's ── */
 .setup-header { box-shadow: none !important; border-bottom: 1.5px solid var(--border); }
 .setup-header-inner { padding: 16px 16px 14px !important; }
-.setup-header-inner > div:first-child > div:nth-child(1) {
+.setup-header-inner .b6-lbrand {
   font-family: var(--b6-display) !important; font-size: 17px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 1px;
 }
 .setup-header-inner .b6-to { color: var(--b6-ink); }
-.setup-header-inner > div:first-child > div:nth-child(2) {
+.setup-header-inner .b6-ltitle {
   font-family: var(--b6-display) !important; font-size: 22px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; color: var(--b6-ink) !important; line-height: 1.12 !important;
 }
@@ -1692,8 +1692,8 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
    ============================================================ */
 @media (min-width: 1000px) {
   .setup-header-inner { max-width: 1232px !important; padding: 20px 84px 18px !important; box-sizing: border-box; }
-  .setup-header-inner > div:first-child > div:nth-child(1) { font-size: 20px !important; }
-  .setup-header-inner > div:first-child > div:nth-child(2) { font-size: 30px !important; }
+  .setup-header-inner .b6-lbrand { font-size: 20px !important; }
+  .setup-header-inner .b6-ltitle { font-size: 30px !important; }
   #setup-page {
     max-width: 1232px !important; padding: 0 84px 32px !important; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
@@ -1711,7 +1711,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   #lender-thermo-wrap > * { grid-column: 1; position: relative; }
   .lender-thermo-dti-row { grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important; gap: 12px !important; margin: 0 !important; padding: 20px 22px 0; }
   .lender-thermo-dti-box { flex-direction: column; gap: 4px !important; align-items: flex-start !important; }
-  .lender-thermo-dti-row > .lender-thermo-dti-box:first-child { align-items: flex-end !important; padding-bottom: 4px; }
+  .lender-thermo-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
   .lender-thermo-dti-label { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
   .lender-thermo-back { font-size: 46px !important; line-height: 1; letter-spacing: -0.02em; }
   .lender-thermo-front { font-size: 22px !important; line-height: 1; }
@@ -1776,8 +1776,8 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   <div class="setup-header">
     <div class="setup-header-inner">
       <div style="flex:1;">
-        <div style="font-family:'Raleway',sans-serif;font-size:13px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;">Chris<span class="b6-to">To</span>Close</div>
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#fff;line-height:1;letter-spacing:0.04em;">Housing Payment Calculator</div>
+        <div class="b6-lbrand" style="font-family:'Raleway',sans-serif;font-size:13px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;">Chris<span class="b6-to">To</span>Close</div>
+        <div class="b6-ltitle" style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#fff;line-height:1;letter-spacing:0.04em;">Housing Payment Calculator</div>
       </div>
       <div class="app-version" style="font-size:11px;color:rgba(255,255,255,0.5);margin-right:10px;"></div>
       <div class="setup-header-badge">LENDER ONLY</div>
@@ -1789,12 +1789,12 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   <!-- LENDER THERMOMETER — sticky inside setup-page so it freezes correctly -->
   <div id="lender-thermo-wrap">
     <div class="lender-thermo-dti-row">
-      <div class="lender-thermo-dti-box">
+      <div class="b6-dti-front lender-thermo-dti-box">
         <div class="lender-thermo-dti-label">Front</div>
         <div class="lender-thermo-front" id="lender-front-dti">&mdash;</div>
       </div>
       <div id="lender-status-badge"></div>
-      <div class="lender-thermo-dti-box">
+      <div class="b6-dti-back lender-thermo-dti-box">
         <div class="lender-thermo-dti-label">Back-End DTI</div>
         <div class="lender-thermo-back" id="lender-back-dti">&mdash;</div>
       </div>
@@ -2590,38 +2590,38 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 
   <!-- MAIN CONTENT -->
   <div id="client-main" style="padding:0 0 120px;">
-    <div style="max-width:600px;margin:0 auto;">
+    <div class="b6-page" style="max-width:600px;margin:0 auto;">
 
     <!-- MARKETING BANNER — full bleed -->
     <div class="client-banner-wrap" style="background:var(--teal);padding:28px 20px 24px;text-align:center;position:relative;">
       <button id="help-btn-top" type="button" title="How to use this calculator" aria-label="Help">?</button>
       <img src="data:image/jpeg;base64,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"
         style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid var(--yellow);margin:0 auto 12px;display:block;" alt="Chris Greenidge">
-      <div style="font-family:'Raleway',sans-serif;font-size:16px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:2px;text-shadow:0 1px 3px rgba(0,0,0,0.45);">Chris<span class="b6-to">To</span>Close's</div>
-      <div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:38px;color:#fff;line-height:1.1;letter-spacing:-0.01em;margin-bottom:10px;">Housing Payment Calculator</div>
-      <div style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:2px;">Chris Greenidge &bull; Senior Loan Officer</div>
-      <div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">American Pacific Mortgage &bull; NMLS# 2073018</div>
-      <div style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap;">
+      <div class="b6-brand" style="font-family:'Raleway',sans-serif;font-size:16px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:2px;text-shadow:0 1px 3px rgba(0,0,0,0.45);">Chris<span class="b6-to">To</span>Close's</div>
+      <div class="b6-title" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:38px;color:#fff;line-height:1.1;letter-spacing:-0.01em;margin-bottom:10px;">Housing Payment Calculator</div>
+      <div class="b6-who" style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:2px;">Chris Greenidge &bull; Senior Loan Officer</div>
+      <div class="b6-co" style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">American Pacific Mortgage &bull; NMLS# 2073018</div>
+      <div class="b6-cta" style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap;">
         <a id="client-tel-link" href="tel:7276421374" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--navy);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:600;"><span style="font-size:18px;color:var(--yellow);line-height:1;display:flex;align-items:center;">☎</span> Call Chris</a>
         <a id="client-email-link" href="#" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--navy);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:600;"><span style="font-size:20px;color:var(--yellow);line-height:1;display:flex;align-items:center;margin-bottom:2px;">✉</span> Email Chris</a>
         <a href="https://christoclose.com" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--yellow);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:5px;color:var(--navy);text-decoration:none;font-size:13px;font-weight:800;">Apply Now &#8594;</a>
       </div>
-      <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:10px;">Equal Housing Opportunity &bull; Proud to be Employee Owned</div>
+      <div class="b6-eho" style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:10px;">Equal Housing Opportunity &bull; Proud to be Employee Owned</div>
     </div>
 
     <!-- PROFILE CHIPS — moved to spacer section -->
 
     <!-- THERMOMETER — compact bar (freezes sticky on scroll) -->
     <div id="client-thermo-section" style="background:#1B3A6B;border-top:3px solid var(--yellow);border-bottom:3px solid var(--yellow);transition:box-shadow 0.3s;">
-      <div style="max-width:600px;margin:0 auto;padding:6px 16px;">
+      <div class="b6-dti" style="max-width:600px;margin:0 auto;padding:6px 16px;">
         <!-- DTI row -->
-        <div style="display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:5px;">
-          <div style="display:flex;align-items:baseline;gap:4px;">
+        <div class="b6-dti-row" style="display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:5px;">
+          <div class="b6-dti-front" style="display:flex;align-items:baseline;gap:4px;">
             <div class="dti-label-text" style="font-size:8px;font-weight:700;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.06em;">Front</div>
             <div style="font-size:15px;font-weight:800;color:rgba(255,255,255,0.85);" class="client-val-text" id="client-front-dti">&mdash;</div>
           </div>
-          <div style="width:1px;height:20px;background:rgba(255,255,255,0.2);"></div>
-          <div style="display:flex;align-items:baseline;gap:4px;">
+          <div class="b6-dti-divider" style="width:1px;height:20px;background:rgba(255,255,255,0.2);"></div>
+          <div class="b6-dti-back" style="display:flex;align-items:baseline;gap:4px;">
             <div class="dti-label-text" style="font-size:8px;font-weight:700;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.06em;">Back-End DTI</div>
             <div style="font-size:15px;font-weight:800;color:#fff;" class="client-val-text" id="client-back-dti">&mdash;</div>
           </div>
@@ -2658,10 +2658,10 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     <div id="client-thermo-spacer" style="height:0;transition:height 0.1s;"></div>
 
     <!-- SCENARIO BASIS + CHIPS -->
-    <div style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
-      <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">Your scenario is based on:</div>
+    <div class="b6-basis" style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+      <div class="b6-basis-head" style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">Your scenario is based on:</div>
       <div id="client-chips" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;"></div>
-      <div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
+      <div class="b6-basis-note" style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
     </div>
     <!-- LENDER-ADDR: the home this scenario is for — from Chris's link, or from the client's own tax lookup.
          Change opens the tax lookup; Remove goes back to no address and the estimated tax. The price never moves. -->
@@ -3045,7 +3045,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     </div>
 
     <!-- SAVE SCENARIO -->
-    <div style="padding:20px 16px;background:var(--surface);border-top:2px solid var(--border);">
+    <div class="b6-save" style="padding:20px 16px;background:var(--surface);border-top:2px solid var(--border);">
       <div class="client-val-text" style="font-size:16px;font-weight:800;color:var(--navy);margin-bottom:14px;">Save This Scenario</div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="field">
@@ -7387,16 +7387,14 @@ applyMode(false);
   if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
   fix();
 })();
-/* The income-and-debts strip. It gets a name the B6 styles can find, and on wide screens it moves into
-   the DTI card (left column, always in view). On narrow screens it goes back to its usual spot. */
+/* The income-and-debts strip: on wide screens it moves into the DTI card (left column, always in view).
+   On narrow screens it goes back to its usual spot. */
 (function(){
   var spacer = document.getElementById('client-thermo-spacer'), sec = document.getElementById('client-thermo-section');
   var grid = document.getElementById('client-compact-grid'), chips = document.getElementById('client-chips');
   if (!spacer || !sec || !grid || !chips) return;
   var basis = chips.parentNode, inner = grid.parentNode, home = spacer.parentNode;
-  if (basis.parentNode !== home) return;
-  basis.classList.add('b6-basis');
-  if (!window.matchMedia) return;
+  if (basis.parentNode !== home || !window.matchMedia) return;
   var wide = window.matchMedia('(min-width: 1000px)');
   function place(){
     if (wide.matches) { if (basis.parentNode !== inner) inner.insertBefore(basis, grid); }

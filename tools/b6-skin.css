@@ -57,10 +57,10 @@ html body button, html body input, html body select, html body textarea { font-f
 .client-banner-wrap > div { color: var(--text-muted) !important; text-shadow: none !important; }
 /* "ChrisToClose's" is written like the brand name, blue with a navy "To", so it stands out from the navy title under it.
    make-b6.js wraps the "To" so it can take its own color. (Chris picked this one, Dec 1, 2026) */
-.client-banner-wrap > div:nth-of-type(1) { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
+.client-banner-wrap > .b6-brand { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
 .client-banner-wrap .b6-to { color: var(--b6-ink); }
-.client-banner-wrap > div:nth-of-type(2) { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
-.client-banner-wrap > div:nth-of-type(3) { color: var(--b6-ink) !important; font-weight: 600; }
+.client-banner-wrap > .b6-title { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
+.client-banner-wrap > .b6-who { color: var(--b6-ink) !important; font-weight: 600; }
 .client-banner-wrap a { border-radius: 999px !important; font-weight: 700; }
 .client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; }
 #help-btn-top { background: #FFFFFF !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
@@ -72,7 +72,7 @@ html body button, html body input, html body select, html body textarea { font-f
   border-bottom: 1.5px solid var(--border) !important;
 }
 #client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(19,33,63,0.14) !important; }
-#client-thermo-section > div > div:first-child > div[style*="width:1px"] { background: var(--border) !important; }
+#client-thermo-section .b6-dti-divider { background: var(--border) !important; }
 #client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
 #client-front-dti, #client-back-dti,
 #client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
@@ -134,22 +134,22 @@ html body button, html body input, html body select, html body textarea { font-f
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
 #client-thermo-section:not(.is-sticky) { background: transparent !important; border: none !important; }
-#client-thermo-section:not(.is-sticky) > div {
+#client-thermo-section:not(.is-sticky) > .b6-dti {
   display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important;
 }
-#client-thermo-section:not(.is-sticky) > div::before {
+#client-thermo-section:not(.is-sticky) > .b6-dti::before {
   content: ''; grid-row: 1 / 4; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow);
 }
-#client-thermo-section:not(.is-sticky) > div > * { grid-column: 1; position: relative; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > * { grid-column: 1; position: relative; }
 /* row 1: the two DTI numbers. Back-end is the big one. */
-#client-thermo-section:not(.is-sticky) > div > div:first-child {
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row {
   grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important;
   gap: 12px !important; margin: 0 !important; padding: 20px 22px 0;
 }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div[style*="width:1px"] { display: none !important; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div { flex-direction: column; gap: 4px !important; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div:first-child { align-items: flex-end !important; padding-bottom: 4px; }
-#client-thermo-section:not(.is-sticky) > div > div:first-child > div:last-child { align-items: flex-start !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-divider { display: none !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > div { flex-direction: column; gap: 4px !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-back { align-items: flex-start !important; }
 #client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
 #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px) !important; line-height: 1; letter-spacing: -0.02em; }
 #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px) !important; line-height: 1; }
@@ -184,7 +184,7 @@ html body button, html body input, html body select, html body textarea { font-f
   border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow);
 }
 .client-house.on { margin: 0 16px; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
-#client-sliders-section + div { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
+#client-sliders-section + .b6-save { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
 
 /* The "based on" strip sits straight on the page, no rules above and below */
 .b6-basis { border: none !important; padding: 26px 16px 22px !important; }
@@ -228,11 +228,11 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
    already stays put by itself.
    ============================================================ */
 @media (min-width: 1000px) {
-  #client-main > div:first-child {
+  #client-main > .b6-page {
     max-width: 1232px !important; padding: 0 84px; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
   }
-  #client-main > div:first-child > * { grid-column: 2; min-width: 0; }
+  #client-main > .b6-page > * { grid-column: 2; min-width: 0; }
 
   /* Header: one compact bar across the top. Photo and name on the left, buttons on the right. */
   .client-banner-wrap {
@@ -241,13 +241,13 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     text-align: left !important; padding: 22px 0 20px !important;
   }
   .client-banner-wrap > img { grid-column: 1; grid-row: 1 / span 4; width: 88px !important; height: 88px !important; margin: 0 !important; }
-  .client-banner-wrap > div:nth-of-type(1) { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: 20px !important; }
-  .client-banner-wrap > div:nth-of-type(2) { grid-column: 2; grid-row: 2; font-size: 30px !important; margin: 0 0 2px !important; }
-  .client-banner-wrap > div:nth-of-type(3) { grid-column: 2; grid-row: 3; margin: 0 !important; }
-  .client-banner-wrap > div:nth-of-type(4) { grid-column: 2; grid-row: 4; }
-  .client-banner-wrap > div:nth-of-type(5) { grid-column: 3; grid-row: 1 / span 3; margin: 0 !important; justify-content: flex-end !important; flex-wrap: nowrap !important; align-self: center; }
-  .client-banner-wrap > div:nth-of-type(5) > a { flex: none !important; min-width: 0 !important; max-width: none !important; padding: 0 20px; height: 44px !important; font-size: 14px !important; }
-  .client-banner-wrap > div:nth-of-type(6) { grid-column: 3; grid-row: 4; text-align: right; margin: 0 !important; }
+  .client-banner-wrap > .b6-brand { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: 20px !important; }
+  .client-banner-wrap > .b6-title { grid-column: 2; grid-row: 2; font-size: 30px !important; margin: 0 0 2px !important; }
+  .client-banner-wrap > .b6-who { grid-column: 2; grid-row: 3; margin: 0 !important; }
+  .client-banner-wrap > .b6-co { grid-column: 2; grid-row: 4; }
+  .client-banner-wrap > .b6-cta { grid-column: 3; grid-row: 1 / span 3; margin: 0 !important; justify-content: flex-end !important; flex-wrap: nowrap !important; align-self: center; }
+  .client-banner-wrap > .b6-cta > a { flex: none !important; min-width: 0 !important; max-width: none !important; padding: 0 20px; height: 44px !important; font-size: 14px !important; }
+  .client-banner-wrap > .b6-eho { grid-column: 3; grid-row: 4; text-align: right; margin: 0 !important; }
   /* The round "?" always floats in the corner here; the margin keeps it clear of the cards */
   #help-btn-top { display: none !important; }
   body.float-wait #help-btn { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
@@ -258,7 +258,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     position: sticky !important; top: 16px !important; left: auto !important; right: auto !important;
     background: transparent !important; border: none !important; box-shadow: none !important; padding-top: 0 !important; z-index: 5;
   }
-  #client-thermo-section > div { max-width: none !important; padding: 0 !important; }
+  #client-thermo-section > .b6-dti { max-width: none !important; padding: 0 !important; }
   #client-thermo-spacer { display: none !important; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px !important; }
   #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px !important; }
@@ -268,22 +268,22 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   /* Income and debts: one slim line inside the DTI card, under the message. They are what the DTI number
      is built from and the client cannot change them, so they stay in view on the left.
      make-b6.js moves the strip into the card on wide screens and back out on narrow ones. */
-  #client-thermo-section:not(.is-sticky) > div::before { grid-row: 1 / 5; }
+  #client-thermo-section:not(.is-sticky) > .b6-dti::before { grid-row: 1 / 5; }
   #client-thermo-section #client-compact-grid { grid-row: 5 !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
   #client-thermo-section .b6-basis {
     grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important;
   }
-  #client-thermo-section .b6-basis > div:first-child { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
   #client-thermo-section .b6-basis > #client-chips { justify-content: flex-start !important; gap: 2px 18px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
   #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); }
-  #client-thermo-section .b6-basis > div:last-child { display: none; }
+  #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
   #client-sliders-section { padding: 0 0 8px !important; }
   #client-sliders-section > div { max-width: none !important; }
   #client-sliders-section > div:first-child { margin-top: 0; }
   .client-house.on { margin: 0 0 12px; }
-  #client-sliders-section + div { margin: 12px 0 0; }
+  #client-sliders-section + .b6-save { margin: 12px 0 0; }
 }
 /* Wide screens: no empty band under the footer. That room exists on phones so the floating "?" never covers
    the last lines; on a wide screen the "?" sits off in the corner, clear of the footer. (Chris, Dec 1, 2026) */
@@ -292,17 +292,17 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 }
 /* Roomy desktops: the corner "?" has space beside the columns, so the side margins can shrink */
 @media (min-width: 1300px) {
-  #client-main > div:first-child { max-width: 1176px !important; padding: 0 28px; }
+  #client-main > .b6-page { max-width: 1176px !important; padding: 0 28px; }
 }
 /* Short laptop screens: tighten the left column so all of it fits without scrolling */
 @media (min-width: 1000px) and (max-height: 760px) {
-  #client-thermo-section:not(.is-sticky) > div > div:first-child { padding-top: 14px; }
+  #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 14px; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #client-thermo-section .b6-basis { padding: 8px 0 10px !important; }
-  #client-thermo-section .b6-basis > div:first-child { margin-bottom: 2px !important; font-size: 10px !important; }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px !important; font-size: 10px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { font-size: 12.5px !important; }
   #client-thermo-section:not(.is-sticky) #cbr-rental-detail-row, #client-thermo-section:not(.is-sticky) #cbr-ufmip-note, #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 11px !important; line-height: 1.3; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 10px !important; }
@@ -340,12 +340,12 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 /* ── Header: light, like the client's ── */
 .setup-header { box-shadow: none !important; border-bottom: 1.5px solid var(--border); }
 .setup-header-inner { padding: 16px 16px 14px !important; }
-.setup-header-inner > div:first-child > div:nth-child(1) {
+.setup-header-inner .b6-lbrand {
   font-family: var(--b6-display) !important; font-size: 17px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 1px;
 }
 .setup-header-inner .b6-to { color: var(--b6-ink); }
-.setup-header-inner > div:first-child > div:nth-child(2) {
+.setup-header-inner .b6-ltitle {
   font-family: var(--b6-display) !important; font-size: 22px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; color: var(--b6-ink) !important; line-height: 1.12 !important;
 }
@@ -414,8 +414,8 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
    ============================================================ */
 @media (min-width: 1000px) {
   .setup-header-inner { max-width: 1232px !important; padding: 20px 84px 18px !important; box-sizing: border-box; }
-  .setup-header-inner > div:first-child > div:nth-child(1) { font-size: 20px !important; }
-  .setup-header-inner > div:first-child > div:nth-child(2) { font-size: 30px !important; }
+  .setup-header-inner .b6-lbrand { font-size: 20px !important; }
+  .setup-header-inner .b6-ltitle { font-size: 30px !important; }
   #setup-page {
     max-width: 1232px !important; padding: 0 84px 32px !important; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
@@ -433,7 +433,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   #lender-thermo-wrap > * { grid-column: 1; position: relative; }
   .lender-thermo-dti-row { grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important; gap: 12px !important; margin: 0 !important; padding: 20px 22px 0; }
   .lender-thermo-dti-box { flex-direction: column; gap: 4px !important; align-items: flex-start !important; }
-  .lender-thermo-dti-row > .lender-thermo-dti-box:first-child { align-items: flex-end !important; padding-bottom: 4px; }
+  .lender-thermo-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
   .lender-thermo-dti-label { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
   .lender-thermo-back { font-size: 46px !important; line-height: 1; letter-spacing: -0.02em; }
   .lender-thermo-front { font-size: 22px !important; line-height: 1; }

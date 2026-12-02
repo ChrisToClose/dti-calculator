@@ -22,6 +22,16 @@ function once(s, anchor) {
 
 let out = src;
 
+// Give a piece of the page a name the B6 styles can use, so no style has to find it by its position.
+// before + target + after must appear exactly once in the page, or the build stops here (loudly) instead of
+// quietly styling the wrong thing. Only the target's opening tag gets the name.
+function name(before, target, after, cls) {
+  once(out, before + target + after);
+  const named = /^<\w+ class="/.test(target) ? target.replace('class="', `class="${cls} `) : target.replace(/^<(\w+) /, `<$1 class="${cls}" `);
+  if (named === target) throw new Error(`make-b6: could not name "${target}" as ${cls}`);
+  out = out.replace(before + target + after, () => before + named + after);
+}
+
 // 1. The look goes last in <head>, so it wins over the page's own styles
 once(out, '</head>');
 out = out.replace('</head>', () => `<meta name="robots" content="noindex, nofollow">
@@ -39,6 +49,31 @@ out = out.replace(previewBanner, () => `<div id="b6-banner" style="background:#1
   B6 TEST LOOK &mdash; not the live calculator. Don't send this link to clients.
 </div>
 ` + previewBanner);
+
+// 2a. Names for the pieces the B6 styles need.
+// Client screen
+name('<div id="client-main" style="padding:0 0 120px;">\n    ', '<div style="max-width:600px;margin:0 auto;">', '', 'b6-page');
+name('', `<div style="font-family:'Raleway',sans-serif;font-size:16px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:2px;text-shadow:0 1px 3px rgba(0,0,0,0.45);">`, '', 'b6-brand');
+name('', `<div style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:38px;color:#fff;line-height:1.1;letter-spacing:-0.01em;margin-bottom:10px;">`, '', 'b6-title');
+name('', '<div style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:2px;">', 'Chris Greenidge', 'b6-who');
+name('', '<div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">', 'American Pacific', 'b6-co');
+name('', '<div style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap;">', '', 'b6-cta');
+name('', '<div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:10px;">', 'Equal Housing', 'b6-eho');
+name('transition:box-shadow 0.3s;">\n      ', '<div style="max-width:600px;margin:0 auto;padding:6px 16px;">', '', 'b6-dti');
+name('<!-- DTI row -->\n        ', '<div style="display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:5px;">', '', 'b6-dti-row');
+const dtiLabel = '<div class="dti-label-text" style="font-size:8px;font-weight:700;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.06em;">';
+name('', '<div style="display:flex;align-items:baseline;gap:4px;">', '\n            ' + dtiLabel + 'Front</div>', 'b6-dti-front');
+name('', '<div style="display:flex;align-items:baseline;gap:4px;">', '\n            ' + dtiLabel + 'Back-End DTI</div>', 'b6-dti-back');
+name('', '<div style="width:1px;height:20px;background:rgba(255,255,255,0.2);">', '</div>', 'b6-dti-divider');
+name('<!-- SCENARIO BASIS + CHIPS -->\n    ', '<div style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">', '', 'b6-basis');
+name('', '<div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">', 'Your scenario is based on:', 'b6-basis-head');
+name('', '<div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">', 'These numbers were calculated by', 'b6-basis-note');
+name('<!-- SAVE SCENARIO -->\n    ', '<div style="padding:20px 16px;background:var(--surface);border-top:2px solid var(--border);">', '', 'b6-save');
+// Lender screen
+name('', `<div style="font-family:'Raleway',sans-serif;font-size:13px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;">`, '', 'b6-lbrand');
+name('', `<div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#fff;line-height:1;letter-spacing:0.04em;">`, '', 'b6-ltitle');
+name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Front</div>', 'b6-dti-front');
+name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Back-End DTI</div>', 'b6-dti-back');
 
 // 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
 //     The saved-scenario PDF draws this same photo, so it gets the new one too.
@@ -101,16 +136,14 @@ applyMode(false);
   if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
   fix();
 })();
-/* The income-and-debts strip. It gets a name the B6 styles can find, and on wide screens it moves into
-   the DTI card (left column, always in view). On narrow screens it goes back to its usual spot. */
+/* The income-and-debts strip: on wide screens it moves into the DTI card (left column, always in view).
+   On narrow screens it goes back to its usual spot. */
 (function(){
   var spacer = document.getElementById('client-thermo-spacer'), sec = document.getElementById('client-thermo-section');
   var grid = document.getElementById('client-compact-grid'), chips = document.getElementById('client-chips');
   if (!spacer || !sec || !grid || !chips) return;
   var basis = chips.parentNode, inner = grid.parentNode, home = spacer.parentNode;
-  if (basis.parentNode !== home) return;
-  basis.classList.add('b6-basis');
-  if (!window.matchMedia) return;
+  if (basis.parentNode !== home || !window.matchMedia) return;
   var wide = window.matchMedia('(min-width: 1000px)');
   function place(){
     if (wide.matches) { if (basis.parentNode !== inner) inner.insertBefore(basis, grid); }
