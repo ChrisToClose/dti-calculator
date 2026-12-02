@@ -364,6 +364,11 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #client-onboard-card .ob-dot { background: var(--b6-line) !important; }
 #client-onboard-card .ob-dot[style*="width: 20px"], #client-onboard-card .ob-dot[style*="width:20px"] { background: var(--b6-ink) !important; }
 #client-onboard-next { background: var(--b6-ink) !important; color: #fff !important; height: 52px !important; font-size: 16px !important; }
+/* card 3 pictures the real help button: a navy circle with a white "?" */
+#client-onboard-card .b6-qmark {
+  width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--b6-ink); color: #fff; font-size: 26px; font-weight: 800; line-height: 1; box-shadow: 0 4px 14px rgba(var(--b6-ink-rgb), 0.3);
+}
 /* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
 .b6-i { background: var(--b6-blue) !important; color: #fff !important; }
 

@@ -102,6 +102,12 @@ name('', '<div style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;"
 
 name('', '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">', '', 'b6-help-shot');
 
+// Welcome card 3 ("Never feel lost") showed a red question-mark emoji. It now shows the real help button:
+// a navy circle with a white "?", so the card shows people exactly what to tap. (Chris, Dec 1, 2026)
+const redQ = '<div style="font-size:42px;margin-bottom:12px;">&#10067;</div>';
+once(out, redQ);
+out = out.replace(redQ, () => '<div class="b6-qmark" aria-hidden="true">?</div>');
+
 // The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
 // and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
 const oldI = 'yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span>';

@@ -1639,6 +1639,11 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #client-onboard-card .ob-dot { background: var(--b6-line) !important; }
 #client-onboard-card .ob-dot[style*="width: 20px"], #client-onboard-card .ob-dot[style*="width:20px"] { background: var(--b6-ink) !important; }
 #client-onboard-next { background: var(--b6-ink) !important; color: #fff !important; height: 52px !important; font-size: 16px !important; }
+/* card 3 pictures the real help button: a navy circle with a white "?" */
+#client-onboard-card .b6-qmark {
+  width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--b6-ink); color: #fff; font-size: 26px; font-weight: 800; line-height: 1; box-shadow: 0 4px 14px rgba(var(--b6-ink-rgb), 0.3);
+}
 /* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
 .b6-i { background: var(--b6-blue) !important; color: #fff !important; }
 
@@ -2590,7 +2595,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
       </div>
       <!-- Step 3 -->
       <div class="ob-step" data-step="2" style="display:none;">
-        <div style="font-size:42px;margin-bottom:12px;">&#10067;</div>
+        <div class="b6-qmark" aria-hidden="true">?</div>
         <h2 style="font-size:19px;font-weight:800;margin-bottom:12px;line-height:1.3;">Never feel lost</h2>
         <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">Tap the <strong class="b6-hl" style="color:var(--yellow);">?</strong> button anytime for a full guided tour of every section &mdash; taxes, saving your scenario, sharing your numbers, and more.<br><br>Tap the blue <span class="b6-i" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span> next to any field to learn what it means.</p>
       </div>
