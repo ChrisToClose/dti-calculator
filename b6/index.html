@@ -1654,10 +1654,16 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #help-drawer button { border-radius: 999px !important; }
 #help-drawer .b6-help-head { background: var(--b6-panel) !important; padding: 22px 20px 14px !important; align-items: flex-start !important; }
 #help-drawer .b6-help-title { font-family: var(--b6-display); font-size: 24px !important; color: var(--b6-ink) !important; text-transform: none !important; letter-spacing: -0.01em !important; }
-#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-size: 13.5px !important; font-weight: 500 !important; }
+#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-weight: 500 !important; }
 #help-close { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border: 1.5px solid var(--border) !important; width: 38px !important; height: 38px !important; flex: none; }
 #help-step-label { color: var(--b6-blue) !important; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-#help-content .help-title { font-family: var(--b6-display); font-size: 22px !important; letter-spacing: -0.01em; }
+/* Help text is a size up from the old guide (Chris: "font seems small across all of the help pages") */
+#help-content .help-title { font-family: var(--b6-display); font-size: 25px !important; line-height: 1.2; letter-spacing: -0.01em; }
+#help-content > div:not(.help-title):not(.b6-help-shot) { font-size: 16.5px !important; line-height: 1.65 !important; }
+#help-drawer .b6-help-sub { font-size: 15px !important; }
+#help-step-label { font-size: 13.5px !important; }
+#help-prev, #help-next { font-size: 16px !important; }
+#help-content .help-cta-call, #help-content .help-cta-email { font-size: 16.5px !important; height: 52px !important; }
 /* the frame around each help screenshot: blue, not the old gold (gold reads as "heads up" here) */
 #help-content .b6-help-shot { border-color: var(--b6-bright) !important; border-radius: 16px !important; background: var(--b6-pale) !important; }
 #help-content > div { color: var(--b6-ink) !important; }
