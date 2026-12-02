@@ -135,6 +135,12 @@ const shareWarning = ` <strong>Heads up:</strong> the link includes your income 
 once(out, shareWarning);
 out = out.replace(shareWarning, () => `',`);
 
+// (e) Last page, Call Chris button: the phone was an emoji, which draws dark on the navy button and is hard
+//     to make out. It is now the same light blue phone as the Call Chris button at the top of the page.
+const darkPhone = `font-weight:700;font-size:15px;">&#128222; Call Chris</a>'`;
+once(out, darkPhone);
+out = out.replace(darkPhone, () => `font-weight:700;font-size:15px;"><span class="b6-cta-icon" aria-hidden="true">\u260E</span> Call Chris</a>'`);
+
 // Help guide pictures (checked after the wording changes above, so a removed page's picture is not asked for):
 // the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
 // tools/make-b6-help-shots.js). The live and preview pages keep using help-img/.

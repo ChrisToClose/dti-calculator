@@ -398,6 +398,8 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
 #help-next { height: 48px !important; }
 #help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
+/* the phone on the Call button: light blue, like the one on the Call button at the top of the page */
+#help-content .b6-cta-icon { color: var(--b6-sky); font-size: 20px; line-height: 1; display: flex; align-items: center; }
 #help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
 
 /* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,

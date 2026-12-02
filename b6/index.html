@@ -1673,6 +1673,8 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
 #help-next { height: 48px !important; }
 #help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
+/* the phone on the Call button: light blue, like the one on the Call button at the top of the page */
+#help-content .b6-cta-icon { color: var(--b6-sky); font-size: 20px; line-height: 1; display: flex; align-items: center; }
 #help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
 
 /* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,
@@ -6828,7 +6830,7 @@ function initClientView(p) {
       (step.img2 ? '<div style="height:18px;"></div>'+helpImg(step.img2) : '')+
       (step.body2 ? '<div style="font-size:14px;color:var(--text-muted);line-height:1.8;">'+step.body2+'</div>' : '')+
       (step.cta?'<div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">'+
-        '<a class="help-cta-call" href="tel:'+CONFIG.lender.phone+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:var(--navy);color:#fff;text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;">&#128222; Call Chris</a>'+
+        '<a class="help-cta-call" href="tel:'+CONFIG.lender.phone+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:var(--navy);color:#fff;text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;"><span class="b6-cta-icon" aria-hidden="true">☎</span> Call Chris</a>'+
         '<a class="help-cta-email" href="mailto:'+CONFIG.lender.emailParts[0]+'@'+CONFIG.lender.emailParts[1]+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:transparent;border:2px solid var(--teal);color:var(--teal);text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;">&#9993; Email Chris</a>'+
         '</div>':'');
 
