@@ -51,6 +51,10 @@ const brandLine = `">ChrisToClose's</div>`;
 once(out, brandLine);
 out = out.replace(brandLine, () => `">Chris<span class="b6-to">To</span>Close's</div>`);
 
+const lenderBrand = `">ChrisToClose</div>`;
+once(out, lenderBrand);
+out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close</div>`);
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;
@@ -113,6 +117,35 @@ applyMode(false);
     else if (basis.parentNode !== home) home.insertBefore(basis, spacer.nextSibling);
   }
   if (wide.addEventListener) wide.addEventListener('change', place); else if (wide.addListener) wide.addListener(place);
+  place();
+})();
+/* Lender screen: the same three-zone DTI bar. Copy its two limit positions from the page's own marks. */
+(function(){
+  var track = document.getElementById('lender-thermo-bar-wrap');
+  var warn = document.getElementById('lender-warn-tick'), max = document.getElementById('lender-max-tick');
+  if (!track || !warn || !max || !window.MutationObserver) return;
+  function sync(){
+    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
+    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+  }
+  var mo = new MutationObserver(sync);
+  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
+  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
+  sync();
+})();
+/* Lender screen, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
+   so the link button is always within reach. On any smaller screen it goes back to its place as step 8. */
+(function(){
+  var wrap = document.getElementById('lender-thermo-wrap'), btn = document.getElementById('btn-copy-link');
+  if (!wrap || !btn || !window.matchMedia) return;
+  var card = btn.closest ? btn.closest('.card') : null; if (!card) return;
+  var home = card.parentNode, after = card.nextSibling;
+  var roomy = window.matchMedia('(min-width: 1000px) and (min-height: 760px)');
+  function place(){
+    if (roomy.matches) { if (card.parentNode !== wrap) wrap.appendChild(card); }
+    else if (card.parentNode !== home) home.insertBefore(card, after);
+  }
+  if (roomy.addEventListener) roomy.addEventListener('change', place); else if (roomy.addListener) roomy.addListener(place);
   place();
 })();
 </script>

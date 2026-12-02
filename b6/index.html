@@ -1302,7 +1302,7 @@ html body {
   --text: #13213F;
   --text-muted: #4F5A73;
   --text-light: #5B6780;
-  --header-bg: #13213F;     /* lender header stays dark until the lender side is redone (Stage 2) */
+  --header-bg: #F4F7FB;
   --gauge-track: #DCE4EF;
   --navy: #13213F;
   --navy-light: #22386B;
@@ -1608,6 +1608,131 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 }
 #tax-lookup-toggle:not(.open) { animation: b6-tax-pulse 2s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { #tax-lookup-toggle:not(.open) { animation: none !important; } }
+
+
+/* ============================================================
+   STAGE 2 — LENDER SCREEN in the B6 look (Chris, Dec 1, 2026)
+   Same rule as the client side: nothing is added or removed, only how it looks and where it sits.
+   ============================================================ */
+
+/* ── Header: light, like the client's ── */
+.setup-header { box-shadow: none !important; border-bottom: 1.5px solid var(--border); }
+.setup-header-inner { padding: 16px 16px 14px !important; }
+.setup-header-inner > div:first-child > div:nth-child(1) {
+  font-family: var(--b6-display) !important; font-size: 17px !important; font-weight: 800 !important;
+  letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 1px;
+}
+.setup-header-inner .b6-to { color: var(--b6-ink); }
+.setup-header-inner > div:first-child > div:nth-child(2) {
+  font-family: var(--b6-display) !important; font-size: 22px !important; font-weight: 800 !important;
+  letter-spacing: -0.01em !important; color: var(--b6-ink) !important; line-height: 1.12 !important;
+}
+#setup-page-header .app-version { color: var(--text-muted) !important; }
+.setup-header-badge { background: var(--b6-ink) !important; color: #fff !important; letter-spacing: 0.06em; }
+
+/* ── The DTI bar that stays at the top while you work: white panel, dark text, three-zone bar ── */
+#lender-thermo-wrap {
+  background: #FFFFFF !important; border-top: none !important; border-bottom: 1.5px solid var(--border) !important;
+  box-shadow: 0 6px 20px rgba(19,33,63,0.12) !important; padding: 8px 16px 9px !important;
+  margin: 0 -16px !important;   /* edge to edge on a phone, as before */
+}
+.lender-thermo-dti-label { color: var(--text-muted) !important; font-size: 9px !important; letter-spacing: 0.08em !important; }
+.lender-thermo-front, .lender-thermo-back { color: var(--b6-ink) !important; font-family: var(--b6-display); }
+#lender-thermo-bar-wrap {
+  --zg: #27ae60; --zy: #f5b041; --zr: #e74c3c;
+  overflow: visible !important; margin-bottom: 7px !important;
+  background: linear-gradient(90deg,
+    var(--zg) 0 calc(var(--b6-warn, 78%) - 1.5px), #fff 0 calc(var(--b6-warn, 78%) + 1.5px),
+    var(--zy) 0 calc(var(--b6-max, 91%) - 1.5px),  #fff 0 calc(var(--b6-max, 91%) + 1.5px),
+    var(--zr) 0 100%) !important;
+}
+#lender-warn-tick, #lender-max-tick { display: none !important; }
+#lender-thermo-fill { background: transparent !important; max-width: 100%; border-radius: 0 !important; }
+#lender-thermo-fill::after {
+  content: ''; position: absolute; right: -4px; top: -5px; bottom: -5px; width: 8px; border-radius: 4px;
+  background: var(--b6-ink); box-shadow: 0 0 0 2.5px #fff;
+}
+#lender-thermo-fill.thermo-warn, #lender-thermo-fill.thermo-over { animation: none !important; }
+#lender-thermo-fill.thermo-warn::after { animation: b6-ring-warn 1.8s ease-in-out infinite; }
+#lender-thermo-fill.thermo-over::after { animation: b6-ring-over 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #lender-thermo-fill::after { animation: none !important; } }
+#lender-breakdown-wrap { border-top-color: var(--border) !important; }
+.lbr-row { color: var(--text-muted) !important; font-size: 10px !important; }
+.lbr-row span:last-child { color: var(--b6-ink) !important; }
+#lbr-shortfall-row span { color: #c0392b !important; }
+.lbr-total {
+  background: var(--b6-sky); color: var(--b6-ink) !important; border-top: none !important;
+  border-radius: 10px; margin-top: 5px !important; padding: 6px 12px !important; align-items: center; font-size: 12px !important;
+}
+.lbr-total span:last-child { font-family: var(--b6-display); font-size: 16px; }
+
+/* ── The two halves of the form ── */
+.lender-part { border-left: none !important; padding-left: 0 !important; border-top: 3px solid var(--b6-ink); padding-top: 12px; margin: 28px 2px 12px !important; }
+.lender-part-title { font-family: var(--b6-display) !important; font-size: 26px !important; font-weight: 800; letter-spacing: -0.01em !important; color: var(--b6-ink) !important; }
+
+/* ── Cards ── */
+#setup-page .card { border: none !important; border-radius: 22px; padding: 20px 20px 22px; margin-bottom: 14px; }
+#setup-page .card-title {
+  font-family: var(--b6-display); font-size: 17px !important; font-weight: 800 !important; text-transform: none !important;
+  letter-spacing: -0.005em !important; color: var(--b6-ink) !important; border-bottom: none !important; padding-bottom: 0 !important; margin-bottom: 16px !important; gap: 10px !important;
+}
+#setup-page .card-step { width: 26px; height: 26px; font-size: 12.5px; font-family: 'DM Sans', sans-serif; background: var(--b6-ink) !important; color: #fff !important; }
+#setup-page > .two-col { margin-top: 16px; }
+
+/* ── Buttons: pills ── */
+#setup-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn):not(.loc-tab) { border-radius: 999px !important; }
+#setup-page .btn-secondary { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; background: #fff !important; }
+#setup-page .btn-secondary:hover { background: var(--surface2) !important; color: var(--b6-ink) !important; }
+#setup-page .location-tabs { border-radius: 999px; overflow: hidden; }
+
+/* ============================================================
+   LENDER, WIDE SCREENS — numbers on the left and always in view, the steps on the right.
+   On a screen that is also tall enough, the "Generate Client Link" card sits on the left too,
+   under the numbers, so the link button is always within reach (make-b6.js moves it there).
+   ============================================================ */
+@media (min-width: 1000px) {
+  .setup-header-inner { max-width: 1232px !important; padding: 20px 84px 18px !important; box-sizing: border-box; }
+  .setup-header-inner > div:first-child > div:nth-child(1) { font-size: 20px !important; }
+  .setup-header-inner > div:first-child > div:nth-child(2) { font-size: 30px !important; }
+  #setup-page {
+    max-width: 1232px !important; padding: 0 84px 32px !important; box-sizing: border-box;
+    display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
+  }
+  #setup-page > .two-col { grid-column: 2; grid-row: 1; margin-top: 20px; min-width: 0; }
+  #lender-thermo-spacer { display: none !important; }
+
+  /* Left column */
+  #lender-thermo-wrap {
+    grid-column: 1; grid-row: 1; top: 16px !important; margin: 20px 0 0 !important; padding: 0 !important;
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    display: grid; grid-template-columns: minmax(0, 1fr);
+  }
+  #lender-thermo-wrap::before { content: ''; grid-row: 1 / 3; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow); }
+  #lender-thermo-wrap > * { grid-column: 1; position: relative; }
+  .lender-thermo-dti-row { grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important; gap: 12px !important; margin: 0 !important; padding: 20px 22px 0; }
+  .lender-thermo-dti-box { flex-direction: column; gap: 4px !important; align-items: flex-start !important; }
+  .lender-thermo-dti-row > .lender-thermo-dti-box:first-child { align-items: flex-end !important; padding-bottom: 4px; }
+  .lender-thermo-dti-label { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
+  .lender-thermo-back { font-size: 46px !important; line-height: 1; letter-spacing: -0.02em; }
+  .lender-thermo-front { font-size: 22px !important; line-height: 1; }
+  #lender-thermo-bar-wrap { grid-row: 2; height: 14px !important; border-radius: 7px !important; margin: 18px 22px 22px !important; }
+  #lender-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px #fff; }
+  #lender-breakdown-wrap { grid-row: 3; margin-top: 14px; border-top: none !important; padding-top: 0 !important; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .lbr-total { order: -1; margin: 0 0 4px !important; padding: 16px 22px !important; border-radius: 22px; font-family: 'DM Sans', sans-serif; font-size: 12.5px !important; letter-spacing: 0.1em; text-transform: uppercase; }
+  .lbr-total span:last-child { font-size: 36px; letter-spacing: -0.02em; text-transform: none; line-height: 1; }
+  .lbr-row { flex-direction: column; justify-content: flex-start !important; gap: 2px; background: #fff; border-radius: 16px; padding: 10px 14px !important; font-size: 12.5px !important; font-weight: 600; box-shadow: var(--shadow); }
+  .lbr-row span:last-child { font-family: var(--b6-display); font-size: 19px; font-weight: 800 !important; line-height: 1.15; }
+
+  /* The link card, when it sits on the left: compact (the explanation paragraph stays with the right-column version) */
+  #lender-thermo-wrap > .card { grid-row: 4; margin: 12px 0 0 !important; padding: 16px 18px 18px !important; }
+  #lender-thermo-wrap > .card > p { display: none; }
+  #lender-thermo-wrap > .card .card-title { margin-bottom: 12px !important; }
+  #lender-thermo-wrap > .card .btn-primary, #lender-thermo-wrap > .card .btn-secondary { height: 48px; font-size: 14.5px; }
+}
+@media (min-width: 1300px) {
+  .setup-header-inner { max-width: 1176px !important; padding: 20px 28px 18px !important; }
+  #setup-page { max-width: 1176px !important; padding: 0 28px 32px !important; }
+}
 </style>
 </head>
 <body>
@@ -1651,7 +1776,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   <div class="setup-header">
     <div class="setup-header-inner">
       <div style="flex:1;">
-        <div style="font-family:'Raleway',sans-serif;font-size:13px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;">ChrisToClose</div>
+        <div style="font-family:'Raleway',sans-serif;font-size:13px;font-weight:800;color:var(--yellow);letter-spacing:0.08em;text-transform:uppercase;">Chris<span class="b6-to">To</span>Close</div>
         <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#fff;line-height:1;letter-spacing:0.04em;">Housing Payment Calculator</div>
       </div>
       <div class="app-version" style="font-size:11px;color:rgba(255,255,255,0.5);margin-right:10px;"></div>
@@ -7278,6 +7403,35 @@ applyMode(false);
     else if (basis.parentNode !== home) home.insertBefore(basis, spacer.nextSibling);
   }
   if (wide.addEventListener) wide.addEventListener('change', place); else if (wide.addListener) wide.addListener(place);
+  place();
+})();
+/* Lender screen: the same three-zone DTI bar. Copy its two limit positions from the page's own marks. */
+(function(){
+  var track = document.getElementById('lender-thermo-bar-wrap');
+  var warn = document.getElementById('lender-warn-tick'), max = document.getElementById('lender-max-tick');
+  if (!track || !warn || !max || !window.MutationObserver) return;
+  function sync(){
+    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
+    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+  }
+  var mo = new MutationObserver(sync);
+  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
+  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
+  sync();
+})();
+/* Lender screen, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
+   so the link button is always within reach. On any smaller screen it goes back to its place as step 8. */
+(function(){
+  var wrap = document.getElementById('lender-thermo-wrap'), btn = document.getElementById('btn-copy-link');
+  if (!wrap || !btn || !window.matchMedia) return;
+  var card = btn.closest ? btn.closest('.card') : null; if (!card) return;
+  var home = card.parentNode, after = card.nextSibling;
+  var roomy = window.matchMedia('(min-width: 1000px) and (min-height: 760px)');
+  function place(){
+    if (roomy.matches) { if (card.parentNode !== wrap) wrap.appendChild(card); }
+    else if (card.parentNode !== home) home.insertBefore(card, after);
+  }
+  if (roomy.addEventListener) roomy.addEventListener('change', place); else if (roomy.addListener) roomy.addListener(place);
   place();
 })();
 </script>
