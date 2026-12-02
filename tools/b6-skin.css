@@ -281,6 +281,11 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   .client-house.on { margin: 0 0 12px; }
   #client-sliders-section + div { margin: 12px 0 0; }
 }
+/* Wide screens: no empty band under the footer. That room exists on phones so the floating "?" never covers
+   the last lines; on a wide screen the "?" sits off in the corner, clear of the footer. (Chris, Dec 1, 2026) */
+@media (min-width: 1000px) {
+  #client-main { padding-bottom: 0 !important; }
+}
 /* Roomy desktops: the corner "?" has space beside the columns, so the side margins can shrink */
 @media (min-width: 1300px) {
   #client-main > div:first-child { max-width: 1176px !important; padding: 0 28px; }
