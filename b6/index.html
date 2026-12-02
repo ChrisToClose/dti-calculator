@@ -1281,10 +1281,20 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
    One light theme, no day/night. This file is NOT part of the live or preview
    calculator. tools/make-b6.js adds it to a copy of preview/index.html and
    writes b6/index.html, which is served at calc.christoclose.com/b6/.
+
    Rule from Chris: no accent color that could be mistaken for a DTI zone.
    Green / yellow / red keep one meaning: good / heads up / over.
+
+   How this file is laid out:
+     1. Fonts
+     2. BRAND SETTINGS — every color lives here (white-label: change these, nothing else)
+     3. Pieces both screens share (type, buttons, sliders, the DTI bar)
+     4. Client screen: phone, then wide screens, then short laptops
+     5. Lender screen: phone, then wide screens
+   Pieces named b6-… (b6-brand, b6-dti-row, …) get their names from make-b6.js.
    ============================================================ */
 
+/* ── 1. FONTS ── */
 @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-800-normal.woff2) format('woff2'); }
 @font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-400-normal.woff2) format('woff2'); }
@@ -1293,75 +1303,164 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
 @font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-800-normal.woff2) format('woff2'); }
 
-/* ── The palette. Everything that used the theme's colors follows these. ── */
+/* ── 2. BRAND SETTINGS ──
+   White-label note (Chris, Dec 1, 2026): another lender's colors go here and only here.
+   Each "-rgb" line is the same color as the line beside it, written as three numbers so it can be
+   used see-through (glows, shadows, pulses). Keep each pair in step.
+   The three DTI zone colors are NOT brand colors: they mean good / heads up / over for everyone. */
 html body {
-  --bg: #F4F7FB;
-  --surface: #FFFFFF;
-  --surface2: #EEF3F9;
-  --border: #C3CEDD;
-  --text: #13213F;
-  --text-muted: #4F5A73;
-  --text-light: #5B6780;
-  --header-bg: #F4F7FB;
-  --gauge-track: #DCE4EF;
-  --navy: #13213F;
-  --navy-light: #22386B;
-  --teal: #1F5FBF;          /* the one accent: blue (buttons, links, slider line) */
-  --yellow: #9CD3FF;        /* was gold. Light blue now, so nothing looks like the DTI "yellow" zone */
-  --yellow-dark: #6DB8F2;
-  --green: #17803F;         /* text green, dark enough to read on white */
+  /* the brand's own colors */
+  --b6-ink: #13213F;        --b6-ink-rgb: 19,33,63;        /* dark: text, main buttons */
+  --b6-blue: #1F5FBF;                                      /* the one accent: links, "i" buttons, brand name */
+  --b6-bright: #2F7DE1;     --b6-bright-rgb: 47,125,225;   /* slider line, rings, glows */
+  --b6-sky: #9CD3FF;        --b6-sky-rgb: 156,211,255;     /* the payment box, soft buttons */
+  --b6-sky-deep: #6DB8F2;
+  --b6-pale: #DCE9F7;                                      /* behind the headshot */
+  --b6-ground: #F4F7FB;                                    /* the page */
+  --b6-panel: #FFFFFF;                                     /* cards */
+  --b6-panel-2: #EEF3F9;                                   /* fields inside cards */
+  --b6-line: #C3CEDD;                                      /* thin borders */
+  --b6-track: #DCE4EF;                                     /* empty part of a slider */
+  --b6-muted: #4F5A73;                                     /* labels */
+  --b6-faint: #5B6780;                                     /* small print */
+  --b6-ink-soft: #22386B;                                  /* main buttons when hovered */
+  --b6-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  --b6-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* DTI meanings, the same for every brand */
+  --b6-good: #27ae60;
+  --b6-heads-up: #f5b041;   --b6-heads-up-rgb: 245,176,65;
+  --b6-over: #e74c3c;       --b6-over-rgb: 231,76,60;
+  --b6-good-text: #17803F;
+  --b6-over-text: #c0392b;
+
+  /* the page's own color names, pointed at the brand colors above */
+  --bg: var(--b6-ground);
+  --surface: var(--b6-panel);
+  --surface2: var(--b6-panel-2);
+  --border: var(--b6-line);
+  --text: var(--b6-ink);
+  --text-muted: var(--b6-muted);
+  --text-light: var(--b6-faint);
+  --header-bg: var(--b6-ground);
+  --gauge-track: var(--b6-track);
+  --navy: var(--b6-ink);
+  --navy-light: var(--b6-ink-soft);
+  --teal: var(--b6-blue);
+  --yellow: var(--b6-sky);          /* was gold. Light blue now, so nothing looks like the DTI "yellow" zone */
+  --yellow-dark: var(--b6-sky-deep);
+  --green: var(--b6-good-text);     /* text green, dark enough to read on white */
   --radius: 18px;
   --radius-sm: 12px;
-  --shadow: 0 2px 8px rgba(19,33,63,0.08);
-  --shadow-lg: 0 6px 24px rgba(19,33,63,0.14);
-  --b6-ink: #13213F;
-  --b6-blue: #1F5FBF;
-  --b6-sky: #9CD3FF;
-  --b6-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
-  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: #F4F7FB;
-  color: #13213F;
+  --shadow: 0 2px 8px rgba(var(--b6-ink-rgb), 0.08);
+  --shadow-lg: 0 6px 24px rgba(var(--b6-ink-rgb), 0.14);
+
+  font-family: var(--b6-body);
+  background: var(--b6-ground);
+  color: var(--b6-ink);
 }
+
+/* ── 3. PIECES BOTH SCREENS SHARE ── */
 html body button, html body input, html body select, html body textarea { font-family: inherit; }
+
+/* Type: the display font for titles and the big numbers */
+.client-val-text, .slider-block-val, .chip-val, .tax-ins-val, .lender-part-title, .client-house-v,
+#client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3,
+.ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
 
 /* One look for everyone: the night/day button is gone on this page */
 #mode-toggle { display: none !important; }
 #help-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; background: var(--b6-ink) !important; color: #fff !important; }
 
-/* ── Client header: light, no color band ── */
+/* A small tag so nobody mistakes this page for the real calculator */
+.app-version::after { content: ' \00b7  B6 test look'; }
+
+/* The little "i" buttons: solid blue with a white "i" (Chris — the light blue blended in). Blue only. */
+.info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
+.info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
+
+/* Sliders: light track, blue fill, white handle with a blue ring (same size to grab as before) */
+input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--b6-bright) calc(14px + (100% - 28px) * var(--fill, 0)), var(--b6-track) calc(14px + (100% - 28px) * var(--fill, 0)));
+}
+input[type="range"]::-webkit-slider-thumb { background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); }
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(var(--b6-bright-rgb), 0.35); }
+input[type="range"]::-moz-range-track { background: var(--b6-track); }
+input[type="range"]::-moz-range-progress { background: var(--b6-bright); }
+input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); }
+
+/* Type-your-own-number boxes use the full width of their row */
+.override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }
+
+/* THE DTI BAR, client and lender: three zones (good / heads up / over) and a marker where the borrower is.
+   The marker sits at the same spot the old colored fill ended. make-b6.js copies the two limit positions
+   from the page's own marks into --b6-warn and --b6-max. */
+#client-thermo-track, #client-thermo-section.is-sticky #client-thermo-track, #lender-thermo-bar-wrap {
+  overflow: visible !important;
+  background: linear-gradient(90deg,
+    var(--b6-good) 0 calc(var(--b6-warn, 78%) - 1.5px),     var(--b6-panel) 0 calc(var(--b6-warn, 78%) + 1.5px),
+    var(--b6-heads-up) 0 calc(var(--b6-max, 91%) - 1.5px),  var(--b6-panel) 0 calc(var(--b6-max, 91%) + 1.5px),
+    var(--b6-over) 0 100%) !important;
+}
+#client-warn-tick, #client-max-tick, #lender-warn-tick, #lender-max-tick { display: none !important; }
+#client-thermo-fill, #lender-thermo-fill { background: transparent !important; max-width: 100%; border-radius: 0 !important; }
+#client-thermo-fill { position: relative; }
+#client-thermo-fill::after, #lender-thermo-fill::after {
+  content: ''; position: absolute; right: -4px; top: -5px; bottom: -5px; width: 8px; border-radius: 4px;
+  background: var(--b6-ink); box-shadow: 0 0 0 2.5px var(--b6-panel);
+}
+/* Near or over the limit, the marker gets a soft ring in that zone's color instead of fading in and out.
+   The message under the bar stays steady so it is always readable. */
+#client-thermo-fill.thermo-warn, #client-thermo-fill.thermo-over,
+#lender-thermo-fill.thermo-warn, #lender-thermo-fill.thermo-over,
+#client-status-badge.thermo-warn, #client-status-badge.thermo-over { animation: none !important; }
+#client-thermo-fill.thermo-warn::after, #lender-thermo-fill.thermo-warn::after { animation: b6-ring-warn 1.8s ease-in-out infinite; }
+#client-thermo-fill.thermo-over::after, #lender-thermo-fill.thermo-over::after { animation: b6-ring-over 0.9s ease-in-out infinite; }
+@keyframes b6-ring-warn { 0%,100% { box-shadow: 0 0 0 3px var(--b6-panel), 0 0 0 3px rgba(var(--b6-heads-up-rgb), 0); } 50% { box-shadow: 0 0 0 3px var(--b6-panel), 0 0 0 8px rgba(var(--b6-heads-up-rgb), 0.6); } }
+@keyframes b6-ring-over { 0%,100% { box-shadow: 0 0 0 3px var(--b6-panel), 0 0 0 3px rgba(var(--b6-over-rgb), 0); } 50% { box-shadow: 0 0 0 3px var(--b6-panel), 0 0 0 8px rgba(var(--b6-over-rgb), 0.6); } }
+@media (prefers-reduced-motion: reduce) { #client-thermo-fill::after, #lender-thermo-fill::after { animation: none !important; } }
+
+/* ============================================================
+   4. CLIENT SCREEN
+   No words, numbers or buttons are added or removed. Only where things sit and how big they are.
+   ============================================================ */
+
+/* ── Header: light, no color band ── */
 .client-banner-wrap { background: var(--bg) !important; padding-top: 24px !important; }
-/* New headshot (Chris, Dec 1, 2026): tools/b6-headshot.jpg, his cut-out photo on pale blue. A little bigger than before. */
-.client-banner-wrap > img { border-color: var(--b6-blue) !important; width: 96px !important; height: 96px !important; background: #DCE9F7; }
+/* The headshot: tools/b6-headshot.jpg, Chris's cut-out photo on pale blue */
+.client-banner-wrap > img { border-color: var(--b6-blue) !important; width: 96px !important; height: 96px !important; background: var(--b6-pale); }
 .client-banner-wrap > div { color: var(--text-muted) !important; text-shadow: none !important; }
-/* "ChrisToClose's" is written like the brand name, blue with a navy "To", so it stands out from the navy title under it.
-   make-b6.js wraps the "To" so it can take its own color. (Chris picked this one, Dec 1, 2026) */
+/* "ChrisToClose's" is written like the brand name, blue with a navy "To", so it stands out from the navy
+   title under it. make-b6.js wraps the "To" so it can take its own color. (Chris picked this one) */
 .client-banner-wrap > .b6-brand { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
-.client-banner-wrap .b6-to { color: var(--b6-ink); }
+.b6-to { color: var(--b6-ink); }
 .client-banner-wrap > .b6-title { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
 .client-banner-wrap > .b6-who { color: var(--b6-ink) !important; font-weight: 600; }
 .client-banner-wrap a { border-radius: 999px !important; font-weight: 700; }
-.client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; }
-#help-btn-top { background: #FFFFFF !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
+/* Apply Now is the quiet button: a client opening the lender's link has already given their numbers,
+   so Call and Email lead. (Chris) */
+.client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; background: var(--b6-panel) !important; border: 1.5px solid var(--border); font-weight: 700 !important; box-sizing: border-box; }
+#help-btn-top { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
 
-/* ── The DTI section: a white panel with dark text (the bar itself works exactly as before) ── */
+/* ── The DTI section, pinned or not: a white panel with dark text ── */
 #client-thermo-section, #client-thermo-section.is-sticky {
-  background: #FFFFFF !important;
+  background: var(--b6-panel) !important;
   border-top: 1.5px solid var(--border) !important;
   border-bottom: 1.5px solid var(--border) !important;
 }
-#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(19,33,63,0.14) !important; }
+#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.14) !important; }
 #client-thermo-section .b6-dti-divider { background: var(--border) !important; }
 #client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
 #client-front-dti, #client-back-dti,
 #client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
-#client-thermo-track { background: var(--gauge-track) !important; height: 10px !important; border-radius: 5px !important; }
-#client-warn-tick, #client-max-tick { background: var(--b6-ink) !important; opacity: 0.6; }
+#client-thermo-track { height: 10px !important; border-radius: 5px !important; }
 #client-compact-grid { border-top-color: var(--border) !important; }
 #client-compact-grid > div { color: var(--text-muted) !important; }
 #client-compact-grid > div > span:last-child:not(:first-child) { color: var(--b6-ink) !important; }
 #client-compact-grid > div > span:first-child { color: var(--text-muted) !important; }
-#cbr-shortfall-row > span { color: #c0392b !important; }
+#cbr-shortfall-row > span { color: var(--b6-over-text) !important; }
 #cbr-rental-detail-row, #cbr-ufmip-note, #cbr-no-pmi-row { color: var(--text-muted) !important; }
+#cbr-no-pmi-row > span { color: var(--b6-good-text) !important; }   /* "No mortgage insurance" stays green */
 /* The total: the light blue payment box */
 #client-housing-total-row {
   background: var(--b6-sky) !important; color: var(--b6-ink) !important;
@@ -1370,54 +1469,14 @@ html body button, html body input, html body select, html body textarea { font-f
 #client-housing-label, #client-housing-total,
 #client-thermo-section.is-sticky #client-housing-label, #client-thermo-section.is-sticky #client-housing-total { color: var(--b6-ink) !important; }
 #client-housing-total { font-family: var(--b6-display); font-size: 18px !important; }
-/* The status message keeps its green / yellow / red when the section is pinned: make-b6.js removes the old white-on-navy rule for it */
-
-/* ── Type: Bricolage for titles and the big numbers ── */
-.client-val-text, .slider-block-val, .chip-val, .tax-ins-val, .lender-part-title, .client-house-v,
-#client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3 { font-family: var(--b6-display); }
-.ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
-
-/* ── Shapes: rounder, and the main buttons are pills ── */
-#client-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn),
-.client-house-btns button { border-radius: 999px !important; }
-#client-onboard-card { border-radius: 22px !important; }
-
-/* A small tag so nobody mistakes this page for the real calculator */
-.app-version::after { content: ' \00b7  B6 test look'; }
-
-/* ============================================================
-   LAYOUT — the B6 drawing: white cards on the cool white page.
-   No words, numbers or buttons are added or removed. Only where things sit and how big they are.
-   ============================================================ */
-
-/* ── The DTI bar: three zones (good / heads up / over) and a marker where the client is.
-      The marker sits at the same spot the old colored fill ended. make-b6.js copies the two limit
-      positions from the page's own marks into --b6-warn and --b6-max. ── */
-#client-thermo-track, #client-thermo-section.is-sticky #client-thermo-track {
-  --zg: #27ae60; --zy: #f5b041; --zr: #e74c3c;
-  overflow: visible !important;
-  background: linear-gradient(90deg,
-    var(--zg) 0 calc(var(--b6-warn, 78%) - 1.5px), #fff 0 calc(var(--b6-warn, 78%) + 1.5px),
-    var(--zy) 0 calc(var(--b6-max, 91%) - 1.5px),  #fff 0 calc(var(--b6-max, 91%) + 1.5px),
-    var(--zr) 0 100%) !important;
-}
-#client-warn-tick, #client-max-tick { display: none !important; }
-#client-thermo-fill { background: transparent !important; position: relative; max-width: 100%; border-radius: 0 !important; }
-#client-thermo-fill::after {
-  content: ''; position: absolute; right: -4px; top: -5px; bottom: -5px; width: 8px; border-radius: 4px;
-  background: var(--b6-ink); box-shadow: 0 0 0 2.5px #fff;
-}
-/* The message under the bar stays steady so it is always readable (the marker still pulses near the limit) */
-#client-status-badge.thermo-warn, #client-status-badge.thermo-over { animation: none !important; }
+/* Pinned to the top while scrolling: the same information, small. (The status message keeps its
+   green / yellow / red there: make-b6.js removes the old white-on-navy rule for it.) */
+#client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
 #client-thermo-section:not(.is-sticky) { background: transparent !important; border: none !important; }
-#client-thermo-section:not(.is-sticky) > .b6-dti {
-  display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important;
-}
-#client-thermo-section:not(.is-sticky) > .b6-dti::before {
-  content: ''; grid-row: 1 / 4; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow);
-}
+#client-thermo-section:not(.is-sticky) > .b6-dti { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti::before { content: ''; grid-row: 1 / 4; grid-column: 1; background: var(--b6-panel); border-radius: 22px; box-shadow: var(--shadow); }
 #client-thermo-section:not(.is-sticky) > .b6-dti > * { grid-column: 1; position: relative; }
 /* row 1: the two DTI numbers. Back-end is the big one. */
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row {
@@ -1433,79 +1492,55 @@ html body button, html body input, html body select, html body textarea { font-f
 #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px) !important; line-height: 1; }
 /* row 2: the bar */
 #client-thermo-section:not(.is-sticky) #client-thermo-track { grid-row: 2; height: 14px !important; border-radius: 7px !important; margin: 18px 22px 0 !important; }
-#client-thermo-section:not(.is-sticky) #client-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px #fff; }
+#client-thermo-section:not(.is-sticky) #client-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px var(--b6-panel); }
 /* row 3: the message */
 #client-thermo-section:not(.is-sticky) #client-status-badge { grid-row: 3; margin: 16px 22px 20px; font-size: 13px !important; padding: 7px 12px !important; }
 /* row 4: payment box first, then the tiles */
 #client-thermo-section:not(.is-sticky) #client-compact-grid { grid-row: 4; margin-top: 14px; border-top: none !important; padding-top: 0 !important; gap: 10px !important; }
-#client-thermo-section:not(.is-sticky) #client-housing-total-row {
-  order: -1; margin: 0 0 4px !important; padding: 18px 22px !important; border-radius: 22px; gap: 12px;
-}
-#client-thermo-section:not(.is-sticky) #client-housing-label { font-family: 'DM Sans', sans-serif; font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em !important; text-transform: uppercase; line-height: 1.35; }
+#client-thermo-section:not(.is-sticky) #client-housing-total-row { order: -1; margin: 0 0 4px !important; padding: 18px 22px !important; border-radius: 22px; gap: 12px; }
+#client-thermo-section:not(.is-sticky) #client-housing-label { font-family: var(--b6-body); font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em !important; text-transform: uppercase; line-height: 1.35; }
 #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: clamp(30px, 9.5vw, 38px) !important; line-height: 1; letter-spacing: -0.02em; }
 #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) {
   flex-direction: column; align-items: flex-start !important; justify-content: flex-start !important; gap: 3px !important;
-  background: #fff; border-radius: 16px; padding: 12px 16px !important; font-size: 13px !important; font-weight: 600; box-shadow: var(--shadow);
+  background: var(--b6-panel); border-radius: 16px; padding: 12px 16px !important; font-size: 13px !important; font-weight: 600; box-shadow: var(--shadow);
 }
-#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:first-child { flex: none !important; max-width: 100%; }
+/* tile labels wrap on narrow phones instead of being cut off */
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:first-child { flex: none !important; max-width: 100%; white-space: normal !important; overflow: visible !important; line-height: 1.25; }
 #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-family: var(--b6-display); font-size: 21px; font-weight: 800 !important; line-height: 1.15; }
 #client-thermo-section:not(.is-sticky) #cbr-rental-detail-row,
 #client-thermo-section:not(.is-sticky) #cbr-ufmip-note,
 #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 12px !important; padding: 0 6px !important; }
 
-/* ── Once pinned to the top while scrolling: the same information, small ── */
-#client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
-
-/* ── Everything below: each control is its own card ── */
+/* ── Everything below: each control is its own card; buttons are pills ── */
+#client-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn),
+.client-house-btns button { border-radius: 999px !important; }
+#client-onboard-card { border-radius: 22px !important; }
+.b6-basis { border: none !important; padding: 26px 16px 22px !important; }   /* "based on" strip: straight on the page */
 #client-sliders-section { padding: 0 16px 8px !important; }
-#client-sliders-section > div {
-  border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow);
-}
+#client-sliders-section > div { border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow); }
 .client-house.on { margin: 0 16px; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
 #client-sliders-section + .b6-save { margin: 12px 16px 0; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
 
-/* The "based on" strip sits straight on the page, no rules above and below */
-.b6-basis { border: none !important; padding: 26px 16px 22px !important; }
-
-/* ── Sliders: light track, blue fill, white handle with a blue ring (same size to grab as before) ── */
-input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, #2F7DE1 calc(14px + (100% - 28px) * var(--fill, 0)), #DCE4EF calc(14px + (100% - 28px) * var(--fill, 0)));
-}
-input[type="range"]::-webkit-slider-thumb { background: #fff; border: 4px solid #2F7DE1; box-shadow: 0 2px 6px rgba(19,33,63,0.25); }
-input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(47,125,225,0.35); }
-input[type="range"]::-moz-range-track { background: #DCE4EF; }
-input[type="range"]::-moz-range-progress { background: #2F7DE1; }
-input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7DE1; box-shadow: 0 2px 6px rgba(19,33,63,0.25); }
-
-/* "No mortgage insurance" stays green */
-#cbr-no-pmi-row > span { color: #17803F !important; }
-
-/* The tax lookup button: white with a blue outline (its old tint was teal, too close to the DTI green) */
-#tax-lookup-toggle:not(.open) { background: #fff !important; border-color: var(--b6-blue) !important; color: var(--b6-ink) !important; }
+/* The tax lookup button: white with a blue outline (its old tint was teal, too close to the DTI green).
+   It pulses gently in blue until it is opened: a soft ring plus a light blue tint, once every 2 seconds
+   (Chris — "that button is huge if missed"). The tint is drawn as an inner shadow so the white
+   background can stay in charge. */
 #tax-lookup-toggle { padding: 11px 14px !important; font-size: 13.5px !important; }
+#tax-lookup-toggle:not(.open) { background: var(--b6-panel) !important; border-color: var(--b6-blue) !important; color: var(--b6-ink) !important; animation: b6-tax-pulse 2s ease-in-out infinite !important; }
+@keyframes b6-tax-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 60px rgba(var(--b6-sky-rgb), 0),    0 0 0 0   rgba(var(--b6-bright-rgb), 0); }
+  50%      { box-shadow: inset 0 0 0 60px rgba(var(--b6-sky-rgb), 0.55), 0 0 0 6px rgba(var(--b6-bright-rgb), 0.30); }
+}
+@media (prefers-reduced-motion: reduce) { #tax-lookup-toggle:not(.open) { animation: none !important; } }
 
-/* Near or over the limit, the marker gets a soft ring in that zone's color instead of fading in and out */
-#client-thermo-fill.thermo-warn, #client-thermo-fill.thermo-over { animation: none !important; }
-#client-thermo-fill.thermo-warn::after { animation: b6-ring-warn 1.8s ease-in-out infinite; }
-#client-thermo-fill.thermo-over::after { animation: b6-ring-over 0.9s ease-in-out infinite; }
-@keyframes b6-ring-warn { 0%,100% { box-shadow: 0 0 0 3px #fff, 0 0 0 3px rgba(245,176,65,0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(245,176,65,0.6); } }
-@keyframes b6-ring-over { 0%,100% { box-shadow: 0 0 0 3px #fff, 0 0 0 3px rgba(231,76,60,0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(231,76,60,0.6); } }
-@media (prefers-reduced-motion: reduce) { #client-thermo-fill::after { animation: none !important; } }
-
-/* Tile labels wrap on narrow phones instead of being cut off */
-#client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:first-child { white-space: normal !important; overflow: visible !important; line-height: 1.25; }
-
-/* Type-your-own-number boxes use the full width of their row */
-.override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }
-
-/* ============================================================
-   WIDE SCREENS (laptop, desktop, tablet held sideways) — Chris, Dec 1, 2026
+/* ── CLIENT, WIDE SCREENS (laptop, desktop, tablet held sideways) — Chris, Dec 1, 2026
    Two columns: the numbers on the left stay in view, the controls scroll on the right.
    Under 1000px wide (phones, upright tablets) nothing here applies: the skinny layout stays.
    make-b6.js stops the "pin to the top" behavior on wide screens, because the left column
-   already stays put by itself.
-   ============================================================ */
+   already stays put by itself. ── */
 @media (min-width: 1000px) {
+  /* No empty band under the footer: that room exists on phones so the floating "?" never covers the last lines */
+  #client-main { padding-bottom: 0 !important; }
   #client-main > .b6-page {
     max-width: 1232px !important; padding: 0 84px; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(400px, 4fr) minmax(0, 5fr); column-gap: 28px; align-items: start;
@@ -1526,7 +1561,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   .client-banner-wrap > .b6-cta { grid-column: 3; grid-row: 1 / span 3; margin: 0 !important; justify-content: flex-end !important; flex-wrap: nowrap !important; align-self: center; }
   .client-banner-wrap > .b6-cta > a { flex: none !important; min-width: 0 !important; max-width: none !important; padding: 0 20px; height: 44px !important; font-size: 14px !important; }
   .client-banner-wrap > .b6-eho { grid-column: 3; grid-row: 4; text-align: right; margin: 0 !important; }
-  /* The round "?" always floats in the corner here; the margin keeps it clear of the cards */
+  /* The round "?" always floats in the corner here; the side margin keeps it clear of the cards */
   #help-btn-top { display: none !important; }
   body.float-wait #help-btn { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
 
@@ -1542,31 +1577,25 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px !important; }
   #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 38px !important; }
 
-  /* Right column: the controls */
-  /* Income and debts: one slim line inside the DTI card, under the message. They are what the DTI number
+  /* Income and debts: one slim strip inside the DTI card, under the message. They are what the DTI number
      is built from and the client cannot change them, so they stay in view on the left.
      make-b6.js moves the strip into the card on wide screens and back out on narrow ones. */
   #client-thermo-section:not(.is-sticky) > .b6-dti::before { grid-row: 1 / 5; }
   #client-thermo-section #client-compact-grid { grid-row: 5 !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
-  #client-thermo-section .b6-basis {
-    grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important;
-  }
+  #client-thermo-section .b6-basis { grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important; }
   #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
   #client-thermo-section .b6-basis > #client-chips { justify-content: flex-start !important; gap: 2px 18px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
   #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); }
   #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
+
+  /* Right column: the controls */
   #client-sliders-section { padding: 0 0 8px !important; }
   #client-sliders-section > div { max-width: none !important; }
   #client-sliders-section > div:first-child { margin-top: 0; }
   .client-house.on { margin: 0 0 12px; }
   #client-sliders-section + .b6-save { margin: 12px 0 0; }
-}
-/* Wide screens: no empty band under the footer. That room exists on phones so the floating "?" never covers
-   the last lines; on a wide screen the "?" sits off in the corner, clear of the footer. (Chris, Dec 1, 2026) */
-@media (min-width: 1000px) {
-  #client-main { padding-bottom: 0 !important; }
 }
 /* Roomy desktops: the corner "?" has space beside the columns, so the side margins can shrink */
 @media (min-width: 1300px) {
@@ -1577,41 +1606,20 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
-  #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 14px; }
+  #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 10px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #client-thermo-section .b6-basis { padding: 8px 0 10px !important; }
   #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px !important; font-size: 10px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { font-size: 12.5px !important; }
   #client-thermo-section:not(.is-sticky) #cbr-rental-detail-row, #client-thermo-section:not(.is-sticky) #cbr-ufmip-note, #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 11px !important; line-height: 1.3; }
-  #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 10px !important; }
   #client-thermo-section:not(.is-sticky) #client-housing-total-row { padding: 12px 20px !important; margin-bottom: 0 !important; }
   #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 30px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) { padding: 8px 14px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
-/* Apply Now is the quiet button: a client opening Chris's link has already given him their numbers,
-   so Call and Email lead. (Chris, Dec 1, 2026) */
-.client-banner-wrap a[href^="https://christoclose.com"] { background: #fff !important; border: 1.5px solid var(--border); font-weight: 700 !important; box-sizing: border-box; }
-
-/* The little "i" buttons: solid blue with a white "i" (Chris, Dec 1, 2026 — the light blue blended in).
-   Blue only, so it can never be mistaken for a DTI zone. */
-.info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
-.info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
-
-/* The tax lookup button pulses gently in blue until it is opened: a soft ring plus a light blue tint,
-   once every 2 seconds (Chris, Dec 1, 2026 — "that button is huge if missed"). Blue only.
-   The tint is drawn as an inner shadow so the white background rule above can stay in charge. */
-@keyframes b6-tax-pulse {
-  0%, 100% { box-shadow: inset 0 0 0 60px rgba(156,211,255,0),    0 0 0 0   rgba(47,125,225,0); }
-  50%      { box-shadow: inset 0 0 0 60px rgba(156,211,255,0.55), 0 0 0 6px rgba(47,125,225,0.30); }
-}
-#tax-lookup-toggle:not(.open) { animation: b6-tax-pulse 2s ease-in-out infinite !important; }
-@media (prefers-reduced-motion: reduce) { #tax-lookup-toggle:not(.open) { animation: none !important; } }
-
-
 /* ============================================================
-   STAGE 2 — LENDER SCREEN in the B6 look (Chris, Dec 1, 2026)
+   5. LENDER SCREEN (Stage 2 — Chris, Dec 1, 2026)
    Same rule as the client side: nothing is added or removed, only how it looks and where it sits.
    ============================================================ */
 
@@ -1622,7 +1630,6 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   font-family: var(--b6-display) !important; font-size: 17px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 1px;
 }
-.setup-header-inner .b6-to { color: var(--b6-ink); }
 .setup-header-inner .b6-ltitle {
   font-family: var(--b6-display) !important; font-size: 22px !important; font-weight: 800 !important;
   letter-spacing: -0.01em !important; color: var(--b6-ink) !important; line-height: 1.12 !important;
@@ -1632,34 +1639,17 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
 
 /* ── The DTI bar that stays at the top while you work: white panel, dark text, three-zone bar ── */
 #lender-thermo-wrap {
-  background: #FFFFFF !important; border-top: none !important; border-bottom: 1.5px solid var(--border) !important;
-  box-shadow: 0 6px 20px rgba(19,33,63,0.12) !important; padding: 8px 16px 9px !important;
+  background: var(--b6-panel) !important; border-top: none !important; border-bottom: 1.5px solid var(--border) !important;
+  box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.12) !important; padding: 8px 16px 9px !important;
   margin: 0 -16px !important;   /* edge to edge on a phone, as before */
 }
 .lender-thermo-dti-label { color: var(--text-muted) !important; font-size: 9px !important; letter-spacing: 0.08em !important; }
 .lender-thermo-front, .lender-thermo-back { color: var(--b6-ink) !important; font-family: var(--b6-display); }
-#lender-thermo-bar-wrap {
-  --zg: #27ae60; --zy: #f5b041; --zr: #e74c3c;
-  overflow: visible !important; margin-bottom: 7px !important;
-  background: linear-gradient(90deg,
-    var(--zg) 0 calc(var(--b6-warn, 78%) - 1.5px), #fff 0 calc(var(--b6-warn, 78%) + 1.5px),
-    var(--zy) 0 calc(var(--b6-max, 91%) - 1.5px),  #fff 0 calc(var(--b6-max, 91%) + 1.5px),
-    var(--zr) 0 100%) !important;
-}
-#lender-warn-tick, #lender-max-tick { display: none !important; }
-#lender-thermo-fill { background: transparent !important; max-width: 100%; border-radius: 0 !important; }
-#lender-thermo-fill::after {
-  content: ''; position: absolute; right: -4px; top: -5px; bottom: -5px; width: 8px; border-radius: 4px;
-  background: var(--b6-ink); box-shadow: 0 0 0 2.5px #fff;
-}
-#lender-thermo-fill.thermo-warn, #lender-thermo-fill.thermo-over { animation: none !important; }
-#lender-thermo-fill.thermo-warn::after { animation: b6-ring-warn 1.8s ease-in-out infinite; }
-#lender-thermo-fill.thermo-over::after { animation: b6-ring-over 0.9s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { #lender-thermo-fill::after { animation: none !important; } }
+#lender-thermo-bar-wrap { margin-bottom: 7px !important; }
 #lender-breakdown-wrap { border-top-color: var(--border) !important; }
 .lbr-row { color: var(--text-muted) !important; font-size: 10px !important; }
 .lbr-row span:last-child { color: var(--b6-ink) !important; }
-#lbr-shortfall-row span { color: #c0392b !important; }
+#lbr-shortfall-row span { color: var(--b6-over-text) !important; }
 .lbr-total {
   background: var(--b6-sky); color: var(--b6-ink) !important; border-top: none !important;
   border-radius: 10px; margin-top: 5px !important; padding: 6px 12px !important; align-items: center; font-size: 12px !important;
@@ -1676,20 +1666,18 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   font-family: var(--b6-display); font-size: 17px !important; font-weight: 800 !important; text-transform: none !important;
   letter-spacing: -0.005em !important; color: var(--b6-ink) !important; border-bottom: none !important; padding-bottom: 0 !important; margin-bottom: 16px !important; gap: 10px !important;
 }
-#setup-page .card-step { width: 26px; height: 26px; font-size: 12.5px; font-family: 'DM Sans', sans-serif; background: var(--b6-ink) !important; color: #fff !important; }
+#setup-page .card-step { width: 26px; height: 26px; font-size: 12.5px; font-family: var(--b6-body); background: var(--b6-ink) !important; color: #fff !important; }
 #setup-page > .two-col { margin-top: 16px; }
 
 /* ── Buttons: pills ── */
 #setup-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn):not(.loc-tab) { border-radius: 999px !important; }
-#setup-page .btn-secondary { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; background: #fff !important; }
+#setup-page .btn-secondary { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; background: var(--b6-panel) !important; }
 #setup-page .btn-secondary:hover { background: var(--surface2) !important; color: var(--b6-ink) !important; }
 #setup-page .location-tabs { border-radius: 999px; overflow: hidden; }
 
-/* ============================================================
-   LENDER, WIDE SCREENS — numbers on the left and always in view, the steps on the right.
+/* ── LENDER, WIDE SCREENS — numbers on the left and always in view, the steps on the right.
    On a screen that is also tall enough, the "Generate Client Link" card sits on the left too,
-   under the numbers, so the link button is always within reach (make-b6.js moves it there).
-   ============================================================ */
+   under the numbers, so the link button is always within reach (make-b6.js moves it there). ── */
 @media (min-width: 1000px) {
   .setup-header-inner { max-width: 1232px !important; padding: 20px 84px 18px !important; box-sizing: border-box; }
   .setup-header-inner .b6-lbrand { font-size: 20px !important; }
@@ -1707,7 +1695,7 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
     background: transparent !important; border: none !important; box-shadow: none !important;
     display: grid; grid-template-columns: minmax(0, 1fr);
   }
-  #lender-thermo-wrap::before { content: ''; grid-row: 1 / 3; grid-column: 1; background: #fff; border-radius: 22px; box-shadow: var(--shadow); }
+  #lender-thermo-wrap::before { content: ''; grid-row: 1 / 3; grid-column: 1; background: var(--b6-panel); border-radius: 22px; box-shadow: var(--shadow); }
   #lender-thermo-wrap > * { grid-column: 1; position: relative; }
   .lender-thermo-dti-row { grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important; gap: 12px !important; margin: 0 !important; padding: 20px 22px 0; }
   .lender-thermo-dti-box { flex-direction: column; gap: 4px !important; align-items: flex-start !important; }
@@ -1716,11 +1704,11 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
   .lender-thermo-back { font-size: 46px !important; line-height: 1; letter-spacing: -0.02em; }
   .lender-thermo-front { font-size: 22px !important; line-height: 1; }
   #lender-thermo-bar-wrap { grid-row: 2; height: 14px !important; border-radius: 7px !important; margin: 18px 22px 22px !important; }
-  #lender-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px #fff; }
+  #lender-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; box-shadow: 0 0 0 3px var(--b6-panel); }
   #lender-breakdown-wrap { grid-row: 3; margin-top: 14px; border-top: none !important; padding-top: 0 !important; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .lbr-total { order: -1; margin: 0 0 4px !important; padding: 16px 22px !important; border-radius: 22px; font-family: 'DM Sans', sans-serif; font-size: 12.5px !important; letter-spacing: 0.1em; text-transform: uppercase; }
+  .lbr-total { order: -1; margin: 0 0 4px !important; padding: 16px 22px !important; border-radius: 22px; font-family: var(--b6-body); font-size: 12.5px !important; letter-spacing: 0.1em; text-transform: uppercase; }
   .lbr-total span:last-child { font-size: 36px; letter-spacing: -0.02em; text-transform: none; line-height: 1; }
-  .lbr-row { flex-direction: column; justify-content: flex-start !important; gap: 2px; background: #fff; border-radius: 16px; padding: 10px 14px !important; font-size: 12.5px !important; font-weight: 600; box-shadow: var(--shadow); }
+  .lbr-row { flex-direction: column; justify-content: flex-start !important; gap: 2px; background: var(--b6-panel); border-radius: 16px; padding: 10px 14px !important; font-size: 12.5px !important; font-weight: 600; box-shadow: var(--shadow); }
   .lbr-row span:last-child { font-family: var(--b6-display); font-size: 19px; font-weight: 800 !important; line-height: 1.15; }
 
   /* The link card, when it sits on the left: compact (the explanation paragraph stays with the right-column version) */
@@ -7353,84 +7341,71 @@ function initClientView(p) {
 <!-- QR code generator (runs in the browser — client data never leaves the page) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script id="b6-boot">
-/* B6 test look: one light theme for everyone. It is always "day" here, and the night/day button is hidden. */
-isDayTime = function(){ return true; };
-applyMode(false);
-/* The DTI bar is drawn as three zones. Copy the two limit positions the page already works out
-   (its "heads up" mark and its "limit" mark) so the zones change color at exactly those spots. */
+/* B6 test look: the few things the look needs the page to do. Nothing here touches a number. */
 (function(){
-  var track = document.getElementById('client-thermo-track');
-  var warn = document.getElementById('client-warn-tick'), max = document.getElementById('client-max-tick');
-  if (!track || !warn || !max || !window.MutationObserver) return;
-  function sync(){
-    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
-    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+  function byId(id){ return document.getElementById(id); }
+  /* Run fn(matches) now, and again whenever the screen crosses the given size. */
+  function onScreen(query, fn){
+    if (!window.matchMedia) return;
+    var m = window.matchMedia(query);
+    function run(){ fn(m.matches); }
+    if (m.addEventListener) m.addEventListener('change', run); else if (m.addListener) m.addListener(run);
+    run();
   }
-  var mo = new MutationObserver(sync);
-  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
-  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
-  sync();
-})();
-/* Wide screens show two columns, and the numbers column stays in view by itself.
-   So the page's own "pin the DTI section to the top" step is undone there the moment it happens.
-   Going back to a narrow window puts the pin back if the page still thinks it is pinned. */
-(function(){
-  var sec = document.getElementById('client-thermo-section'), spacer = document.getElementById('client-thermo-spacer');
-  if (!sec || !spacer || !window.matchMedia || !window.MutationObserver) return;
-  var wide = window.matchMedia('(min-width: 1000px)');
-  function fix(){
-    var pinnedInside = parseFloat(spacer.style.height) > 0;
-    if (wide.matches) { if (sec.classList.contains('is-sticky')) sec.classList.remove('is-sticky'); }
-    else if (pinnedInside && !sec.classList.contains('is-sticky')) sec.classList.add('is-sticky');
+  /* The DTI bar is drawn as three zones. Copy the two limit positions the page already works out
+     (its "heads up" mark and its "limit" mark) so the zones change color at exactly those spots. */
+  function mirrorMarks(trackId, warnId, maxId){
+    var track = byId(trackId), warn = byId(warnId), max = byId(maxId);
+    if (!track || !warn || !max || !window.MutationObserver) return;
+    function sync(){
+      if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
+      if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+    }
+    var mo = new MutationObserver(sync);
+    mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
+    mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
+    sync();
   }
-  new MutationObserver(fix).observe(sec, { attributes: true, attributeFilter: ['class'] });
-  if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
-  fix();
-})();
-/* The income-and-debts strip: on wide screens it moves into the DTI card (left column, always in view).
-   On narrow screens it goes back to its usual spot. */
-(function(){
-  var spacer = document.getElementById('client-thermo-spacer'), sec = document.getElementById('client-thermo-section');
-  var grid = document.getElementById('client-compact-grid'), chips = document.getElementById('client-chips');
-  if (!spacer || !sec || !grid || !chips) return;
-  var basis = chips.parentNode, inner = grid.parentNode, home = spacer.parentNode;
-  if (basis.parentNode !== home || !window.matchMedia) return;
-  var wide = window.matchMedia('(min-width: 1000px)');
-  function place(){
-    if (wide.matches) { if (basis.parentNode !== inner) inner.insertBefore(basis, grid); }
-    else if (basis.parentNode !== home) home.insertBefore(basis, spacer.nextSibling);
+  /* Keep el inside "there" while the screen matches query, and back in its usual place otherwise. */
+  function moveOnScreen(query, el, there, beforeThere){
+    var home = el.parentNode, next = el.nextSibling;
+    onScreen(query, function(matches){
+      if (matches) { if (el.parentNode !== there) there.insertBefore(el, beforeThere || null); }
+      else if (el.parentNode !== home) home.insertBefore(el, next);
+    });
   }
-  if (wide.addEventListener) wide.addEventListener('change', place); else if (wide.addListener) wide.addListener(place);
-  place();
-})();
-/* Lender screen: the same three-zone DTI bar. Copy its two limit positions from the page's own marks. */
-(function(){
-  var track = document.getElementById('lender-thermo-bar-wrap');
-  var warn = document.getElementById('lender-warn-tick'), max = document.getElementById('lender-max-tick');
-  if (!track || !warn || !max || !window.MutationObserver) return;
-  function sync(){
-    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
-    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+
+  /* One light theme for everyone: it is always "day" here, and the night/day button is hidden. */
+  isDayTime = function(){ return true; };
+  applyMode(false);
+
+  mirrorMarks('client-thermo-track', 'client-warn-tick', 'client-max-tick');
+  mirrorMarks('lender-thermo-bar-wrap', 'lender-warn-tick', 'lender-max-tick');
+
+  /* Client, wide screens: two columns, and the numbers column stays in view by itself. So the page's own
+     "pin the DTI section to the top" step is undone there the moment it happens. Going back to a narrow
+     window puts the pin back if the page still thinks it is pinned. */
+  var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
+  if (sec && spacer && window.MutationObserver) {
+    var isWide = false;
+    var fixPin = function(){
+      var pinned = sec.classList.contains('is-sticky');
+      if (isWide) { if (pinned) sec.classList.remove('is-sticky'); }
+      else if (!pinned && parseFloat(spacer.style.height) > 0) sec.classList.add('is-sticky');
+    };
+    new MutationObserver(fixPin).observe(sec, { attributes: true, attributeFilter: ['class'] });
+    onScreen('(min-width: 1000px)', function(matches){ isWide = matches; fixPin(); });
   }
-  var mo = new MutationObserver(sync);
-  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
-  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
-  sync();
-})();
-/* Lender screen, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
-   so the link button is always within reach. On any smaller screen it goes back to its place as step 8. */
-(function(){
-  var wrap = document.getElementById('lender-thermo-wrap'), btn = document.getElementById('btn-copy-link');
-  if (!wrap || !btn || !window.matchMedia) return;
-  var card = btn.closest ? btn.closest('.card') : null; if (!card) return;
-  var home = card.parentNode, after = card.nextSibling;
-  var roomy = window.matchMedia('(min-width: 1000px) and (min-height: 760px)');
-  function place(){
-    if (roomy.matches) { if (card.parentNode !== wrap) wrap.appendChild(card); }
-    else if (card.parentNode !== home) home.insertBefore(card, after);
-  }
-  if (roomy.addEventListener) roomy.addEventListener('change', place); else if (roomy.addListener) roomy.addListener(place);
-  place();
+
+  /* Client, wide screens: the income-and-debts strip moves into the DTI card (left column, always in view). */
+  var basis = document.querySelector('.b6-basis'), grid = byId('client-compact-grid');
+  if (basis && grid) moveOnScreen('(min-width: 1000px)', basis, grid.parentNode, grid);
+
+  /* Lender, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
+     so the link button is always within reach. On any smaller screen it stays as step 8. */
+  var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
+  var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
+  if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
 })();
 </script>
 </body>

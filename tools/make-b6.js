@@ -102,84 +102,71 @@ out = out.replace(stickyBadge, '');
 // 4. One light look: night mode is switched off on this page
 once(out, '</body>');
 out = out.replace('</body>', () => `<script id="b6-boot">
-/* B6 test look: one light theme for everyone. It is always "day" here, and the night/day button is hidden. */
-isDayTime = function(){ return true; };
-applyMode(false);
-/* The DTI bar is drawn as three zones. Copy the two limit positions the page already works out
-   (its "heads up" mark and its "limit" mark) so the zones change color at exactly those spots. */
+/* B6 test look: the few things the look needs the page to do. Nothing here touches a number. */
 (function(){
-  var track = document.getElementById('client-thermo-track');
-  var warn = document.getElementById('client-warn-tick'), max = document.getElementById('client-max-tick');
-  if (!track || !warn || !max || !window.MutationObserver) return;
-  function sync(){
-    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
-    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+  function byId(id){ return document.getElementById(id); }
+  /* Run fn(matches) now, and again whenever the screen crosses the given size. */
+  function onScreen(query, fn){
+    if (!window.matchMedia) return;
+    var m = window.matchMedia(query);
+    function run(){ fn(m.matches); }
+    if (m.addEventListener) m.addEventListener('change', run); else if (m.addListener) m.addListener(run);
+    run();
   }
-  var mo = new MutationObserver(sync);
-  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
-  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
-  sync();
-})();
-/* Wide screens show two columns, and the numbers column stays in view by itself.
-   So the page's own "pin the DTI section to the top" step is undone there the moment it happens.
-   Going back to a narrow window puts the pin back if the page still thinks it is pinned. */
-(function(){
-  var sec = document.getElementById('client-thermo-section'), spacer = document.getElementById('client-thermo-spacer');
-  if (!sec || !spacer || !window.matchMedia || !window.MutationObserver) return;
-  var wide = window.matchMedia('(min-width: 1000px)');
-  function fix(){
-    var pinnedInside = parseFloat(spacer.style.height) > 0;
-    if (wide.matches) { if (sec.classList.contains('is-sticky')) sec.classList.remove('is-sticky'); }
-    else if (pinnedInside && !sec.classList.contains('is-sticky')) sec.classList.add('is-sticky');
+  /* The DTI bar is drawn as three zones. Copy the two limit positions the page already works out
+     (its "heads up" mark and its "limit" mark) so the zones change color at exactly those spots. */
+  function mirrorMarks(trackId, warnId, maxId){
+    var track = byId(trackId), warn = byId(warnId), max = byId(maxId);
+    if (!track || !warn || !max || !window.MutationObserver) return;
+    function sync(){
+      if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
+      if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+    }
+    var mo = new MutationObserver(sync);
+    mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
+    mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
+    sync();
   }
-  new MutationObserver(fix).observe(sec, { attributes: true, attributeFilter: ['class'] });
-  if (wide.addEventListener) wide.addEventListener('change', fix); else if (wide.addListener) wide.addListener(fix);
-  fix();
-})();
-/* The income-and-debts strip: on wide screens it moves into the DTI card (left column, always in view).
-   On narrow screens it goes back to its usual spot. */
-(function(){
-  var spacer = document.getElementById('client-thermo-spacer'), sec = document.getElementById('client-thermo-section');
-  var grid = document.getElementById('client-compact-grid'), chips = document.getElementById('client-chips');
-  if (!spacer || !sec || !grid || !chips) return;
-  var basis = chips.parentNode, inner = grid.parentNode, home = spacer.parentNode;
-  if (basis.parentNode !== home || !window.matchMedia) return;
-  var wide = window.matchMedia('(min-width: 1000px)');
-  function place(){
-    if (wide.matches) { if (basis.parentNode !== inner) inner.insertBefore(basis, grid); }
-    else if (basis.parentNode !== home) home.insertBefore(basis, spacer.nextSibling);
+  /* Keep el inside "there" while the screen matches query, and back in its usual place otherwise. */
+  function moveOnScreen(query, el, there, beforeThere){
+    var home = el.parentNode, next = el.nextSibling;
+    onScreen(query, function(matches){
+      if (matches) { if (el.parentNode !== there) there.insertBefore(el, beforeThere || null); }
+      else if (el.parentNode !== home) home.insertBefore(el, next);
+    });
   }
-  if (wide.addEventListener) wide.addEventListener('change', place); else if (wide.addListener) wide.addListener(place);
-  place();
-})();
-/* Lender screen: the same three-zone DTI bar. Copy its two limit positions from the page's own marks. */
-(function(){
-  var track = document.getElementById('lender-thermo-bar-wrap');
-  var warn = document.getElementById('lender-warn-tick'), max = document.getElementById('lender-max-tick');
-  if (!track || !warn || !max || !window.MutationObserver) return;
-  function sync(){
-    if (warn.style.left) track.style.setProperty('--b6-warn', warn.style.left);
-    if (max.style.left)  track.style.setProperty('--b6-max',  max.style.left);
+
+  /* One light theme for everyone: it is always "day" here, and the night/day button is hidden. */
+  isDayTime = function(){ return true; };
+  applyMode(false);
+
+  mirrorMarks('client-thermo-track', 'client-warn-tick', 'client-max-tick');
+  mirrorMarks('lender-thermo-bar-wrap', 'lender-warn-tick', 'lender-max-tick');
+
+  /* Client, wide screens: two columns, and the numbers column stays in view by itself. So the page's own
+     "pin the DTI section to the top" step is undone there the moment it happens. Going back to a narrow
+     window puts the pin back if the page still thinks it is pinned. */
+  var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
+  if (sec && spacer && window.MutationObserver) {
+    var isWide = false;
+    var fixPin = function(){
+      var pinned = sec.classList.contains('is-sticky');
+      if (isWide) { if (pinned) sec.classList.remove('is-sticky'); }
+      else if (!pinned && parseFloat(spacer.style.height) > 0) sec.classList.add('is-sticky');
+    };
+    new MutationObserver(fixPin).observe(sec, { attributes: true, attributeFilter: ['class'] });
+    onScreen('(min-width: 1000px)', function(matches){ isWide = matches; fixPin(); });
   }
-  var mo = new MutationObserver(sync);
-  mo.observe(warn, { attributes: true, attributeFilter: ['style'] });
-  mo.observe(max,  { attributes: true, attributeFilter: ['style'] });
-  sync();
-})();
-/* Lender screen, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
-   so the link button is always within reach. On any smaller screen it goes back to its place as step 8. */
-(function(){
-  var wrap = document.getElementById('lender-thermo-wrap'), btn = document.getElementById('btn-copy-link');
-  if (!wrap || !btn || !window.matchMedia) return;
-  var card = btn.closest ? btn.closest('.card') : null; if (!card) return;
-  var home = card.parentNode, after = card.nextSibling;
-  var roomy = window.matchMedia('(min-width: 1000px) and (min-height: 760px)');
-  function place(){
-    if (roomy.matches) { if (card.parentNode !== wrap) wrap.appendChild(card); }
-    else if (card.parentNode !== home) home.insertBefore(card, after);
-  }
-  if (roomy.addEventListener) roomy.addEventListener('change', place); else if (roomy.addListener) roomy.addListener(place);
-  place();
+
+  /* Client, wide screens: the income-and-debts strip moves into the DTI card (left column, always in view). */
+  var basis = document.querySelector('.b6-basis'), grid = byId('client-compact-grid');
+  if (basis && grid) moveOnScreen('(min-width: 1000px)', basis, grid.parentNode, grid);
+
+  /* Lender, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
+     so the link button is always within reach. On any smaller screen it stays as step 8. */
+  var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
+  var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
+  if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
 })();
 </script>
 </body>`);
