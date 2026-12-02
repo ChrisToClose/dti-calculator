@@ -108,6 +108,20 @@ const redQ = '<div style="font-size:42px;margin-bottom:12px;">&#10067;</div>';
 once(out, redQ);
 out = out.replace(redQ, () => '<div class="b6-qmark" aria-hidden="true">?</div>');
 
+// Help guide pictures: the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
+// tools/make-b6-help-shots.js). The live and preview pages keep using help-img/.
+const helpFolder = `var HELP_IMG = 'https://christoclose.github.io/dti-calculator/help-img/';`;
+once(out, helpFolder);
+out = out.replace(helpFolder, () => `var HELP_IMG = 'https://christoclose.github.io/dti-calculator/b6/help-img/';`);
+const helpSizes = JSON.parse(fs.readFileSync(path.join(ROOT, 'b6', 'help-img', 'sizes.json'), 'utf8'));
+const sizesRe = /var HELP_IMG_SIZE = \{[^}]*\};/g;
+if ((out.match(sizesRe) || []).length !== 1) throw new Error('make-b6: expected the help picture sizes once in preview/index.html');
+// every picture the guide asks for must exist in the new set
+const asked = [...new Set((out.match(/img2?:'([^']+\.jpg)'/g) || []).map((m) => m.split("'")[1]))];
+const missing = asked.filter((f) => !helpSizes[f] || !fs.existsSync(path.join(ROOT, 'b6', 'help-img', f)));
+if (!asked.length || missing.length) throw new Error('make-b6: the help guide asks for pictures that are not in b6/help-img/: ' + (missing.join(', ') || '(none found in the guide)') + '. Run tools/make-b6-help-shots.js');
+out = out.replace(sizesRe, () => 'var HELP_IMG_SIZE = ' + JSON.stringify(helpSizes) + ';');
+
 // The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
 // and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
 const oldI = 'yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span>';

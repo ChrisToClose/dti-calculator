@@ -6740,7 +6740,7 @@ function initClientView(p) {
   /* Help guide v2 (Chris, Nov 9 2026): in the order a client works down the screen,
      with a highlighted screenshot of each part. Old text: docs/help-guide-v1-set-aside.md
      Screenshots live in /help-img/ (shared by the preview and live pages). */
-  var HELP_IMG = 'https://christoclose.github.io/dti-calculator/help-img/';
+  var HELP_IMG = 'https://christoclose.github.io/dti-calculator/b6/help-img/';
   var helpSteps = [
     {
       title:'Your numbers are already loaded',
@@ -6803,7 +6803,7 @@ function initClientView(p) {
 
   /* Screenshot with one even, rounded gold frame (drawn by the page, not baked into the picture) */
   /* UX8: picture sizes are known up front, so the space is reserved and the page doesn't jump while it loads */
-  var HELP_IMG_SIZE = {"01-based-on.jpg": [836, 396], "02-payment-bar.jpg": [836, 354], "03-price.jpg": [836, 282], "04-down.jpg": [836, 276], "05-term.jpg": [836, 266], "06-hoa.jpg": [836, 276], "07-insurance.jpg": [836, 392], "09-tax.jpg": [836, 368], "10-lookup.jpg": [772, 700], "12-reset.jpg": [780, 975], "13-save.jpg": [836, 972], "14-share.jpg": [772, 164]};
+  var HELP_IMG_SIZE = {"01-based-on.jpg":[780,312],"02-payment-bar.jpg":[780,898],"03-price.jpg":[756,298],"04-down.jpg":[756,290],"05-term.jpg":[756,256],"06-hoa.jpg":[756,290],"07-insurance.jpg":[756,406],"09-tax.jpg":[756,412],"13-save.jpg":[756,954],"14-share.jpg":[700,156],"10-lookup.jpg":[668,668]};
   function helpImg(file){
     if (!file) return '';
     var wh = HELP_IMG_SIZE[file] || [780, 300];
