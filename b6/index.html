@@ -7354,6 +7354,11 @@ function initClientView(p) {
 /* B6 test look: the few things the look needs the page to do. Nothing here touches a number. */
 (function(){
   function byId(id){ return document.getElementById(id); }
+  /* Each thing this script does is a "step", boxed off on its own: if one fails, it says so in the
+     browser's console and the others still run. */
+  function step(what, fn){
+    try { fn(); } catch (e) { if (window.console && console.warn) console.warn('B6 look: "' + what + '" did not run.', e); }
+  }
   /* Run fn(matches) now, and again whenever the screen crosses the given size. */
   function onScreen(query, fn){
     if (!window.matchMedia) return;
@@ -7386,36 +7391,43 @@ function initClientView(p) {
   }
 
   /* One light theme for everyone: it is always "day" here, and the night/day button is hidden. */
-  isDayTime = function(){ return true; };
-  applyMode(false);
+  step('light look only', function(){
+    isDayTime = function(){ return true; };
+    applyMode(false);
+  });
 
-  mirrorMarks('client-thermo-track', 'client-warn-tick', 'client-max-tick');
-  mirrorMarks('lender-thermo-bar-wrap', 'lender-warn-tick', 'lender-max-tick');
+  step('client DTI bar zones', function(){ mirrorMarks('client-thermo-track', 'client-warn-tick', 'client-max-tick'); });
+  step('lender DTI bar zones', function(){ mirrorMarks('lender-thermo-bar-wrap', 'lender-warn-tick', 'lender-max-tick'); });
 
   /* Client, wide screens: two columns, and the numbers column stays in view by itself. So the page's own
      "pin the DTI section to the top" step is undone there the moment it happens. Going back to a narrow
      window puts the pin back if the page still thinks it is pinned. */
-  var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
-  if (sec && spacer && window.MutationObserver) {
+  step('client wide layout: no pinning', function(){
+    var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
+    if (!sec || !spacer || !window.MutationObserver) return;
     var isWide = false;
-    var fixPin = function(){
+    function fixPin(){
       var pinned = sec.classList.contains('is-sticky');
       if (isWide) { if (pinned) sec.classList.remove('is-sticky'); }
       else if (!pinned && parseFloat(spacer.style.height) > 0) sec.classList.add('is-sticky');
-    };
+    }
     new MutationObserver(fixPin).observe(sec, { attributes: true, attributeFilter: ['class'] });
     onScreen('(min-width: 1000px)', function(matches){ isWide = matches; fixPin(); });
-  }
+  });
 
   /* Client, wide screens: the income-and-debts strip moves into the DTI card (left column, always in view). */
-  var basis = document.querySelector('.b6-basis'), grid = byId('client-compact-grid');
-  if (basis && grid) moveOnScreen('(min-width: 1000px)', basis, grid.parentNode, grid);
+  step('client wide layout: income and debts on the left', function(){
+    var basis = document.querySelector('.b6-basis'), grid = byId('client-compact-grid');
+    if (basis && grid) moveOnScreen('(min-width: 1000px)', basis, grid.parentNode, grid);
+  });
 
   /* Lender, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
      so the link button is always within reach. On any smaller screen it stays as step 8. */
-  var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
-  var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
-  if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
+  step('lender wide layout: link card on the left', function(){
+    var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
+    var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
+    if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
+  });
 })();
 </script>
 </body>
