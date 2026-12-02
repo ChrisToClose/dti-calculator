@@ -166,7 +166,9 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* Apply Now is the quiet button: a client opening the lender's link has already given their numbers,
    so Call and Email lead. (Chris) */
 .client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; background: var(--b6-panel) !important; border: 1.5px solid var(--border); font-weight: 700 !important; box-sizing: border-box; }
-#help-btn-top { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-color: var(--border) !important; }
+/* The "?" in the top right corner (phones, before scrolling): navy with a white "?", the same as the floating
+   one in the bottom corner. It was a white circle on a nearly white page and Chris could not find it. */
+#help-btn-top { background: var(--b6-ink) !important; color: #fff !important; border-color: var(--b6-ink) !important; box-shadow: 0 3px 10px rgba(var(--b6-ink-rgb), 0.25); }
 
 /* ── The DTI section, pinned or not: a white panel with dark text ── */
 #client-thermo-section, #client-thermo-section.is-sticky {
