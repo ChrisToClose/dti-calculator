@@ -352,6 +352,9 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
+/* Words that are only true on the skinny (phone) layout, such as "at the top" in the help guide */
+@media (min-width: 1000px) { .b6-narrow-only { display: none; } }
+
 /* ── WELCOME CARDS (first visit): a white card with dark words ── */
 #client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
 #client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }

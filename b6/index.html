@@ -1627,6 +1627,9 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
+/* Words that are only true on the skinny (phone) layout, such as "at the top" in the help guide */
+@media (min-width: 1000px) { .b6-narrow-only { display: none; } }
+
 /* ── WELCOME CARDS (first visit): a white card with dark words ── */
 #client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
 #client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
@@ -6756,7 +6759,7 @@ function initClientView(p) {
     {
       title:'Your payment, live',
       img:'02-payment-bar.jpg',
-      body:'This box shows your <strong>total monthly payment</strong> and what’s in it. The bar is your <strong>debt-to-income</strong> — <strong>green</strong> is comfortable, <strong>yellow</strong> is getting close, <strong>red</strong> means the numbers need to change. It stays pinned at the top as you scroll, so you can watch it move.',
+      body:'This box shows your <strong>total monthly payment</strong> and what’s in it. The bar is your <strong>debt-to-income</strong> — <strong>green</strong> is comfortable, <strong>yellow</strong> is getting close, <strong>red</strong> means the numbers need to change. It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.',
     },
     {
       title:'1. Purchase price',

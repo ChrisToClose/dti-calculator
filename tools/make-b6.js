@@ -122,6 +122,13 @@ const missing = asked.filter((f) => !helpSizes[f] || !fs.existsSync(path.join(RO
 if (!asked.length || missing.length) throw new Error('make-b6: the help guide asks for pictures that are not in b6/help-img/: ' + (missing.join(', ') || '(none found in the guide)') + '. Run tools/make-b6-help-shots.js');
 out = out.replace(sizesRe, () => 'var HELP_IMG_SIZE = ' + JSON.stringify(helpSizes) + ';');
 
+// Help guide wording. The words live in the page's script, so each change is an exact, once-only swap.
+// (b) "pinned at the top" is only true on a phone. On a wide screen the numbers stay on the left, so the
+//     words "at the top" are wrapped and the B6 styles hide them there. (Chris: "pinned" not "at top" on desktop)
+const pinnedLine = 'It stays pinned at the top as you scroll, so you can watch it move.';
+once(out, pinnedLine);
+out = out.replace(pinnedLine, () => 'It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.');
+
 // The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
 // and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
 const oldI = 'yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span>';
