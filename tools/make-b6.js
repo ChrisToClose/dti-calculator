@@ -40,6 +40,17 @@ out = out.replace(previewBanner, () => `<div id="b6-banner" style="background:#1
 </div>
 ` + previewBanner);
 
+// 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
+//     The saved-scenario PDF draws this same photo, so it gets the new one too.
+const headshot = fs.readFileSync(path.join(__dirname, 'b6-headshot.jpg')).toString('base64');
+const photoRe = /<img src="data:image\/jpeg;base64,[A-Za-z0-9+\/=]+"(\s+style="[^"]*" alt="Chris Greenidge">)/g;
+const photoHits = (out.match(photoRe) || []).length;
+if (photoHits !== 1) throw new Error(`make-b6: expected Chris's headshot once in preview/index.html, found ${photoHits}`);
+out = out.replace(photoRe, (m, rest) => `<img src="data:image/jpeg;base64,${headshot}"${rest}`);
+const brandLine = `">ChrisToClose's</div>`;
+once(out, brandLine);
+out = out.replace(brandLine, () => `">Chris<span class="b6-to">To</span>Close's</div>`);
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;
