@@ -311,3 +311,13 @@ input[type="range"]::-moz-range-thumb { background: #fff; border: 4px solid #2F7
    Blue only, so it can never be mistaken for a DTI zone. */
 .info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
 .info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
+
+/* The tax lookup button pulses gently in blue until it is opened: a soft ring plus a light blue tint,
+   once every 2 seconds (Chris, Dec 1, 2026 — "that button is huge if missed"). Blue only.
+   The tint is drawn as an inner shadow so the white background rule above can stay in charge. */
+@keyframes b6-tax-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 60px rgba(156,211,255,0),    0 0 0 0   rgba(47,125,225,0); }
+  50%      { box-shadow: inset 0 0 0 60px rgba(156,211,255,0.55), 0 0 0 6px rgba(47,125,225,0.30); }
+}
+#tax-lookup-toggle:not(.open) { animation: b6-tax-pulse 2s ease-in-out infinite !important; }
+@media (prefers-reduced-motion: reduce) { #tax-lookup-toggle:not(.open) { animation: none !important; } }
