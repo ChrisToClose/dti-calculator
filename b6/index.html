@@ -6772,22 +6772,17 @@ function initClientView(p) {
       body:'More down means a smaller loan and a lower payment. On a conventional loan, once you reach <strong>20%</strong> the mortgage insurance (PMI) goes away — watch the payment drop.',
     },
     {
-      title:'3. Loan term',
-      img:'05-term.jpg',
-      body:'Tap 30, 25, 20 or 15 years. Shorter terms pay the home off faster but raise the monthly payment.',
-    },
-    {
-      title:'4. HOA fee',
+      title:'3. HOA fee',
       img:'06-hoa.jpg',
       body:'If the home has an HOA, slide it to the monthly fee from the listing. Condo HOAs can change your numbers a lot — always confirm the exact fee before making an offer.',
     },
     {
-      title:'5. Homeowners insurance',
+      title:'4. Homeowners insurance',
       img:'07-insurance.jpg',
       body:'If Chris already got you an insurance quote, it’s already in here — you’ll see <strong>ACTUAL</strong> instead of <strong>EST</strong>, so you can leave it (if you change the price, it switches back to an estimate). Otherwise it’s an estimate. Shopping a different home or got your own quote? Tap the <strong>✎ pencil</strong> and type the monthly amount.',
     },
     {
-      title:'6. Property tax',
+      title:'5. Property tax',
       img:'09-tax.jpg',
       body:'Taxes are estimated from your county’s tax rate at this price — for a home you’ll live in, that includes Florida’s <strong>$50,000 homestead exemption</strong>. Know the bill? Tap the <strong>✎ pencil</strong>.',
       img2:'10-lookup.jpg',
@@ -6812,7 +6807,7 @@ function initClientView(p) {
 
   /* Screenshot with one even, rounded gold frame (drawn by the page, not baked into the picture) */
   /* UX8: picture sizes are known up front, so the space is reserved and the page doesn't jump while it loads */
-  var HELP_IMG_SIZE = {"01-based-on.jpg":[780,312],"02-payment-bar.jpg":[780,898],"03-price.jpg":[756,298],"04-down.jpg":[756,290],"05-term.jpg":[756,256],"06-hoa.jpg":[756,290],"07-insurance.jpg":[756,406],"09-tax.jpg":[756,412],"13-save.jpg":[756,954],"14-share.jpg":[700,156],"10-lookup.jpg":[668,668]};
+  var HELP_IMG_SIZE = {"01-based-on.jpg":[780,312],"02-payment-bar.jpg":[780,898],"03-price.jpg":[756,298],"04-down.jpg":[756,290],"06-hoa.jpg":[756,290],"07-insurance.jpg":[756,406],"09-tax.jpg":[756,412],"13-save.jpg":[756,954],"14-share.jpg":[700,156],"10-lookup.jpg":[668,668]};
   function helpImg(file){
     if (!file) return '';
     var wh = HELP_IMG_SIZE[file] || [780, 300];

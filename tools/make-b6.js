@@ -108,7 +108,29 @@ const redQ = '<div style="font-size:42px;margin-bottom:12px;">&#10067;</div>';
 once(out, redQ);
 out = out.replace(redQ, () => '<div class="b6-qmark" aria-hidden="true">?</div>');
 
-// Help guide pictures: the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
+// Help guide wording. The words live in the page's script, so each change is an exact, once-only swap.
+// (b) "pinned at the top" is only true on a phone. On a wide screen the numbers stay on the left, so the
+//     words "at the top" are wrapped and the B6 styles hide them there. (Chris: "pinned" not "at top" on desktop)
+const pinnedLine = 'It stays pinned at the top as you scroll, so you can watch it move.';
+once(out, pinnedLine);
+out = out.replace(pinnedLine, () => 'It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.');
+
+// (c) The "3. Loan term" page is taken out (Chris: it seems unneeded), and the pages after it move up a number.
+const termPage = `    {
+      title:'3. Loan term',
+      img:'05-term.jpg',
+      body:'Tap 30, 25, 20 or 15 years. Shorter terms pay the home off faster but raise the monthly payment.',
+    },
+`;
+once(out, termPage);
+out = out.replace(termPage, '');
+for (const [from, to] of [["title:'4. HOA fee'", "title:'3. HOA fee'"], ["title:'5. Homeowners insurance'", "title:'4. Homeowners insurance'"], ["title:'6. Property tax'", "title:'5. Property tax'"]]) {
+  once(out, from);
+  out = out.replace(from, to);
+}
+
+// Help guide pictures (checked after the wording changes above, so a removed page's picture is not asked for):
+// the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
 // tools/make-b6-help-shots.js). The live and preview pages keep using help-img/.
 const helpFolder = `var HELP_IMG = 'https://christoclose.github.io/dti-calculator/help-img/';`;
 once(out, helpFolder);
@@ -121,13 +143,6 @@ const asked = [...new Set((out.match(/img2?:'([^']+\.jpg)'/g) || []).map((m) => 
 const missing = asked.filter((f) => !helpSizes[f] || !fs.existsSync(path.join(ROOT, 'b6', 'help-img', f)));
 if (!asked.length || missing.length) throw new Error('make-b6: the help guide asks for pictures that are not in b6/help-img/: ' + (missing.join(', ') || '(none found in the guide)') + '. Run tools/make-b6-help-shots.js');
 out = out.replace(sizesRe, () => 'var HELP_IMG_SIZE = ' + JSON.stringify(helpSizes) + ';');
-
-// Help guide wording. The words live in the page's script, so each change is an exact, once-only swap.
-// (b) "pinned at the top" is only true on a phone. On a wide screen the numbers stay on the left, so the
-//     words "at the top" are wrapped and the B6 styles hide them there. (Chris: "pinned" not "at top" on desktop)
-const pinnedLine = 'It stays pinned at the top as you scroll, so you can watch it move.';
-once(out, pinnedLine);
-out = out.replace(pinnedLine, () => 'It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.');
 
 // The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
 // and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)

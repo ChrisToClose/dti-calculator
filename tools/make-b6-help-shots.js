@@ -71,7 +71,6 @@ const QUALITY = 88;
   await shot('02-payment-bar.jpg', '#client-thermo-section', null, 6);
   await shot('03-price.jpg', 0, null, 10);
   await shot('04-down.jpg', 1, null, 10);
-  await shot('05-term.jpg', 2, null, 10);
   await shot('06-hoa.jpg', 3, null, 10);
   await shot('07-insurance.jpg', 4, null, 10);
   await shot('09-tax.jpg', 6, null, 10);
