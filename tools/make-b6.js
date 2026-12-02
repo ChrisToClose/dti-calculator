@@ -45,6 +45,15 @@ out = out.replace('</head>', () => `<meta name="robots" content="noindex, nofoll
 ${skin}</style>
 </head>`);
 
+// 1b. The old look's three title fonts are not used anywhere in the B6 look (every title that used them is
+//     restyled). The page told the browser to download them up front on every visit; on this page that is
+//     wasted, so those three lines are taken out. Their @font-face rules stay: an unused one costs nothing.
+for (const oldFont of ['bebas-neue-latin-400-normal', 'raleway-latin-800-normal', 'montserrat-latin-800-normal']) {
+  const line = `<link rel="preload" href="/dti-calculator/fonts/${oldFont}.woff2" as="font" type="font/woff2" crossorigin>\n`;
+  once(out, line);
+  out = out.replace(line, '');
+}
+
 // 2. A banner like the preview one, so this page is never mistaken for the real calculator
 const previewBanner = '<div id="preview-banner"';
 once(out, previewBanner);
