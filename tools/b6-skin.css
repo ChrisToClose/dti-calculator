@@ -54,6 +54,7 @@ html body {
   --b6-heads-up: #f5b041;   --b6-heads-up-rgb: 245,176,65;
   --b6-over: #e74c3c;       --b6-over-rgb: 231,76,60;
   --b6-good-text: #17803F;
+  --b6-heads-up-text: #9a6200;
   --b6-over-text: #c0392b;
 
   /* the page's own color names, pointed at the brand colors above */
@@ -348,6 +349,55 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) { padding: 8px 14px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
+
+/* ── WELCOME CARDS (first visit): a white card with dark words ── */
+#client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
+#client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
+#client-onboard-card h2 { color: var(--b6-ink) !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -0.01em; }
+#client-onboard-card p { color: var(--b6-ink) !important; font-size: 15px !important; line-height: 1.65 !important; }
+#client-onboard-card .b6-hl { color: var(--b6-blue) !important; }
+#client-onboard-card .b6-strong { color: var(--b6-ink) !important; }
+/* the three DTI words keep their meaning, in shades dark enough to read on white */
+#client-onboard-card .b6-word-good { color: var(--b6-good-text) !important; }
+#client-onboard-card .b6-word-heads-up { color: var(--b6-heads-up-text) !important; }
+#client-onboard-card .b6-word-over { color: var(--b6-over-text) !important; }
+#client-onboard-card .ob-dot { background: var(--b6-line) !important; }
+#client-onboard-card .ob-dot[style*="width: 20px"], #client-onboard-card .ob-dot[style*="width:20px"] { background: var(--b6-ink) !important; }
+#client-onboard-next { background: var(--b6-ink) !important; color: #fff !important; height: 52px !important; font-size: 16px !important; }
+/* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
+.b6-i { background: var(--b6-blue) !important; color: #fff !important; }
+
+/* ── HELP GUIDE: white, with a dark title ── */
+#help-overlay { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
+#help-drawer button { border-radius: 999px !important; }
+#help-drawer .b6-help-head { background: var(--b6-panel) !important; padding: 22px 20px 14px !important; align-items: flex-start !important; }
+#help-drawer .b6-help-title { font-family: var(--b6-display); font-size: 24px !important; color: var(--b6-ink) !important; text-transform: none !important; letter-spacing: -0.01em !important; }
+#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-size: 13.5px !important; font-weight: 500 !important; }
+#help-close { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border: 1.5px solid var(--border) !important; width: 38px !important; height: 38px !important; flex: none; }
+#help-step-label { color: var(--b6-blue) !important; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+#help-content .help-title { font-family: var(--b6-display); font-size: 22px !important; letter-spacing: -0.01em; }
+/* the frame around each help screenshot: blue, not the old gold (gold reads as "heads up" here) */
+#help-content .b6-help-shot { border-color: var(--b6-bright) !important; border-radius: 16px !important; background: var(--b6-pale) !important; }
+#help-content > div { color: var(--b6-ink) !important; }
+#help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
+#help-next { height: 48px !important; }
+#help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
+#help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
+
+/* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,
+   because yellow means "heads up" on the DTI bar and nothing here is a DTI warning) ── */
+#lender-gate, #link-problem {
+  border: none !important; border-radius: 22px !important; box-shadow: var(--shadow-lg); text-align: left !important;
+  padding: 28px 24px 24px !important; box-sizing: border-box; width: calc(100% - 32px);
+}
+#lender-gate h2, #link-problem h2 { font-family: var(--b6-display); font-size: 26px !important; line-height: 1.15; letter-spacing: -0.01em; }
+#lender-gate p, #link-problem p { font-size: 15px !important; color: var(--b6-ink) !important; }
+#lender-gate a, #link-problem a { border-radius: 999px !important; text-align: center; color: var(--b6-ink) !important; padding: 14px 18px !important; }
+#lender-gate a[href^="mailto:"] { border-color: var(--b6-ink) !important; }
+#link-problem a { display: block !important; }
+#gate-pin { border-radius: 12px !important; padding: 12px 14px !important; }
+#gate-unlock { background: var(--b6-ink) !important; color: #fff !important; padding: 12px 22px !important; border-radius: 999px !important; }
+#gate-msg { color: var(--b6-over-text) !important; }
 
 /* ============================================================
    5. LENDER SCREEN (Stage 2 — Chris, Dec 1, 2026)

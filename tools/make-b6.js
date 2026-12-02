@@ -87,6 +87,27 @@ name('', `<div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#
 name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Front</div>', 'b6-dti-front');
 name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Back-End DTI</div>', 'b6-dti-back');
 
+// Welcome cards (first visit): their words were colored for a navy card. Name each colored word so the
+// B6 styles can give it a color that reads on a white card.
+name('', '<strong style="color:var(--yellow);">', 'Housing Payment Calculator</strong>', 'b6-hl');
+name('', '<strong style="color:var(--yellow);">', '?</strong> button anytime', 'b6-hl');
+name('', '<strong style="color:#fff;">', 'LIVE</strong>', 'b6-strong');
+name('', '<strong style="color:#27ae60;">', 'Green</strong>', 'b6-word-good');
+name('', '<strong style="color:#f39c12;">', 'Yellow</strong>', 'b6-word-heads-up');
+name('', '<strong style="color:#e74c3c;">', 'Red</strong>', 'b6-word-over');
+// Help guide
+name('', '<div style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">', '\n      <div>\n        <div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>', 'b6-help-head');
+name('', '<div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">', 'Help Guide</div>', 'b6-help-title');
+name('', '<div style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">', 'How to use your calculator', 'b6-help-sub');
+
+name('', '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">', '', 'b6-help-shot');
+
+// The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
+// and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
+const oldI = 'yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span>';
+if (out.split(oldI).length - 1 !== 2) throw new Error(`make-b6: expected the "yellow i" wording twice (welcome card and help guide), found ${out.split(oldI).length - 1}`);
+out = out.split(oldI).join(oldI.replace('yellow <span ', 'blue <span class="b6-i" '));
+
 // 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
 //     The saved-scenario PDF draws this same photo, so it gets the new one too.
 const headshot = fs.readFileSync(path.join(__dirname, 'b6-headshot.jpg')).toString('base64');

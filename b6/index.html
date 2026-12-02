@@ -1329,6 +1329,7 @@ html body {
   --b6-heads-up: #f5b041;   --b6-heads-up-rgb: 245,176,65;
   --b6-over: #e74c3c;       --b6-over-rgb: 231,76,60;
   --b6-good-text: #17803F;
+  --b6-heads-up-text: #9a6200;
   --b6-over-text: #c0392b;
 
   /* the page's own color names, pointed at the brand colors above */
@@ -1623,6 +1624,55 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) { padding: 8px 14px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
+
+/* ── WELCOME CARDS (first visit): a white card with dark words ── */
+#client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
+#client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
+#client-onboard-card h2 { color: var(--b6-ink) !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -0.01em; }
+#client-onboard-card p { color: var(--b6-ink) !important; font-size: 15px !important; line-height: 1.65 !important; }
+#client-onboard-card .b6-hl { color: var(--b6-blue) !important; }
+#client-onboard-card .b6-strong { color: var(--b6-ink) !important; }
+/* the three DTI words keep their meaning, in shades dark enough to read on white */
+#client-onboard-card .b6-word-good { color: var(--b6-good-text) !important; }
+#client-onboard-card .b6-word-heads-up { color: var(--b6-heads-up-text) !important; }
+#client-onboard-card .b6-word-over { color: var(--b6-over-text) !important; }
+#client-onboard-card .ob-dot { background: var(--b6-line) !important; }
+#client-onboard-card .ob-dot[style*="width: 20px"], #client-onboard-card .ob-dot[style*="width:20px"] { background: var(--b6-ink) !important; }
+#client-onboard-next { background: var(--b6-ink) !important; color: #fff !important; height: 52px !important; font-size: 16px !important; }
+/* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
+.b6-i { background: var(--b6-blue) !important; color: #fff !important; }
+
+/* ── HELP GUIDE: white, with a dark title ── */
+#help-overlay { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
+#help-drawer button { border-radius: 999px !important; }
+#help-drawer .b6-help-head { background: var(--b6-panel) !important; padding: 22px 20px 14px !important; align-items: flex-start !important; }
+#help-drawer .b6-help-title { font-family: var(--b6-display); font-size: 24px !important; color: var(--b6-ink) !important; text-transform: none !important; letter-spacing: -0.01em !important; }
+#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-size: 13.5px !important; font-weight: 500 !important; }
+#help-close { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border: 1.5px solid var(--border) !important; width: 38px !important; height: 38px !important; flex: none; }
+#help-step-label { color: var(--b6-blue) !important; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+#help-content .help-title { font-family: var(--b6-display); font-size: 22px !important; letter-spacing: -0.01em; }
+/* the frame around each help screenshot: blue, not the old gold (gold reads as "heads up" here) */
+#help-content .b6-help-shot { border-color: var(--b6-bright) !important; border-radius: 16px !important; background: var(--b6-pale) !important; }
+#help-content > div { color: var(--b6-ink) !important; }
+#help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
+#help-next { height: 48px !important; }
+#help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
+#help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
+
+/* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,
+   because yellow means "heads up" on the DTI bar and nothing here is a DTI warning) ── */
+#lender-gate, #link-problem {
+  border: none !important; border-radius: 22px !important; box-shadow: var(--shadow-lg); text-align: left !important;
+  padding: 28px 24px 24px !important; box-sizing: border-box; width: calc(100% - 32px);
+}
+#lender-gate h2, #link-problem h2 { font-family: var(--b6-display); font-size: 26px !important; line-height: 1.15; letter-spacing: -0.01em; }
+#lender-gate p, #link-problem p { font-size: 15px !important; color: var(--b6-ink) !important; }
+#lender-gate a, #link-problem a { border-radius: 999px !important; text-align: center; color: var(--b6-ink) !important; padding: 14px 18px !important; }
+#lender-gate a[href^="mailto:"] { border-color: var(--b6-ink) !important; }
+#link-problem a { display: block !important; }
+#gate-pin { border-radius: 12px !important; padding: 12px 14px !important; }
+#gate-unlock { background: var(--b6-ink) !important; color: #fff !important; padding: 12px 22px !important; border-radius: 999px !important; }
+#gate-msg { color: var(--b6-over-text) !important; }
 
 /* ============================================================
    5. LENDER SCREEN (Stage 2 — Chris, Dec 1, 2026)
@@ -2530,19 +2580,19 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
       <div class="ob-step" data-step="0">
         <div style="font-size:42px;margin-bottom:12px;">🏠</div>
         <h2 class="ob-headline" style="font-size:19px;font-weight:800;margin-bottom:12px;line-height:1.3;">Chris built this <em>just</em> for <strong>YOU!</strong></h2>
-        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">I&rsquo;ve already loaded in your income and debts so all the math is done. This is your personal <strong style="color:var(--yellow);">Housing Payment Calculator</strong> &mdash; explore different home prices and see what works for you.</p>
+        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">I&rsquo;ve already loaded in your income and debts so all the math is done. This is your personal <strong class="b6-hl" style="color:var(--yellow);">Housing Payment Calculator</strong> &mdash; explore different home prices and see what works for you.</p>
       </div>
       <!-- Step 2 -->
       <div class="ob-step" data-step="1" style="display:none;">
         <div style="font-size:42px;margin-bottom:12px;">📊</div>
         <h2 style="font-size:19px;font-weight:800;margin-bottom:12px;line-height:1.3;">Watch the bar at the top</h2>
-        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">It updates <strong style="color:#fff;">LIVE</strong> as you explore.<br><br><strong style="color:#27ae60;">Green</strong> = comfortable<br><strong style="color:#f39c12;">Yellow</strong> = getting tight<br><strong style="color:#e74c3c;">Red</strong> = over the limit<br><br>The goal isn&rsquo;t to find your maximum &mdash; it&rsquo;s to find your <em>comfortable</em>.</p>
+        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">It updates <strong class="b6-strong" style="color:#fff;">LIVE</strong> as you explore.<br><br><strong class="b6-word-good" style="color:#27ae60;">Green</strong> = comfortable<br><strong class="b6-word-heads-up" style="color:#f39c12;">Yellow</strong> = getting tight<br><strong class="b6-word-over" style="color:#e74c3c;">Red</strong> = over the limit<br><br>The goal isn&rsquo;t to find your maximum &mdash; it&rsquo;s to find your <em>comfortable</em>.</p>
       </div>
       <!-- Step 3 -->
       <div class="ob-step" data-step="2" style="display:none;">
         <div style="font-size:42px;margin-bottom:12px;">&#10067;</div>
         <h2 style="font-size:19px;font-weight:800;margin-bottom:12px;line-height:1.3;">Never feel lost</h2>
-        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">Tap the <strong style="color:var(--yellow);">?</strong> button anytime for a full guided tour of every section &mdash; taxes, saving your scenario, sharing your numbers, and more.<br><br>Tap the yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span> next to any field to learn what it means.</p>
+        <p style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.75;margin-bottom:0;">Tap the <strong class="b6-hl" style="color:var(--yellow);">?</strong> button anytime for a full guided tour of every section &mdash; taxes, saving your scenario, sharing your numbers, and more.<br><br>Tap the blue <span class="b6-i" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span> next to any field to learn what it means.</p>
       </div>
       <!-- Dots -->
       <div style="display:flex;justify-content:center;gap:7px;margin:20px 0 16px;">
@@ -2565,10 +2615,10 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   <!-- HELP DRAWER -->
   <div id="help-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:850;"></div>
   <div id="help-drawer" style="position:fixed;top:0;right:0;bottom:0;width:min(360px,100vw);background:var(--surface);z-index:900;transform:translateX(100%);transition:transform 0.35s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;box-shadow:none;">
-    <div style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">
+    <div class="b6-help-head" style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">
       <div>
-        <div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>
-        <div style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">How to use your calculator from Chris</div>
+        <div class="b6-help-title" style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>
+        <div class="b6-help-sub" style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">How to use your calculator from Chris</div>
       </div>
       <button id="help-close" style="background:rgba(255,255,255,0.15);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
     </div>
@@ -6688,7 +6738,7 @@ function initClientView(p) {
     {
       title:'Your numbers are already loaded',
       img:'01-based-on.jpg',
-      body:'Chris set this up for you from your pre-approval — your income and monthly debts are already in. You don’t need to change those. Everything below is about <strong>the home</strong>: try any house you’re looking at and see what it means for you.<br><br>See a yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span> next to something? Tap it anytime for a quick explanation.',
+      body:'Chris set this up for you from your pre-approval — your income and monthly debts are already in. You don’t need to change those. Everything below is about <strong>the home</strong>: try any house you’re looking at and see what it means for you.<br><br>See a blue <span class="b6-i" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span> next to something? Tap it anytime for a quick explanation.',
     },
     {
       title:'Your payment, live',
@@ -6750,7 +6800,7 @@ function initClientView(p) {
   function helpImg(file){
     if (!file) return '';
     var wh = HELP_IMG_SIZE[file] || [780, 300];
-    return '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">'+
+    return '<div class="b6-help-shot" style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">'+
       '<img src="'+HELP_IMG+file+'" alt="" loading="lazy" width="'+wh[0]+'" height="'+wh[1]+'" style="display:block;width:100%;height:auto;aspect-ratio:'+wh[0]+' / '+wh[1]+';" onerror="this.parentNode.style.display=\'none\'"></div>';
   }
   var helpCurrent = 0;
