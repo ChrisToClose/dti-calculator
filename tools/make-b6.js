@@ -129,6 +129,12 @@ for (const [from, to] of [["title:'4. HOA fee'", "title:'3. HOA fee'"], ["title:
   out = out.replace(from, to);
 }
 
+// (d) "Share with someone": the heads-up about income and debts is taken out. Chris: it reads as scary, and
+//     people only share this with someone close.
+const shareWarning = ` <strong>Heads up:</strong> the link includes your income and debts — only share it with people you trust.',`;
+once(out, shareWarning);
+out = out.replace(shareWarning, () => `',`);
+
 // Help guide pictures (checked after the wording changes above, so a removed page's picture is not asked for):
 // the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
 // tools/make-b6-help-shots.js). The live and preview pages keep using help-img/.
