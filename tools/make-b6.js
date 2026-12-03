@@ -87,30 +87,42 @@ name('', `<div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:#
 name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Front</div>', 'b6-dti-front');
 name('', '<div class="lender-thermo-dti-box">', '\n        <div class="lender-thermo-dti-label">Back-End DTI</div>', 'b6-dti-back');
 
-// Welcome cards (first visit): their words were colored for a navy card. Name each colored word so the
-// B6 styles can give it a color that reads on a white card.
-name('', '<strong style="color:var(--yellow);">', 'Housing Payment Calculator</strong>', 'b6-hl');
-name('', '<strong style="color:var(--yellow);">', '?</strong> button anytime', 'b6-hl');
-name('', '<strong style="color:#fff;">', 'LIVE</strong>', 'b6-strong');
-name('', '<strong style="color:#27ae60;">', 'Green</strong>', 'b6-word-good');
-name('', '<strong style="color:#f39c12;">', 'Yellow</strong>', 'b6-word-heads-up');
-name('', '<strong style="color:#e74c3c;">', 'Red</strong>', 'b6-word-over');
-// Welcome card 3 ("Never feel lost") showed a red question-mark emoji. It now shows the real help button:
-// a navy circle with a white "?", so the card shows people exactly what to tap. (Chris, Dec 1, 2026)
-const redQ = '<div style="font-size:42px;margin-bottom:12px;">&#10067;</div>';
-once(out, redQ);
-out = out.replace(redQ, () => '<div class="b6-qmark" aria-hidden="true">?</div>');
+// Welcome (first visit each day): the three cards become one, which leads into the tour. Wording picked by
+// Chris line by line, Dec 3, 2026. The page's own code still runs the card (show once a day, close, Back
+// button); it simply has one step now. The startup script adds the photo and the lender's first name, and
+// makes "Show me around" start the tour.
+const obStart = '      <!-- Step 1 -->\n      <div class="ob-step" data-step="0">';
+const obEnd = '      <!-- Button -->\n      <button id="client-onboard-next"';
+once(out, obStart); once(out, obEnd);
+const obA = out.indexOf(obStart), obB = out.indexOf(obEnd);
+if (obB < obA) throw new Error('make-b6: the welcome card is not laid out as expected');
+out = out.slice(0, obA) + `      <!-- Welcome (B6): one card, then the tour -->
+      <div class="ob-step" data-step="0">
+        <img class="b6-ob-photo" alt="">
+        <h2 class="ob-headline">Chris built this <em>just</em> for <strong>YOU!</strong></h2>
+        <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out your usable monthly income and debts. Next, explore how different purchase price and down payment combinations change your debt-to-income.</p>
+        <ul class="b6-ob-key">
+          <li><span class="b6-ob-dot is-good"></span><span><b class="b6-word-good">Green</b> comfortable</span></li>
+          <li><span class="b6-ob-dot is-heads-up"></span><span><b class="b6-word-heads-up">Yellow</b> getting close</span></li>
+          <li><span class="b6-ob-dot is-over"></span><span><b class="b6-word-over">Red</b> over the limit</span></li>
+        </ul>
+      </div>
+` + out.slice(obB);
+// the main button: "Show me around" (the page writes its label when the card opens), then a second button and a note
+const obLabel = "n === obSteps.length - 1 ? 'Got it \u2014 let\u2019s explore \u2192' : 'Next \u2192'";
+once(out, obLabel);
+out = out.replace(obLabel, () => "n === obSteps.length - 1 ? 'Show me around' : 'Next \u2192'");
+const obBtnAt = out.indexOf(obEnd), obBtnEnd = out.indexOf('</button>', obBtnAt) + '</button>'.length;
+const obBtn = out.slice(obBtnAt, obBtnEnd);
+if (!obBtn.endsWith('>Next &#8594;</button>')) throw new Error('make-b6: the welcome button is not as expected');
+out = out.slice(0, obBtnAt) + obBtn.replace('>Next &#8594;</button>', '>Show me around</button>') + `
+      <button id="b6-ob-explore" type="button">I\u2019ll explore on my own</button>
+      <div class="b6-ob-note">Tap <b>?</b> anytime to see the tour again.</div>` + out.slice(obBtnEnd);
 
 // The old 10-page help guide is switched off on this page (its styles hide it) and the "?" button starts
 // the tour instead (see "client tour" in the startup script below). Chris, Dec 3, 2026: "completely reset
 // what makes most sense". The guide's code stays in the page untouched, because the page's own startup
 // code expects to find it; nothing opens it any more.
-
-// The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
-// and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
-const oldI = 'yellow <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:9px;font-weight:800;vertical-align:middle;">i</span>';
-if (out.split(oldI).length - 1 !== 2) throw new Error(`make-b6: expected the "yellow i" wording twice (welcome card and help guide), found ${out.split(oldI).length - 1}`);
-out = out.split(oldI).join(oldI.replace('yellow <span ', 'blue <span class="b6-i" '));
 
 // 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
 //     The saved-scenario PDF draws this same photo, so it gets the new one too.
@@ -456,6 +468,26 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       e.preventDefault();
       start(btn);
     }, true);
+  });
+
+  /* Welcome card: the lender's photo and first name, and "Show me around" starts the tour in its place.
+     "I'll explore on my own" closes it the page's usual way. If the tour could not start, both just close it. */
+  step('client welcome', function(){
+    var ob = byId('client-onboard'), go = byId('client-onboard-next'), solo = byId('b6-ob-explore');
+    if (!ob || !go) return;
+    var photo = ob.querySelector('.b6-ob-photo'), head = document.querySelector('.client-banner-wrap img');
+    if (photo && head && head.src) photo.src = head.src;
+    var lo = ob.querySelector('.b6-lo-first');
+    try { if (lo) lo.textContent = CONFIG.lender.name.split(' ')[0] || lo.textContent; } catch (e) {}
+    var letThrough = false;
+    document.addEventListener('click', function(e){
+      if (!go.contains(e.target)) return;
+      if (letThrough || !window.b6StartTour) { letThrough = false; return; }
+      e.stopPropagation();
+      e.preventDefault();
+      window.b6StartTour(null);
+    }, true);
+    if (solo) solo.addEventListener('click', function(){ letThrough = true; go.click(); });
   });
 })();
 </script>

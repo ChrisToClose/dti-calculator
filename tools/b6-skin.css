@@ -352,27 +352,42 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
-/* ── WELCOME CARDS (first visit): a white card with dark words ── */
-#client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
-#client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
-#client-onboard-card h2 { color: var(--b6-ink) !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -0.01em; }
-#client-onboard-card p { color: var(--b6-ink) !important; font-size: 15px !important; line-height: 1.65 !important; }
-#client-onboard-card .b6-hl { color: var(--b6-blue) !important; }
-#client-onboard-card .b6-strong { color: var(--b6-ink) !important; }
-/* the three DTI words keep their meaning, in shades dark enough to read on white */
-#client-onboard-card .b6-word-good { color: var(--b6-good-text) !important; }
-#client-onboard-card .b6-word-heads-up { color: var(--b6-heads-up-text) !important; }
-#client-onboard-card .b6-word-over { color: var(--b6-over-text) !important; }
-#client-onboard-card .ob-dot { background: var(--b6-line) !important; }
-#client-onboard-card .ob-dot[style*="width: 20px"], #client-onboard-card .ob-dot[style*="width:20px"] { background: var(--b6-ink) !important; }
-#client-onboard-next { background: var(--b6-ink) !important; color: #fff !important; height: 52px !important; font-size: 16px !important; }
-/* card 3 pictures the real help button: a navy circle with a white "?" */
-#client-onboard-card .b6-qmark {
-  width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--b6-ink); color: #fff; font-size: 26px; font-weight: 800; line-height: 1; box-shadow: 0 4px 14px rgba(var(--b6-ink-rgb), 0.3);
+/* ── WELCOME (first visit each day): one white card that leads into the tour (Chris, Dec 3, 2026) ── */
+#client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; align-items: flex-start !important; overflow-y: auto; }
+#client-onboard-card {
+  margin: auto !important;   /* centered, but never cut off at the top on a short screen */
+  background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important;
+  padding: 26px 22px 20px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; box-sizing: border-box;
 }
-/* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
-.b6-i { background: var(--b6-blue) !important; color: #fff !important; }
+#client-onboard-card .b6-ob-photo { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin: 0 auto 12px; background: var(--b6-pale); }
+#client-onboard-card .b6-ob-photo:not([src]) { display: none; }
+#client-onboard-card h2 { color: var(--b6-ink) !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -0.01em; margin: 0 0 10px !important; }
+#client-onboard-card .b6-ob-text { color: var(--b6-ink); font-size: 15.5px; line-height: 1.6; margin: 0; }
+#client-onboard-card .b6-ob-key { list-style: none; padding: 0; margin: 14px auto 0; width: fit-content; text-align: left; font-size: 15.5px; line-height: 1.5; }
+#client-onboard-card .b6-ob-key li { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
+#client-onboard-card .b6-ob-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+#client-onboard-card .b6-ob-dot.is-good { background: var(--b6-good); }
+#client-onboard-card .b6-ob-dot.is-heads-up { background: var(--b6-heads-up); }
+#client-onboard-card .b6-ob-dot.is-over { background: var(--b6-over); }
+/* the three DTI words keep their meaning, in shades dark enough to read on white */
+#client-onboard-card .b6-word-good { color: var(--b6-good-text); }
+#client-onboard-card .b6-word-heads-up { color: var(--b6-heads-up-text); }
+#client-onboard-card .b6-word-over { color: var(--b6-over-text); }
+#client-onboard-next {
+  margin-top: 18px; background: var(--b6-ink) !important; color: #fff !important; height: 52px !important;
+  font-size: 16px !important; border-radius: 999px !important; font-family: var(--b6-body);
+}
+#b6-ob-explore {
+  width: 100%; height: 48px; margin-top: 10px; background: var(--b6-panel); color: var(--b6-ink); border: 2px solid var(--b6-line);
+  border-radius: 999px; font: 700 16px var(--b6-body); cursor: pointer;
+}
+#client-onboard-next:focus-visible, #b6-ob-explore:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
+#client-onboard-card .b6-ob-note { margin-top: 12px; font-size: 14px; color: var(--b6-muted); }
+@media (max-height: 700px) {
+  #client-onboard-card .b6-ob-photo { width: 64px; height: 64px; margin-bottom: 8px; }
+  #client-onboard-card h2 { font-size: 21px !important; }
+  #client-onboard-card .b6-ob-text, #client-onboard-card .b6-ob-key { font-size: 14.5px; }
+}
 
 /* ── THE TOUR (the "?" button): the real page, lit up one part at a time, with a few words about each.
    It replaced the old 10-page guide (Chris, Dec 3, 2026). No screenshots: it always matches the screen it is on. ── */

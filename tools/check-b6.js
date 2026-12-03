@@ -10,6 +10,7 @@
    2. The startup steps are independent: with the first one broken on purpose, the later ones still run.
    3. The client tour (the "?" button) works on phones and computers: every stop is in full view and
       clear of the tour's words and of the pinned DTI bar, and the last button closes it.
+   4. The welcome card is one card: "Show me around" starts the tour, "I'll explore on my own" closes it.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -95,6 +96,37 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       }
       if (errors.length) problems.push('page error: ' + errors[0]);
       report(!problems.length, `client tour at ${w}x${h}`, problems.join('\n          '));
+      await ctx.close();
+    }
+
+    // 4. The welcome card (Dec 3, 2026): one card; "Show me around" starts the tour in its place, and
+    //    "I'll explore on my own" just closes it. Both count as seen for today.
+    for (const choice of ['#client-onboard-next', '#b6-ob-explore']) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      await p.goto('http://localhost/b6/' + client);
+      await p.waitForTimeout(1200);
+      const problems = [];
+      const w = await p.evaluate(() => ({ steps: document.querySelectorAll('#client-onboard .ob-step').length, shown: getComputedStyle(document.getElementById('client-onboard')).display !== 'none' }));
+      if (!w.shown) problems.push('the welcome card did not show on a first visit');
+      if (w.steps !== 1) problems.push('expected one welcome card, found ' + w.steps);
+      if (await p.$(choice)) {
+        await p.click(choice);
+        await p.waitForTimeout(500);
+        const after = await p.evaluate(() => ({
+          welcome: getComputedStyle(document.getElementById('client-onboard')).display !== 'none',
+          tour: !!document.getElementById('b6-tour') && !document.getElementById('b6-tour').hidden,
+          seen: localStorage.getItem('ctc_onboard_seen') === new Date().toDateString() }));
+        const wantTour = choice === '#client-onboard-next';
+        if (after.welcome) problems.push('the welcome card stayed open');
+        if (after.tour !== wantTour) problems.push(wantTour ? '"Show me around" did not start the tour' : '"I\'ll explore on my own" started the tour');
+        if (!after.seen) problems.push('the welcome card was not marked as seen for today');
+      } else problems.push('the "' + choice + '" button is missing');
+      report(!problems.length, choice === '#client-onboard-next' ? 'welcome card: "Show me around" starts the tour' : 'welcome card: "I\'ll explore on my own" closes it', problems.join('\n          '));
       await ctx.close();
     }
   } finally { await browser.close(); }
