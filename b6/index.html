@@ -1627,9 +1627,6 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
-/* Words that are only true on the skinny (phone) layout, such as "at the top" in the help guide */
-@media (min-width: 1000px) { .b6-narrow-only { display: none; } }
-
 /* ── WELCOME CARDS (first visit): a white card with dark words ── */
 #client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
 #client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
@@ -1652,30 +1649,61 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
 .b6-i { background: var(--b6-blue) !important; color: #fff !important; }
 
-/* ── HELP GUIDE: white, with a dark title ── */
-#help-overlay { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
-#help-drawer button { border-radius: 999px !important; }
-#help-drawer .b6-help-head { background: var(--b6-panel) !important; padding: 22px 20px 14px !important; align-items: flex-start !important; }
-#help-drawer .b6-help-title { font-family: var(--b6-display); font-size: 24px !important; color: var(--b6-ink) !important; text-transform: none !important; letter-spacing: -0.01em !important; }
-#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-weight: 500 !important; }
-#help-close { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border: 1.5px solid var(--border) !important; width: 38px !important; height: 38px !important; flex: none; }
-#help-step-label { color: var(--b6-blue) !important; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-/* Help text is a size up from the old guide (Chris: "font seems small across all of the help pages") */
-#help-content .help-title { font-family: var(--b6-display); font-size: 25px !important; line-height: 1.2; letter-spacing: -0.01em; }
-#help-content > div:not(.help-title):not(.b6-help-shot) { font-size: 16.5px !important; line-height: 1.65 !important; }
-#help-drawer .b6-help-sub { font-size: 15px !important; }
-#help-step-label { font-size: 13.5px !important; }
-#help-prev, #help-next { font-size: 16px !important; }
-#help-content .help-cta-call, #help-content .help-cta-email { font-size: 16.5px !important; height: 52px !important; }
-/* the frame around each help screenshot: blue, not the old gold (gold reads as "heads up" here) */
-#help-content .b6-help-shot { border-color: var(--b6-bright) !important; border-radius: 16px !important; background: var(--b6-pale) !important; }
-#help-content > div { color: var(--b6-ink) !important; }
-#help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
-#help-next { height: 48px !important; }
-#help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
-/* the phone on the Call button: light blue, like the one on the Call button at the top of the page */
-#help-content .b6-cta-icon { color: var(--b6-sky); font-size: 20px; line-height: 1; display: flex; align-items: center; }
-#help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
+/* ── THE TOUR (the "?" button): the real page, lit up one part at a time, with a few words about each.
+   It replaced the old 10-page guide (Chris, Dec 3, 2026). No screenshots: it always matches the screen it is on. ── */
+#help-drawer, #help-overlay { display: none !important; }   /* the old guide is switched off */
+#b6-tour[hidden] { display: none; }
+html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !important; }   /* the "?" sits above everything; it hides during the tour */
+#b6-tour .b6-tour-block { position: fixed; inset: 0; z-index: 3000; }
+#b6-tour .b6-tour-block.is-dim { background: rgba(var(--b6-ink-rgb), 0.62); }   /* only when there is nothing to light up */
+#b6-tour .b6-tour-hole {
+  position: fixed; z-index: 3001; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 200vmax rgba(var(--b6-ink-rgb), 0.62); outline: 3px solid var(--b6-sky);
+}
+/* Phones: the words sit in a card along the bottom. Wide screens: beside the part they are about (placed by the tour script). */
+#b6-tour .b6-tour-card {
+  position: fixed; z-index: 3002; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: 520px; margin: 0 auto; max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box;
+  background: var(--b6-panel); color: var(--b6-ink); border-radius: 20px; padding: 20px 20px 18px;
+  box-shadow: 0 14px 44px rgba(var(--b6-ink-rgb), 0.35); font-family: var(--b6-body); text-align: left; outline: none;
+}
+#b6-tour.is-top .b6-tour-card { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
+#b6-tour.is-wide .b6-tour-card { right: auto; bottom: auto; width: 380px; max-width: none; margin: 0; }
+#b6-tour .b6-tour-count { font-size: 13px; font-weight: 700; color: var(--b6-muted); margin-bottom: 6px; }
+#b6-tour .b6-tour-title { font-family: var(--b6-display); font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 8px; color: var(--b6-ink); }
+#b6-tour .b6-tour-text { font-size: 16px; line-height: 1.6; margin: 0; color: var(--b6-ink); }
+#b6-tour .b6-good { color: var(--b6-good-text); }
+#b6-tour .b6-heads-up { color: var(--b6-heads-up-text); }
+#b6-tour .b6-over { color: var(--b6-over-text); }
+#b6-tour .b6-tour-i {
+  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--b6-blue); color: #fff; font-size: 10px; font-weight: 800; vertical-align: 2px;
+}
+#b6-tour .b6-tour-row { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+#b6-tour .b6-tour-go { display: flex; gap: 10px; margin-left: auto; }
+#b6-tour .b6-tour-row button {
+  font-family: inherit; font-size: 16px; font-weight: 700; height: 46px; border-radius: 999px; padding: 0 18px; cursor: pointer; white-space: nowrap;
+}
+#b6-tour .b6-tour-row button[hidden] { display: none; }
+#b6-tour .b6-tour-skip { background: none; border: none; color: var(--b6-muted); text-decoration: underline; font-weight: 500; padding: 0 2px; }
+#b6-tour .b6-tour-back { background: var(--b6-panel); border: 2px solid var(--b6-line); color: var(--b6-ink); }
+#b6-tour .b6-tour-next { background: var(--b6-ink); border: 2px solid var(--b6-ink); color: #fff; }
+#b6-tour .b6-tour-row button:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
+/* shorter phones: a tighter card, so the part being shown has room */
+@media (max-width: 999px) and (max-height: 760px) {
+  #b6-tour .b6-tour-card { padding: 14px 16px 14px; }
+  #b6-tour .b6-tour-count { font-size: 12px; margin-bottom: 4px; }
+  #b6-tour .b6-tour-title { font-size: 19px; margin-bottom: 6px; }
+  #b6-tour .b6-tour-text { font-size: 15px; line-height: 1.5; }
+  #b6-tour .b6-tour-row { margin-top: 12px; }
+  #b6-tour .b6-tour-row button { height: 42px; }
+}
+/* the narrowest phones: the three buttons still fit on one line */
+@media (max-width: 360px) {
+  #b6-tour .b6-tour-row, #b6-tour .b6-tour-go { gap: 8px; }
+  #b6-tour .b6-tour-row button { font-size: 15px; padding: 0 13px; }
+  #b6-tour .b6-tour-skip { padding: 0 2px; }
+}
 
 /* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,
    because yellow means "heads up" on the DTI bar and nothing here is a DTI warning) ── */
@@ -2633,10 +2661,10 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   <!-- HELP DRAWER -->
   <div id="help-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:850;"></div>
   <div id="help-drawer" style="position:fixed;top:0;right:0;bottom:0;width:min(360px,100vw);background:var(--surface);z-index:900;transform:translateX(100%);transition:transform 0.35s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;box-shadow:none;">
-    <div class="b6-help-head" style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">
       <div>
-        <div class="b6-help-title" style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>
-        <div class="b6-help-sub" style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">How to use your calculator from Chris</div>
+        <div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>
+        <div style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">How to use your calculator from Chris</div>
       </div>
       <button id="help-close" style="background:rgba(255,255,255,0.15);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
     </div>
@@ -6751,7 +6779,7 @@ function initClientView(p) {
   /* Help guide v2 (Chris, Nov 9 2026): in the order a client works down the screen,
      with a highlighted screenshot of each part. Old text: docs/help-guide-v1-set-aside.md
      Screenshots live in /help-img/ (shared by the preview and live pages). */
-  var HELP_IMG = 'https://christoclose.github.io/dti-calculator/b6/help-img/';
+  var HELP_IMG = 'https://christoclose.github.io/dti-calculator/help-img/';
   var helpSteps = [
     {
       title:'Your numbers are already loaded',
@@ -6761,7 +6789,7 @@ function initClientView(p) {
     {
       title:'Your payment, live',
       img:'02-payment-bar.jpg',
-      body:'This box shows your <strong>total monthly payment</strong> and what’s in it. The bar is your <strong>debt-to-income</strong> — <strong>green</strong> is comfortable, <strong>yellow</strong> is getting close, <strong>red</strong> means the numbers need to change. It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.',
+      body:'This box shows your <strong>total monthly payment</strong> and what’s in it. The bar is your <strong>debt-to-income</strong> — <strong>green</strong> is comfortable, <strong>yellow</strong> is getting close, <strong>red</strong> means the numbers need to change. It stays pinned at the top as you scroll, so you can watch it move.',
     },
     {
       title:'1. Purchase price',
@@ -6774,17 +6802,22 @@ function initClientView(p) {
       body:'More down means a smaller loan and a lower payment. On a conventional loan, once you reach <strong>20%</strong> the mortgage insurance (PMI) goes away — watch the payment drop.',
     },
     {
-      title:'3. HOA fee',
+      title:'3. Loan term',
+      img:'05-term.jpg',
+      body:'Tap 30, 25, 20 or 15 years. Shorter terms pay the home off faster but raise the monthly payment.',
+    },
+    {
+      title:'4. HOA fee',
       img:'06-hoa.jpg',
       body:'If the home has an HOA, slide it to the monthly fee from the listing. Condo HOAs can change your numbers a lot — always confirm the exact fee before making an offer.',
     },
     {
-      title:'4. Homeowners insurance',
+      title:'5. Homeowners insurance',
       img:'07-insurance.jpg',
       body:'If Chris already got you an insurance quote, it’s already in here — you’ll see <strong>ACTUAL</strong> instead of <strong>EST</strong>, so you can leave it (if you change the price, it switches back to an estimate). Otherwise it’s an estimate. Shopping a different home or got your own quote? Tap the <strong>✎ pencil</strong> and type the monthly amount.',
     },
     {
-      title:'5. Property tax',
+      title:'6. Property tax',
       img:'09-tax.jpg',
       body:'Taxes are estimated from your county’s tax rate at this price — for a home you’ll live in, that includes Florida’s <strong>$50,000 homestead exemption</strong>. Know the bill? Tap the <strong>✎ pencil</strong>.',
       img2:'10-lookup.jpg',
@@ -6798,7 +6831,7 @@ function initClientView(p) {
     {
       title:'Share with someone',
       img:'14-share.jpg',
-      body:'Want a spouse, partner or agent to see this exact scenario? Tap <strong>Share These Numbers</strong>.',
+      body:'Want a spouse, partner or agent to see this exact scenario? Tap <strong>Share These Numbers</strong>. <strong>Heads up:</strong> the link includes your income and debts — only share it with people you trust.',
     },
     {
       title:'Still have questions?',
@@ -6809,11 +6842,11 @@ function initClientView(p) {
 
   /* Screenshot with one even, rounded gold frame (drawn by the page, not baked into the picture) */
   /* UX8: picture sizes are known up front, so the space is reserved and the page doesn't jump while it loads */
-  var HELP_IMG_SIZE = {"01-based-on.jpg":[780,312],"02-payment-bar.jpg":[780,898],"03-price.jpg":[756,298],"04-down.jpg":[756,290],"06-hoa.jpg":[756,290],"07-insurance.jpg":[756,406],"09-tax.jpg":[756,412],"13-save.jpg":[756,954],"14-share.jpg":[700,156],"10-lookup.jpg":[668,668]};
+  var HELP_IMG_SIZE = {"01-based-on.jpg": [836, 396], "02-payment-bar.jpg": [836, 354], "03-price.jpg": [836, 282], "04-down.jpg": [836, 276], "05-term.jpg": [836, 266], "06-hoa.jpg": [836, 276], "07-insurance.jpg": [836, 392], "09-tax.jpg": [836, 368], "10-lookup.jpg": [772, 700], "12-reset.jpg": [780, 975], "13-save.jpg": [836, 972], "14-share.jpg": [772, 164]};
   function helpImg(file){
     if (!file) return '';
     var wh = HELP_IMG_SIZE[file] || [780, 300];
-    return '<div class="b6-help-shot" style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">'+
+    return '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">'+
       '<img src="'+HELP_IMG+file+'" alt="" loading="lazy" width="'+wh[0]+'" height="'+wh[1]+'" style="display:block;width:100%;height:auto;aspect-ratio:'+wh[0]+' / '+wh[1]+';" onerror="this.parentNode.style.display=\'none\'"></div>';
   }
   var helpCurrent = 0;
@@ -6830,7 +6863,7 @@ function initClientView(p) {
       (step.img2 ? '<div style="height:18px;"></div>'+helpImg(step.img2) : '')+
       (step.body2 ? '<div style="font-size:14px;color:var(--text-muted);line-height:1.8;">'+step.body2+'</div>' : '')+
       (step.cta?'<div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">'+
-        '<a class="help-cta-call" href="tel:'+CONFIG.lender.phone+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:var(--navy);color:#fff;text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;"><span class="b6-cta-icon" aria-hidden="true">☎</span> Call Chris</a>'+
+        '<a class="help-cta-call" href="tel:'+CONFIG.lender.phone+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:var(--navy);color:#fff;text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;">&#128222; Call Chris</a>'+
         '<a class="help-cta-email" href="mailto:'+CONFIG.lender.emailParts[0]+'@'+CONFIG.lender.emailParts[1]+'" style="display:flex;align-items:center;justify-content:center;gap:8px;height:48px;background:transparent;border:2px solid var(--teal);color:var(--teal);text-decoration:none;border-radius:var(--radius-sm);font-weight:700;font-size:15px;">&#9993; Email Chris</a>'+
         '</div>':'');
 
@@ -7487,6 +7520,247 @@ function initClientView(p) {
     var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
     var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
     if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
+  });
+
+  /* Client tour (Chris, Dec 3, 2026). The "?" button starts a short tour of the real page: each stop dims
+     the page, lights up one part, and says a few words about it. It replaces the old 10-page guide, so there
+     are no screenshots to keep current, and it always matches the screen it is on and the lender's colors.
+     Words never say where a part is ("at the top", "above"), because that differs between phone and computer.
+     The lender's first name comes from the page's lender settings, never typed in here. */
+  step('client tour', function(){
+    if (!byId('client-page')) return;
+    var first = 'your loan officer';
+    try { first = CONFIG.lender.name.split(' ')[0] || first; } catch (e) {}
+    function q(sel){ return document.querySelector(sel); }
+    /* the card around one of the client's settings (price, down payment, HOA ...) */
+    function cardOf(id){
+      var el = byId(id);
+      while (el && el.parentNode && el.parentNode.id !== 'client-sliders-section') el = el.parentNode;
+      return el && el.parentNode ? el : null;
+    }
+    var STOPS = [
+      { title: 'Your result',
+        parts: function(){ return [q('.b6-dti-row'), byId('client-status-badge')]; },
+        text: 'The big number is your <b>debt-to-income</b>: the share of your monthly income that goes to the home plus your other debts. The small one counts the home only. The loan you’re applying for has DTI limits. <b class="b6-good">Green</b> is comfortable. <b class="b6-heads-up">Yellow</b> is getting close to the limit. <b class="b6-over">Red</b> means something needs to change to bring your DTI down so the loan can be approved.' },
+      { title: 'Your monthly payment',
+        parts: function(){ return [byId('client-compact-grid')]; },
+        text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
+      { title: 'What ' + first + ' loaded for you',
+        parts: function(){ return [q('.b6-basis')]; },
+        text: 'The income and monthly debts ' + first + ' worked out for you. They stay the same while you try different homes. If something looks off, let ' + first + ' know.' },
+      { title: 'Try a home',
+        parts: function(){ return [cardOf('client-price'), cardOf('client-down')]; },
+        text: 'Try different price and down payment combinations and watch your DTI move. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
+      { title: 'Use real numbers when you have them',
+        parts: function(){ return [cardOf('client-hoa'), cardOf('client-ins-slider')]; },
+        text: 'If ' + first + ' got you an insurance quote, it’s already in and marked <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },
+      { title: 'Get the real tax bill', pad: 10,
+        parts: function(){ return [byId('tax-lookup-toggle')]; },
+        text: 'Have an address? Tap here and pick it from the list to see its tax bill. Taxes usually go up after a sale, so yours will likely be higher than the current owner’s.' },
+      { title: 'Save it or share it',
+        parts: function(){ return [byId('btn-save-scenario'), byId('btn-share-scenario')]; },
+        text: 'Add your email and a name, then tap <b>Save</b> for a PDF and an emailed summary. <b>Share</b> makes a link to this exact scenario for a spouse, partner or agent.' },
+      { title: 'Questions?', pad: 10,
+        parts: function(){ return [q('.client-banner-wrap > .b6-cta')]; },
+        text: first + ' is one tap away. Call, or start your application when you’re ready.' }
+    ];
+
+    var ui = null, list = [], at = 0, opener = null, moving = 0, pinH = 160;   /* pinH: the pinned DTI bar's height, as last seen */
+    var wideQ = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+    var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
+    function wide(){ return !!(wideQ && wideQ.matches); }
+    function shown(el){ if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+    function partsOf(s){ var p = []; try { p = s.parts(); } catch (e) {} return p.filter(shown); }
+    function box(parts){
+      var b = { L: Infinity, T: Infinity, R: -Infinity, B: -Infinity };
+      parts.forEach(function(el){ var r = el.getBoundingClientRect(); b.L = Math.min(b.L, r.left); b.T = Math.min(b.T, r.top); b.R = Math.max(b.R, r.right); b.B = Math.max(b.B, r.bottom); });
+      return b;
+    }
+    function inDti(el){ return !!(sec && sec.contains(el)); }
+    function pinned(){ return !!(sec && sec.classList.contains('is-sticky')); }
+    /* where the DTI section starts on the page, pinned or not */
+    function dtiTop(){ var ref = pinned() && spacer ? spacer : sec; return ref ? ref.getBoundingClientRect().top + window.scrollY : 0; }
+    function el(cls){ return ui.querySelector('.' + cls); }
+
+    function build(){
+      ui = document.createElement('div');
+      ui.id = 'b6-tour';
+      ui.hidden = true;
+      ui.innerHTML = '<div class="b6-tour-block"></div><div class="b6-tour-hole"></div>' +
+        '<div class="b6-tour-card" role="dialog" aria-modal="true" aria-labelledby="b6-tour-title" tabindex="-1">' +
+          '<div class="b6-tour-count"></div><h2 class="b6-tour-title" id="b6-tour-title"></h2><p class="b6-tour-text"></p>' +
+          '<div class="b6-tour-row"><button type="button" class="b6-tour-skip">Skip tour</button>' +
+          '<span class="b6-tour-go"><button type="button" class="b6-tour-back">Back</button><button type="button" class="b6-tour-next">Next</button></span></div>' +
+        '</div>';
+      document.body.appendChild(ui);
+      el('b6-tour-skip').addEventListener('click', function(){ close(); });
+      el('b6-tour-back').addEventListener('click', function(){ go(at - 1); });
+      el('b6-tour-next').addEventListener('click', function(){ if (at >= list.length - 1) close(); else go(at + 1); });
+    }
+
+    /* Light up the current stop and put the words next to it. Runs again on every scroll and resize. */
+    function place(){
+      if (!ui || ui.hidden || !list[at]) return;
+      if (pinned()) pinH = sec.offsetHeight;
+      var s = list[at], parts = partsOf(s), hole = el('b6-tour-hole'), card = el('b6-tour-card');
+      var w = window.innerWidth, h = window.innerHeight, pad = s.pad || 8, isWide = wide();
+      ui.classList.toggle('is-wide', isWide);
+      el('b6-tour-block').classList.toggle('is-dim', !parts.length);
+      if (!parts.length) { hole.style.display = 'none'; card.style.left = card.style.top = ''; return; }
+      var b = box(parts), H = { L: Math.max(4, b.L - pad), T: b.T - pad, R: Math.min(w - 4, b.R + pad), B: b.B + pad };
+      hole.style.display = '';
+      hole.style.left = H.L + 'px'; hole.style.top = H.T + 'px';
+      hole.style.width = (H.R - H.L) + 'px'; hole.style.height = (H.B - H.T) + 'px';
+      if (!isWide) { card.style.left = card.style.top = ''; return; }   /* phones: the card sits along the bottom */
+      var cw = card.offsetWidth, ch = card.offsetHeight, gap = 20, m = 16;
+      function clampY(y){ return Math.max(m, Math.min(y, h - m - ch)); }
+      function clampX(x){ return Math.max(m, Math.min(x, w - m - cw)); }
+      var spots = [
+        { ok: H.R + gap + cw <= w - m, x: H.R + gap, y: clampY(H.T) },
+        { ok: H.L - gap - cw >= m, x: H.L - gap - cw, y: clampY(H.T) },
+        { ok: H.B + gap + ch <= h - m, x: clampX(H.R - cw), y: H.B + gap },
+        { ok: H.T - gap - ch >= m, x: clampX(H.R - cw), y: H.T - gap - ch }
+      ];
+      /* a small part near the top of the screen (the Call / Apply buttons): words go under it */
+      if (H.B - H.T < 150 && H.T < 200) spots.unshift(spots[2]);
+      var spot = spots.filter(function(p){ return p.ok; })[0] || { x: w - m - cw, y: h - m - ch };
+      card.style.left = spot.x + 'px'; card.style.top = spot.y + 'px';
+    }
+
+    /* Scroll so the current stop is in full view and clear of the words. On phones the words sit along the
+       bottom for the DTI card, the payment and the Call buttons, which are shown unpinned and in full; for
+       everything further down they move to the top, over the small pinned DTI bar (dimmed during the tour
+       anyway), which leaves the most room for the part being shown. */
+    function bring(tries){
+      var s = list[at], parts = partsOf(s);
+      if (!parts.length) { place(); return; }
+      var allDti = parts.every(inDti);
+      if (!wide() && allDti && pinned() && !tries) {   /* back from a later stop: unpin the DTI section first */
+        window.scrollTo(0, Math.max(0, dtiTop() - 1));
+        setTimeout(function(){ if (ui && !ui.hidden && list[at] === s) bring(1); }, 80);
+        return;
+      }
+      var h = window.innerHeight, card = el('b6-tour-card'), b = box(parts), tall = b.B - b.T, top = b.T + window.scrollY, want;
+      if (wide()) {
+        ui.classList.remove('is-top');
+        if (allDti) { place(); return; }   /* the left column stays in view by itself */
+        want = top - Math.max(24, (h - tall) / 2);
+      } else {
+        var dtiEnd = dtiTop() + (pinned() && spacer ? parseFloat(spacer.style.height) || 0 : (sec ? sec.offsetHeight : 0));
+        var ch = card.offsetHeight, pad = s.pad || 8, dtiMax = dtiTop() - 1;
+        var lower = !allDti && top >= dtiEnd - 2;   /* further down the page than the DTI section */
+        /* where the page would scroll with the words at the top or at the bottom, and whether the part then fits */
+        function plan(atTop){
+          var aTop = atTop ? ch + 24 : 12, aBottom = atTop ? h - 12 : h - ch - 24;
+          if (lower) aTop = Math.max(aTop, pinH + 12);   /* the small pinned DTI bar shows there too */
+          var y = top - (aTop + Math.max(pad, (aBottom - aTop - tall) / 2));
+          if (allDti) y = Math.min(y, dtiMax);
+          y = Math.max(0, y);
+          return { atTop: atTop, y: y, fits: top - y - pad >= aTop - 12 && top - y + tall + pad <= aBottom + 12 };
+        }
+        var plans = lower ? [plan(true), plan(false)] : [plan(false), plan(true)];
+        var pick = plans[0].fits ? plans[0] : (plans[1].fits ? plans[1] : plans[0]);
+        ui.classList.toggle('is-top', pick.atTop);
+        want = pick.y;
+      }
+      window.scrollTo(0, Math.max(0, want));
+      /* on phones, once the page has pinned (or unpinned) its DTI bar, nudge the stop into the open space */
+      setTimeout(function(){
+        if (!ui || ui.hidden || list[at] !== s || wide() || allDti) { place(); return; }
+        var c = el('b6-tour-card').getBoundingClientRect(), bb = box(partsOf(s)), hh = window.innerHeight;
+        var top2 = ui.classList.contains('is-top');
+        var pb = pinned() ? sec.getBoundingClientRect().bottom : 0;
+        var aTop = Math.max(pb, top2 ? c.bottom : 0) + 12, aBottom = (top2 ? hh : c.top) - 12;
+        var aim = aTop + Math.max(0, (aBottom - aTop - (bb.B - bb.T)) / 2);
+        if (Math.abs(bb.T - aim) > 4) window.scrollBy(0, bb.T - aim);
+        place();
+      }, 80);
+      place();
+    }
+
+    function go(n){
+      at = Math.max(0, Math.min(n, list.length - 1));
+      var s = list[at], last = at === list.length - 1;
+      el('b6-tour-count').textContent = (at + 1) + ' of ' + list.length;
+      el('b6-tour-title').textContent = s.title;
+      el('b6-tour-text').innerHTML = s.text;
+      el('b6-tour-back').hidden = at === 0;
+      el('b6-tour-skip').hidden = last;
+      el('b6-tour-next').textContent = last ? 'Start exploring' : 'Next';
+      ui.classList.toggle('is-wide', wide());
+      bring();
+      try { el('b6-tour-card').focus({ preventScroll: true }); } catch (e) {}
+    }
+
+    function onMove(){
+      if (moving) return;
+      moving = requestAnimationFrame(function(){ moving = 0; place(); });
+    }
+    function onKey(e){
+      if (!ui || ui.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); el('b6-tour-next').click(); return; }
+      if (e.key === 'ArrowLeft' && at > 0) { e.preventDefault(); go(at - 1); return; }
+      if (e.key === 'Tab') {   /* keep the keyboard inside the tour's buttons */
+        var btns = Array.prototype.filter.call(ui.querySelectorAll('button'), function(x){ return !x.hidden; });
+        var i = btns.indexOf(document.activeElement);
+        e.preventDefault();
+        btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+      }
+    }
+
+    function open(){
+      list = STOPS.filter(function(s){ return partsOf(s).length; });
+      if (!list.length) return false;
+      if (!ui) build();
+      ui.hidden = false;
+      document.documentElement.classList.add('b6-touring');
+      window.addEventListener('scroll', onMove, { passive: true });
+      window.addEventListener('resize', onMove);
+      document.addEventListener('keydown', onKey, true);
+      go(0);
+      return true;
+    }
+    /* fromBack: the phone's Back button closed it (the page's own back-button handling calls this) */
+    function close(fromBack){
+      if (!ui || ui.hidden) return;
+      ui.hidden = true;
+      document.documentElement.classList.remove('b6-touring');
+      window.removeEventListener('scroll', onMove);
+      window.removeEventListener('resize', onMove);
+      document.removeEventListener('keydown', onKey, true);
+      if (fromBack !== true) panelClosedByHand('b6-tour');
+      if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
+      opener = null;
+    }
+
+    /* Start the tour, so the phone's Back button closes it like the page's other panels. If the welcome
+       card is still showing, the tour takes its place (no extra Back step). */
+    function start(from){
+      opener = from || null;
+      var ob = byId('client-onboard');
+      if (ob && ob.style.display !== 'none') {
+        ob.style.display = 'none';
+        try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {}
+      }
+      if (!open()) return;
+      if (window.ctcOpenPanel && ctcOpenPanel.name === 'welcome') {
+        ctcOpenPanel = { name: 'b6-tour', close: close };
+        try { history.replaceState({ ctcPanel: 'b6-tour' }, ''); } catch (e) {}
+      } else if (!window.ctcOpenPanel) {
+        pushPanel('b6-tour', close);
+      }
+    }
+    window.b6StartTour = start;
+
+    /* The "?" buttons start the tour. Caught on the way down, before the page's own "open the old guide". */
+    document.addEventListener('click', function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('#help-btn, #help-btn-top') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      start(btn);
+    }, true);
   });
 })();
 </script>

@@ -352,9 +352,6 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
 }
 
-/* Words that are only true on the skinny (phone) layout, such as "at the top" in the help guide */
-@media (min-width: 1000px) { .b6-narrow-only { display: none; } }
-
 /* ── WELCOME CARDS (first visit): a white card with dark words ── */
 #client-onboard { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
 #client-onboard-card { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border-radius: 22px !important; padding: 30px 24px 24px !important; box-shadow: 0 12px 44px rgba(var(--b6-ink-rgb), 0.28) !important; }
@@ -377,30 +374,61 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* the little "i" pictured in the welcome card and the help guide matches the real blue "i" buttons */
 .b6-i { background: var(--b6-blue) !important; color: #fff !important; }
 
-/* ── HELP GUIDE: white, with a dark title ── */
-#help-overlay { background: rgba(var(--b6-ink-rgb), 0.45) !important; }
-#help-drawer button { border-radius: 999px !important; }
-#help-drawer .b6-help-head { background: var(--b6-panel) !important; padding: 22px 20px 14px !important; align-items: flex-start !important; }
-#help-drawer .b6-help-title { font-family: var(--b6-display); font-size: 24px !important; color: var(--b6-ink) !important; text-transform: none !important; letter-spacing: -0.01em !important; }
-#help-drawer .b6-help-sub { color: var(--text-muted) !important; font-weight: 500 !important; }
-#help-close { background: var(--b6-panel) !important; color: var(--b6-ink) !important; border: 1.5px solid var(--border) !important; width: 38px !important; height: 38px !important; flex: none; }
-#help-step-label { color: var(--b6-blue) !important; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-/* Help text is a size up from the old guide (Chris: "font seems small across all of the help pages") */
-#help-content .help-title { font-family: var(--b6-display); font-size: 25px !important; line-height: 1.2; letter-spacing: -0.01em; }
-#help-content > div:not(.help-title):not(.b6-help-shot) { font-size: 16.5px !important; line-height: 1.65 !important; }
-#help-drawer .b6-help-sub { font-size: 15px !important; }
-#help-step-label { font-size: 13.5px !important; }
-#help-prev, #help-next { font-size: 16px !important; }
-#help-content .help-cta-call, #help-content .help-cta-email { font-size: 16.5px !important; height: 52px !important; }
-/* the frame around each help screenshot: blue, not the old gold (gold reads as "heads up" here) */
-#help-content .b6-help-shot { border-color: var(--b6-bright) !important; border-radius: 16px !important; background: var(--b6-pale) !important; }
-#help-content > div { color: var(--b6-ink) !important; }
-#help-prev { background: var(--b6-panel) !important; border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; height: 48px !important; }
-#help-next { height: 48px !important; }
-#help-content .help-cta-call, #help-content .help-cta-email { border-radius: 999px !important; }
-/* the phone on the Call button: light blue, like the one on the Call button at the top of the page */
-#help-content .b6-cta-icon { color: var(--b6-sky); font-size: 20px; line-height: 1; display: flex; align-items: center; }
-#help-content .help-cta-email { border: 1.5px solid var(--b6-ink) !important; color: var(--b6-ink) !important; }
+/* ── THE TOUR (the "?" button): the real page, lit up one part at a time, with a few words about each.
+   It replaced the old 10-page guide (Chris, Dec 3, 2026). No screenshots: it always matches the screen it is on. ── */
+#help-drawer, #help-overlay { display: none !important; }   /* the old guide is switched off */
+#b6-tour[hidden] { display: none; }
+html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !important; }   /* the "?" sits above everything; it hides during the tour */
+#b6-tour .b6-tour-block { position: fixed; inset: 0; z-index: 3000; }
+#b6-tour .b6-tour-block.is-dim { background: rgba(var(--b6-ink-rgb), 0.62); }   /* only when there is nothing to light up */
+#b6-tour .b6-tour-hole {
+  position: fixed; z-index: 3001; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 200vmax rgba(var(--b6-ink-rgb), 0.62); outline: 3px solid var(--b6-sky);
+}
+/* Phones: the words sit in a card along the bottom. Wide screens: beside the part they are about (placed by the tour script). */
+#b6-tour .b6-tour-card {
+  position: fixed; z-index: 3002; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: 520px; margin: 0 auto; max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box;
+  background: var(--b6-panel); color: var(--b6-ink); border-radius: 20px; padding: 20px 20px 18px;
+  box-shadow: 0 14px 44px rgba(var(--b6-ink-rgb), 0.35); font-family: var(--b6-body); text-align: left; outline: none;
+}
+#b6-tour.is-top .b6-tour-card { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
+#b6-tour.is-wide .b6-tour-card { right: auto; bottom: auto; width: 380px; max-width: none; margin: 0; }
+#b6-tour .b6-tour-count { font-size: 13px; font-weight: 700; color: var(--b6-muted); margin-bottom: 6px; }
+#b6-tour .b6-tour-title { font-family: var(--b6-display); font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 8px; color: var(--b6-ink); }
+#b6-tour .b6-tour-text { font-size: 16px; line-height: 1.6; margin: 0; color: var(--b6-ink); }
+#b6-tour .b6-good { color: var(--b6-good-text); }
+#b6-tour .b6-heads-up { color: var(--b6-heads-up-text); }
+#b6-tour .b6-over { color: var(--b6-over-text); }
+#b6-tour .b6-tour-i {
+  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--b6-blue); color: #fff; font-size: 10px; font-weight: 800; vertical-align: 2px;
+}
+#b6-tour .b6-tour-row { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+#b6-tour .b6-tour-go { display: flex; gap: 10px; margin-left: auto; }
+#b6-tour .b6-tour-row button {
+  font-family: inherit; font-size: 16px; font-weight: 700; height: 46px; border-radius: 999px; padding: 0 18px; cursor: pointer; white-space: nowrap;
+}
+#b6-tour .b6-tour-row button[hidden] { display: none; }
+#b6-tour .b6-tour-skip { background: none; border: none; color: var(--b6-muted); text-decoration: underline; font-weight: 500; padding: 0 2px; }
+#b6-tour .b6-tour-back { background: var(--b6-panel); border: 2px solid var(--b6-line); color: var(--b6-ink); }
+#b6-tour .b6-tour-next { background: var(--b6-ink); border: 2px solid var(--b6-ink); color: #fff; }
+#b6-tour .b6-tour-row button:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
+/* shorter phones: a tighter card, so the part being shown has room */
+@media (max-width: 999px) and (max-height: 760px) {
+  #b6-tour .b6-tour-card { padding: 14px 16px 14px; }
+  #b6-tour .b6-tour-count { font-size: 12px; margin-bottom: 4px; }
+  #b6-tour .b6-tour-title { font-size: 19px; margin-bottom: 6px; }
+  #b6-tour .b6-tour-text { font-size: 15px; line-height: 1.5; }
+  #b6-tour .b6-tour-row { margin-top: 12px; }
+  #b6-tour .b6-tour-row button { height: 42px; }
+}
+/* the narrowest phones: the three buttons still fit on one line */
+@media (max-width: 360px) {
+  #b6-tour .b6-tour-row, #b6-tour .b6-tour-go { gap: 8px; }
+  #b6-tour .b6-tour-row button { font-size: 15px; padding: 0 13px; }
+  #b6-tour .b6-tour-skip { padding: 0 2px; }
+}
 
 /* ── NO CLIENT LINK, and A LINK THAT HAS A PROBLEM: a plain white card (the yellow outline is gone,
    because yellow means "heads up" on the DTI bar and nothing here is a DTI warning) ── */

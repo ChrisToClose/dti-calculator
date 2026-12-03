@@ -95,66 +95,16 @@ name('', '<strong style="color:#fff;">', 'LIVE</strong>', 'b6-strong');
 name('', '<strong style="color:#27ae60;">', 'Green</strong>', 'b6-word-good');
 name('', '<strong style="color:#f39c12;">', 'Yellow</strong>', 'b6-word-heads-up');
 name('', '<strong style="color:#e74c3c;">', 'Red</strong>', 'b6-word-over');
-// Help guide
-name('', '<div style="background:var(--navy);padding:20px 20px 16px;display:flex;align-items:center;justify-content:space-between;">', '\n      <div>\n        <div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">Help Guide</div>', 'b6-help-head');
-name('', '<div style="font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:0.07em;">', 'Help Guide</div>', 'b6-help-title');
-name('', '<div style="font-size:15px;font-weight:700;color:#fff;margin-top:2px;">', 'How to use your calculator', 'b6-help-sub');
-
-name('', '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">', '', 'b6-help-shot');
-
 // Welcome card 3 ("Never feel lost") showed a red question-mark emoji. It now shows the real help button:
 // a navy circle with a white "?", so the card shows people exactly what to tap. (Chris, Dec 1, 2026)
 const redQ = '<div style="font-size:42px;margin-bottom:12px;">&#10067;</div>';
 once(out, redQ);
 out = out.replace(redQ, () => '<div class="b6-qmark" aria-hidden="true">?</div>');
 
-// Help guide wording. The words live in the page's script, so each change is an exact, once-only swap.
-// (b) "pinned at the top" is only true on a phone. On a wide screen the numbers stay on the left, so the
-//     words "at the top" are wrapped and the B6 styles hide them there. (Chris: "pinned" not "at top" on desktop)
-const pinnedLine = 'It stays pinned at the top as you scroll, so you can watch it move.';
-once(out, pinnedLine);
-out = out.replace(pinnedLine, () => 'It stays pinned<span class="b6-narrow-only"> at the top</span> as you scroll, so you can watch it move.');
-
-// (c) The "3. Loan term" page is taken out (Chris: it seems unneeded), and the pages after it move up a number.
-const termPage = `    {
-      title:'3. Loan term',
-      img:'05-term.jpg',
-      body:'Tap 30, 25, 20 or 15 years. Shorter terms pay the home off faster but raise the monthly payment.',
-    },
-`;
-once(out, termPage);
-out = out.replace(termPage, '');
-for (const [from, to] of [["title:'4. HOA fee'", "title:'3. HOA fee'"], ["title:'5. Homeowners insurance'", "title:'4. Homeowners insurance'"], ["title:'6. Property tax'", "title:'5. Property tax'"]]) {
-  once(out, from);
-  out = out.replace(from, to);
-}
-
-// (d) "Share with someone": the heads-up about income and debts is taken out. Chris: it reads as scary, and
-//     people only share this with someone close.
-const shareWarning = ` <strong>Heads up:</strong> the link includes your income and debts — only share it with people you trust.',`;
-once(out, shareWarning);
-out = out.replace(shareWarning, () => `',`);
-
-// (e) Last page, Call Chris button: the phone was an emoji, which draws dark on the navy button and is hard
-//     to make out. It is now the same light blue phone as the Call Chris button at the top of the page.
-const darkPhone = `font-weight:700;font-size:15px;">&#128222; Call Chris</a>'`;
-once(out, darkPhone);
-out = out.replace(darkPhone, () => `font-weight:700;font-size:15px;"><span class="b6-cta-icon" aria-hidden="true">\u260E</span> Call Chris</a>'`);
-
-// Help guide pictures (checked after the wording changes above, so a removed page's picture is not asked for):
-// the B6 page uses its own set, retaken in the new look (b6/help-img/, made by
-// tools/make-b6-help-shots.js). The live and preview pages keep using help-img/.
-const helpFolder = `var HELP_IMG = 'https://christoclose.github.io/dti-calculator/help-img/';`;
-once(out, helpFolder);
-out = out.replace(helpFolder, () => `var HELP_IMG = 'https://christoclose.github.io/dti-calculator/b6/help-img/';`);
-const helpSizes = JSON.parse(fs.readFileSync(path.join(ROOT, 'b6', 'help-img', 'sizes.json'), 'utf8'));
-const sizesRe = /var HELP_IMG_SIZE = \{[^}]*\};/g;
-if ((out.match(sizesRe) || []).length !== 1) throw new Error('make-b6: expected the help picture sizes once in preview/index.html');
-// every picture the guide asks for must exist in the new set
-const asked = [...new Set((out.match(/img2?:'([^']+\.jpg)'/g) || []).map((m) => m.split("'")[1]))];
-const missing = asked.filter((f) => !helpSizes[f] || !fs.existsSync(path.join(ROOT, 'b6', 'help-img', f)));
-if (!asked.length || missing.length) throw new Error('make-b6: the help guide asks for pictures that are not in b6/help-img/: ' + (missing.join(', ') || '(none found in the guide)') + '. Run tools/make-b6-help-shots.js');
-out = out.replace(sizesRe, () => 'var HELP_IMG_SIZE = ' + JSON.stringify(helpSizes) + ';');
+// The old 10-page help guide is switched off on this page (its styles hide it) and the "?" button starts
+// the tour instead (see "client tour" in the startup script below). Chris, Dec 3, 2026: "completely reset
+// what makes most sense". The guide's code stays in the page untouched, because the page's own startup
+// code expects to find it; nothing opens it any more.
 
 // The little "i" pictured in the welcome card and the help guide: it now matches the real blue "i" buttons,
 // and the words beside it say "blue" instead of "yellow". (The only wording change in the B6 look.)
@@ -265,6 +215,247 @@ out = out.replace('</body>', () => `<script id="b6-boot">
     var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
     var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
     if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
+  });
+
+  /* Client tour (Chris, Dec 3, 2026). The "?" button starts a short tour of the real page: each stop dims
+     the page, lights up one part, and says a few words about it. It replaces the old 10-page guide, so there
+     are no screenshots to keep current, and it always matches the screen it is on and the lender's colors.
+     Words never say where a part is ("at the top", "above"), because that differs between phone and computer.
+     The lender's first name comes from the page's lender settings, never typed in here. */
+  step('client tour', function(){
+    if (!byId('client-page')) return;
+    var first = 'your loan officer';
+    try { first = CONFIG.lender.name.split(' ')[0] || first; } catch (e) {}
+    function q(sel){ return document.querySelector(sel); }
+    /* the card around one of the client's settings (price, down payment, HOA ...) */
+    function cardOf(id){
+      var el = byId(id);
+      while (el && el.parentNode && el.parentNode.id !== 'client-sliders-section') el = el.parentNode;
+      return el && el.parentNode ? el : null;
+    }
+    var STOPS = [
+      { title: 'Your result',
+        parts: function(){ return [q('.b6-dti-row'), byId('client-status-badge')]; },
+        text: 'The big number is your <b>debt-to-income</b>: the share of your monthly income that goes to the home plus your other debts. The small one counts the home only. The loan you’re applying for has DTI limits. <b class="b6-good">Green</b> is comfortable. <b class="b6-heads-up">Yellow</b> is getting close to the limit. <b class="b6-over">Red</b> means something needs to change to bring your DTI down so the loan can be approved.' },
+      { title: 'Your monthly payment',
+        parts: function(){ return [byId('client-compact-grid')]; },
+        text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
+      { title: 'What ' + first + ' loaded for you',
+        parts: function(){ return [q('.b6-basis')]; },
+        text: 'The income and monthly debts ' + first + ' worked out for you. They stay the same while you try different homes. If something looks off, let ' + first + ' know.' },
+      { title: 'Try a home',
+        parts: function(){ return [cardOf('client-price'), cardOf('client-down')]; },
+        text: 'Try different price and down payment combinations and watch your DTI move. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
+      { title: 'Use real numbers when you have them',
+        parts: function(){ return [cardOf('client-hoa'), cardOf('client-ins-slider')]; },
+        text: 'If ' + first + ' got you an insurance quote, it’s already in and marked <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },
+      { title: 'Get the real tax bill', pad: 10,
+        parts: function(){ return [byId('tax-lookup-toggle')]; },
+        text: 'Have an address? Tap here and pick it from the list to see its tax bill. Taxes usually go up after a sale, so yours will likely be higher than the current owner’s.' },
+      { title: 'Save it or share it',
+        parts: function(){ return [byId('btn-save-scenario'), byId('btn-share-scenario')]; },
+        text: 'Add your email and a name, then tap <b>Save</b> for a PDF and an emailed summary. <b>Share</b> makes a link to this exact scenario for a spouse, partner or agent.' },
+      { title: 'Questions?', pad: 10,
+        parts: function(){ return [q('.client-banner-wrap > .b6-cta')]; },
+        text: first + ' is one tap away. Call, or start your application when you’re ready.' }
+    ];
+
+    var ui = null, list = [], at = 0, opener = null, moving = 0, pinH = 160;   /* pinH: the pinned DTI bar's height, as last seen */
+    var wideQ = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+    var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
+    function wide(){ return !!(wideQ && wideQ.matches); }
+    function shown(el){ if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+    function partsOf(s){ var p = []; try { p = s.parts(); } catch (e) {} return p.filter(shown); }
+    function box(parts){
+      var b = { L: Infinity, T: Infinity, R: -Infinity, B: -Infinity };
+      parts.forEach(function(el){ var r = el.getBoundingClientRect(); b.L = Math.min(b.L, r.left); b.T = Math.min(b.T, r.top); b.R = Math.max(b.R, r.right); b.B = Math.max(b.B, r.bottom); });
+      return b;
+    }
+    function inDti(el){ return !!(sec && sec.contains(el)); }
+    function pinned(){ return !!(sec && sec.classList.contains('is-sticky')); }
+    /* where the DTI section starts on the page, pinned or not */
+    function dtiTop(){ var ref = pinned() && spacer ? spacer : sec; return ref ? ref.getBoundingClientRect().top + window.scrollY : 0; }
+    function el(cls){ return ui.querySelector('.' + cls); }
+
+    function build(){
+      ui = document.createElement('div');
+      ui.id = 'b6-tour';
+      ui.hidden = true;
+      ui.innerHTML = '<div class="b6-tour-block"></div><div class="b6-tour-hole"></div>' +
+        '<div class="b6-tour-card" role="dialog" aria-modal="true" aria-labelledby="b6-tour-title" tabindex="-1">' +
+          '<div class="b6-tour-count"></div><h2 class="b6-tour-title" id="b6-tour-title"></h2><p class="b6-tour-text"></p>' +
+          '<div class="b6-tour-row"><button type="button" class="b6-tour-skip">Skip tour</button>' +
+          '<span class="b6-tour-go"><button type="button" class="b6-tour-back">Back</button><button type="button" class="b6-tour-next">Next</button></span></div>' +
+        '</div>';
+      document.body.appendChild(ui);
+      el('b6-tour-skip').addEventListener('click', function(){ close(); });
+      el('b6-tour-back').addEventListener('click', function(){ go(at - 1); });
+      el('b6-tour-next').addEventListener('click', function(){ if (at >= list.length - 1) close(); else go(at + 1); });
+    }
+
+    /* Light up the current stop and put the words next to it. Runs again on every scroll and resize. */
+    function place(){
+      if (!ui || ui.hidden || !list[at]) return;
+      if (pinned()) pinH = sec.offsetHeight;
+      var s = list[at], parts = partsOf(s), hole = el('b6-tour-hole'), card = el('b6-tour-card');
+      var w = window.innerWidth, h = window.innerHeight, pad = s.pad || 8, isWide = wide();
+      ui.classList.toggle('is-wide', isWide);
+      el('b6-tour-block').classList.toggle('is-dim', !parts.length);
+      if (!parts.length) { hole.style.display = 'none'; card.style.left = card.style.top = ''; return; }
+      var b = box(parts), H = { L: Math.max(4, b.L - pad), T: b.T - pad, R: Math.min(w - 4, b.R + pad), B: b.B + pad };
+      hole.style.display = '';
+      hole.style.left = H.L + 'px'; hole.style.top = H.T + 'px';
+      hole.style.width = (H.R - H.L) + 'px'; hole.style.height = (H.B - H.T) + 'px';
+      if (!isWide) { card.style.left = card.style.top = ''; return; }   /* phones: the card sits along the bottom */
+      var cw = card.offsetWidth, ch = card.offsetHeight, gap = 20, m = 16;
+      function clampY(y){ return Math.max(m, Math.min(y, h - m - ch)); }
+      function clampX(x){ return Math.max(m, Math.min(x, w - m - cw)); }
+      var spots = [
+        { ok: H.R + gap + cw <= w - m, x: H.R + gap, y: clampY(H.T) },
+        { ok: H.L - gap - cw >= m, x: H.L - gap - cw, y: clampY(H.T) },
+        { ok: H.B + gap + ch <= h - m, x: clampX(H.R - cw), y: H.B + gap },
+        { ok: H.T - gap - ch >= m, x: clampX(H.R - cw), y: H.T - gap - ch }
+      ];
+      /* a small part near the top of the screen (the Call / Apply buttons): words go under it */
+      if (H.B - H.T < 150 && H.T < 200) spots.unshift(spots[2]);
+      var spot = spots.filter(function(p){ return p.ok; })[0] || { x: w - m - cw, y: h - m - ch };
+      card.style.left = spot.x + 'px'; card.style.top = spot.y + 'px';
+    }
+
+    /* Scroll so the current stop is in full view and clear of the words. On phones the words sit along the
+       bottom for the DTI card, the payment and the Call buttons, which are shown unpinned and in full; for
+       everything further down they move to the top, over the small pinned DTI bar (dimmed during the tour
+       anyway), which leaves the most room for the part being shown. */
+    function bring(tries){
+      var s = list[at], parts = partsOf(s);
+      if (!parts.length) { place(); return; }
+      var allDti = parts.every(inDti);
+      if (!wide() && allDti && pinned() && !tries) {   /* back from a later stop: unpin the DTI section first */
+        window.scrollTo(0, Math.max(0, dtiTop() - 1));
+        setTimeout(function(){ if (ui && !ui.hidden && list[at] === s) bring(1); }, 80);
+        return;
+      }
+      var h = window.innerHeight, card = el('b6-tour-card'), b = box(parts), tall = b.B - b.T, top = b.T + window.scrollY, want;
+      if (wide()) {
+        ui.classList.remove('is-top');
+        if (allDti) { place(); return; }   /* the left column stays in view by itself */
+        want = top - Math.max(24, (h - tall) / 2);
+      } else {
+        var dtiEnd = dtiTop() + (pinned() && spacer ? parseFloat(spacer.style.height) || 0 : (sec ? sec.offsetHeight : 0));
+        var ch = card.offsetHeight, pad = s.pad || 8, dtiMax = dtiTop() - 1;
+        var lower = !allDti && top >= dtiEnd - 2;   /* further down the page than the DTI section */
+        /* where the page would scroll with the words at the top or at the bottom, and whether the part then fits */
+        function plan(atTop){
+          var aTop = atTop ? ch + 24 : 12, aBottom = atTop ? h - 12 : h - ch - 24;
+          if (lower) aTop = Math.max(aTop, pinH + 12);   /* the small pinned DTI bar shows there too */
+          var y = top - (aTop + Math.max(pad, (aBottom - aTop - tall) / 2));
+          if (allDti) y = Math.min(y, dtiMax);
+          y = Math.max(0, y);
+          return { atTop: atTop, y: y, fits: top - y - pad >= aTop - 12 && top - y + tall + pad <= aBottom + 12 };
+        }
+        var plans = lower ? [plan(true), plan(false)] : [plan(false), plan(true)];
+        var pick = plans[0].fits ? plans[0] : (plans[1].fits ? plans[1] : plans[0]);
+        ui.classList.toggle('is-top', pick.atTop);
+        want = pick.y;
+      }
+      window.scrollTo(0, Math.max(0, want));
+      /* on phones, once the page has pinned (or unpinned) its DTI bar, nudge the stop into the open space */
+      setTimeout(function(){
+        if (!ui || ui.hidden || list[at] !== s || wide() || allDti) { place(); return; }
+        var c = el('b6-tour-card').getBoundingClientRect(), bb = box(partsOf(s)), hh = window.innerHeight;
+        var top2 = ui.classList.contains('is-top');
+        var pb = pinned() ? sec.getBoundingClientRect().bottom : 0;
+        var aTop = Math.max(pb, top2 ? c.bottom : 0) + 12, aBottom = (top2 ? hh : c.top) - 12;
+        var aim = aTop + Math.max(0, (aBottom - aTop - (bb.B - bb.T)) / 2);
+        if (Math.abs(bb.T - aim) > 4) window.scrollBy(0, bb.T - aim);
+        place();
+      }, 80);
+      place();
+    }
+
+    function go(n){
+      at = Math.max(0, Math.min(n, list.length - 1));
+      var s = list[at], last = at === list.length - 1;
+      el('b6-tour-count').textContent = (at + 1) + ' of ' + list.length;
+      el('b6-tour-title').textContent = s.title;
+      el('b6-tour-text').innerHTML = s.text;
+      el('b6-tour-back').hidden = at === 0;
+      el('b6-tour-skip').hidden = last;
+      el('b6-tour-next').textContent = last ? 'Start exploring' : 'Next';
+      ui.classList.toggle('is-wide', wide());
+      bring();
+      try { el('b6-tour-card').focus({ preventScroll: true }); } catch (e) {}
+    }
+
+    function onMove(){
+      if (moving) return;
+      moving = requestAnimationFrame(function(){ moving = 0; place(); });
+    }
+    function onKey(e){
+      if (!ui || ui.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); el('b6-tour-next').click(); return; }
+      if (e.key === 'ArrowLeft' && at > 0) { e.preventDefault(); go(at - 1); return; }
+      if (e.key === 'Tab') {   /* keep the keyboard inside the tour's buttons */
+        var btns = Array.prototype.filter.call(ui.querySelectorAll('button'), function(x){ return !x.hidden; });
+        var i = btns.indexOf(document.activeElement);
+        e.preventDefault();
+        btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+      }
+    }
+
+    function open(){
+      list = STOPS.filter(function(s){ return partsOf(s).length; });
+      if (!list.length) return false;
+      if (!ui) build();
+      ui.hidden = false;
+      document.documentElement.classList.add('b6-touring');
+      window.addEventListener('scroll', onMove, { passive: true });
+      window.addEventListener('resize', onMove);
+      document.addEventListener('keydown', onKey, true);
+      go(0);
+      return true;
+    }
+    /* fromBack: the phone's Back button closed it (the page's own back-button handling calls this) */
+    function close(fromBack){
+      if (!ui || ui.hidden) return;
+      ui.hidden = true;
+      document.documentElement.classList.remove('b6-touring');
+      window.removeEventListener('scroll', onMove);
+      window.removeEventListener('resize', onMove);
+      document.removeEventListener('keydown', onKey, true);
+      if (fromBack !== true) panelClosedByHand('b6-tour');
+      if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
+      opener = null;
+    }
+
+    /* Start the tour, so the phone's Back button closes it like the page's other panels. If the welcome
+       card is still showing, the tour takes its place (no extra Back step). */
+    function start(from){
+      opener = from || null;
+      var ob = byId('client-onboard');
+      if (ob && ob.style.display !== 'none') {
+        ob.style.display = 'none';
+        try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {}
+      }
+      if (!open()) return;
+      if (window.ctcOpenPanel && ctcOpenPanel.name === 'welcome') {
+        ctcOpenPanel = { name: 'b6-tour', close: close };
+        try { history.replaceState({ ctcPanel: 'b6-tour' }, ''); } catch (e) {}
+      } else if (!window.ctcOpenPanel) {
+        pushPanel('b6-tour', close);
+      }
+    }
+    window.b6StartTour = start;
+
+    /* The "?" buttons start the tour. Caught on the way down, before the page's own "open the old guide". */
+    document.addEventListener('click', function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('#help-btn, #help-btn-top') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      start(btn);
+    }, true);
   });
 })();
 </script>
