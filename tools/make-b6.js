@@ -260,7 +260,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
       { title: 'Use real numbers when you have them',
         parts: function(){ return [cardOf('client-hoa'), cardOf('client-ins-slider')]; },
-        text: 'If ' + first + ' got you an insurance quote, it’s already in and marked <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },
+        text: 'If ' + first + ' already got you an insurance quote, it will show as <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },
       { title: 'Get the real tax bill', pad: 10,
         parts: function(){ return [byId('tax-lookup-toggle')]; },
         text: 'Have an address? Tap here and pick it from the list to see its tax bill. Taxes usually go up after a sale, so yours will likely be higher than the current owner’s.' },
