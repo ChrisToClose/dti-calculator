@@ -9,7 +9,8 @@
       page quietly falls behind. This catches that.)
    2. The startup steps are independent: with the first one broken on purpose, the later ones still run.
    3. The client tour (the "?" button) works on phones and computers: every stop is in full view and
-      clear of the tour's words and of the pinned DTI bar, and the last button closes it.
+      clear of the tour's words and of the pinned DTI bar, and the last button closes it. Its words never
+      say "try" or where a part sits ("at the top", "above", "below").
    4. The welcome card is one card: "Show me around" starts the tour, "I'll explore on my own" closes it.
 
    This never blocks a publish to live. It only protects the test page.
@@ -79,7 +80,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           const m = await p.evaluate(() => {
             const t = document.getElementById('b6-tour'), H = t.querySelector('.b6-tour-hole').getBoundingClientRect(), C = t.querySelector('.b6-tour-card').getBoundingClientRect();
             const sec = document.getElementById('client-thermo-section'), row = t.querySelector('.b6-tour-row');
-            return { title: t.querySelector('.b6-tour-title').textContent, H: [H.left, H.top, H.right, H.bottom], C: [C.left, C.top, C.right, C.bottom],
+            return { title: t.querySelector('.b6-tour-title').textContent, words: t.querySelector('.b6-tour-title').textContent + ' ' + t.querySelector('.b6-tour-text').textContent, H: [H.left, H.top, H.right, H.bottom], C: [C.left, C.top, C.right, C.bottom],
               pin: sec && sec.classList.contains('is-sticky') ? sec.getBoundingClientRect().bottom : 0,
               vw: innerWidth, vh: innerHeight, cramped: row.scrollWidth > row.clientWidth + 1 };
           });
@@ -89,6 +90,10 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           if (m.H[1] < 0 || m.H[3] > m.vh || m.C[1] < 0 || m.C[3] > m.vh || m.C[0] < 0 || m.C[2] > m.vw) problems.push(where + ': not fully on screen');
           if (i > 1 && m.pin && m.H[1] < m.pin - 2) problems.push(where + ': partly under the pinned DTI bar');
           if (m.cramped) problems.push(where + ': the buttons do not fit');
+          // Chris's wording rules: no "try" for looking at homes, and no words about where a part sits
+          // (it sits in different places on a phone and a computer)
+          const bad = m.words.match(/\btry\b|\bat the (top|bottom)\b|\babove\b|\bbelow\b/i);
+          if (bad) problems.push(where + ': says "' + bad[0] + '"');
           await p.click('#b6-tour .b6-tour-next');
         }
         await p.waitForTimeout(200);
