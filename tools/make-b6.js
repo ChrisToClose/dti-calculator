@@ -248,7 +248,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
     var STOPS = [
       { title: 'Your result',
         parts: function(){ return [q('.b6-dti-row'), byId('client-status-badge')]; },
-        text: 'The big number is your <b>debt-to-income</b>: the share of your monthly income that goes to the home plus your other debts. The small one counts the home only. The loan you’re applying for has DTI limits. <b class="b6-good">Green</b> is comfortable. <b class="b6-heads-up">Yellow</b> is getting close to the limit. <b class="b6-over">Red</b> means something needs to change to bring your DTI down so the loan can be approved.' },
+        text: 'The big number is your <b>debt-to-income</b>: your new house payment plus your other monthly debts, as a percentage of your monthly income before taxes. The small one counts only the house payment. The loan you’re applying for has DTI limits. <b class="b6-good">Green</b> is comfortable. <b class="b6-heads-up">Yellow</b> is getting close to the limit. <b class="b6-over">Red</b> means something needs to change to bring your DTI down so the loan can be approved.' },
       { title: 'Your monthly payment',
         parts: function(){ return [byId('client-compact-grid')]; },
         text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
