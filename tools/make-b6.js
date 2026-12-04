@@ -254,7 +254,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
       { title: 'What ' + first + ' loaded for you',
         parts: function(){ return [q('.b6-basis')]; },
-        text: 'The income and monthly debts ' + first + ' worked out for you. They stay the same no matter which home you look at. If something looks off, let ' + first + ' know.' },
+        text: 'The income and monthly debts shown were calculated for you by ' + first + ' after reviewing the information you submitted. They stay the same no matter which home you look at. Curious how ' + first + ' got these numbers, or something looks off? ' + first + ' is happy to walk you through it.' },
       { title: 'Run the numbers on a home',
         parts: function(){ return [cardOf('client-price'), cardOf('client-down')]; },
         text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
