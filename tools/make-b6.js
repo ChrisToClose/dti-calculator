@@ -100,7 +100,7 @@ out = out.slice(0, obA) + `      <!-- Welcome (B6): one card, then the tour -->
       <div class="ob-step" data-step="0">
         <img class="b6-ob-photo" alt="">
         <h2 class="ob-headline">Chris built this <em>just</em> for <strong>YOU!</strong></h2>
-        <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out your usable monthly income and debts. <span class="b6-ob-next">Next, explore how different purchase price and down payment combinations change your <span class="b6-nowrap">debt-to-income ratio (DTI).</span></span></p>
+        <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out <b><em>your</em></b> usable monthly income and debts. <span class="b6-ob-next">Next, explore how different purchase price and down payment combinations change your <span class="b6-nowrap">debt-to-income ratio (DTI).</span></span></p>
         <ul class="b6-ob-key">
           <li><span class="b6-ob-dot is-good"></span><span><b class="b6-word-good">Green:</b> Ratios look good!</span></li>
           <li><span class="b6-ob-dot is-heads-up"></span><span><b class="b6-word-heads-up">Yellow:</b> DTI is approaching the limit</span></li>

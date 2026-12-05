@@ -214,8 +214,9 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           }
         }
         const lines = []; for (const wd of words) { const l = lines[lines.length - 1]; if (l && l.top === wd.top) l.words.push(wd.word); else lines.push({ top: wd.top, words: [wd.word] }); }
+        const yours = Array.from(text.querySelectorAll('b em, em b, strong em, em strong')).map((x) => x.textContent);
         const key = Array.from(card.querySelectorAll('.b6-ob-key li')).map((li) => li.textContent.replace(/\s+/g, ' ').trim());
-        return { width: card.getBoundingClientRect().width, lines: lines.map((l) => l.words.join(' ')), split: words.filter((x) => x.split).map((x) => x.word), key };
+        return { width: card.getBoundingClientRect().width, lines: lines.map((l) => l.words.join(' ')), split: words.filter((x) => x.split).map((x) => x.word), key, yours };
       });
       const problems = [];
       if (!m) problems.push('the welcome card is missing');
@@ -228,6 +229,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         // the color key in Chris's words (Dec 5, 2026); the name comes from the lender settings
         const want = ['Green: Ratios look good!', 'Yellow: DTI is approaching the limit', 'Red: Give Chris a call'];
         // "DTI" is spelled out the first time a client sees it (Chris, Dec 5, 2026)
+        if (!m.yours.includes('your')) problems.push('"your" is not in bold italics');
         if (!m.lines.join(' ').endsWith('debt-to-income ratio (DTI).')) problems.push('the welcome card does not end "debt-to-income ratio (DTI)."');
         if (JSON.stringify(m.key) !== JSON.stringify(want)) problems.push('the color key reads ' + JSON.stringify(m.key));
       }
