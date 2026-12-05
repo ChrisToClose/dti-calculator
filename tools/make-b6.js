@@ -99,7 +99,7 @@ if (obB < obA) throw new Error('make-b6: the welcome card is not laid out as exp
 out = out.slice(0, obA) + `      <!-- Welcome (B6): one card, then the tour -->
       <div class="ob-step" data-step="0">
         <img class="b6-ob-photo" alt="">
-        <h2 class="ob-headline">Chris built this <em>just</em> for <strong>YOU!</strong></h2>
+        <h2 class="ob-headline"><span class="b6-lo-first">Chris</span> built this <em>just</em> for <strong>YOU!</strong></h2>
         <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out <b><em>your</em></b> usable monthly income and debts. <span class="b6-ob-next">Next, explore how different purchase price and down payment combinations change your <span class="b6-nowrap">debt-to-income ratio (DTI).</span></span></p>
         <ul class="b6-ob-key">
           <li><span class="b6-ob-dot is-good"></span><span><b class="b6-word-good">Green:</b> Ratios look good!</span></li>
@@ -155,6 +155,13 @@ const CLIENT_TIPS = {
   'ctip-rent': 'This is about your <strong>current home</strong>, the one you’re keeping and renting out, not the one you’re buying. Lenders count 75% of the rent toward that home’s mortgage payment. If that doesn’t cover the whole payment, the difference counts as a monthly debt and raises your DTI.',
 };
 for (const [id, html] of Object.entries(CLIENT_TIPS)) replaceTip(id, html);
+// White label (Chris, Dec 5, 2026): the welcome title names the lender from the lender settings, not a typed
+// "Chris". The page writes the title again with the client's name when the link has one.
+{
+  const oldTitle = "onboardH2.innerHTML = 'Chris built this <em>just</em> for you, <strong>' + safeName + '!</strong>';";
+  once(out, oldTitle);
+  out = out.replace(oldTitle, () => "onboardH2.innerHTML = '<span class=\"b6-lo-first\">' + escapeHtml(CONFIG.lender.name.split(' ')[0]) + '</span> built this <em>just</em> for you, <strong>' + safeName + '!</strong>';");
+}
 // The line under the homestead box, in the same plain words as the homestead tip (Chris, Dec 5, 2026).
 {
   const oldHs = 'The Save Our Homes cap <strong>resets at sale</strong> — your taxes will reflect full market value, likely higher than the current bill.';

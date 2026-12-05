@@ -1,0 +1,68 @@
+# White label: everything that has to be swappable
+
+Started Dec 5, 2026. The calculator will be offered to other loan officers, so anything that is
+Chris's (his name, photo, NMLS #, contact details, brand, colors) has to be easy to swap for theirs.
+This list names every swappable item and where it shows, and says which ones already swap.
+
+## The rule for all new work
+
+New words, buttons and pages never type Chris's details in directly. They read them from the
+**lender settings** (`CONFIG.lender` in the page): the welcome card, the tour, the color key and the
+client "i" tips already work this way. `tools/check-b6.js` enforces it: it renames the lender to
+"Pat Example" and fails if a new part still says "Chris", or if the client screen shows more
+typed-in "Chris" than it does today (11).
+
+The full rewiring of the older parts happens once, in **Stage 5**, when the new look moves into the
+real calculator. Doing it on the test page first would mean doing it twice.
+
+## The swappable items
+
+| Item | Chris's value today | Swaps already? |
+|---|---|---|
+| Full name | Chris Greenidge | In the lender settings; most of the page doesn't read it yet |
+| First name in sentences ("Call Chris") | Chris | New parts yes; older wording no |
+| Title | Senior Loan Officer | In the lender settings |
+| Company | American Pacific Mortgage | In the lender settings |
+| NMLS # | 2073018 | In the lender settings |
+| Phone | 727.642.1374 | In the lender settings |
+| Email (Email button, copy of every saved scenario) | cgreenidge@apmortgage.com | In the lender settings and the email helper |
+| Account that sends the scenario emails | sold@christoclose.com (EmailJS) | No: set in the email helper and EmailJS |
+| Website | christoclose.com | In the lender settings |
+| Apply Now link | christoclose.com | In the lender settings |
+| Instagram | @ChrisToClose | In the lender settings |
+| Brand name and logo wording | ChrisToClose (logo shows "To" in a second color) | No |
+| Headshot | Built into the page; also `email/headshot.jpg`, `tools/b6-headshot.jpg` | No |
+| Colors | Blues and navy | Yes on the test page: one block at the top of `tools/b6-skin.css` (the green / yellow / red DTI colors stay the same for everyone) |
+| Link preview (title, words, picture) | "ChrisToClose Home Calculator", `og-image-1200x630-3.png` | No |
+| Web address | calc.christoclose.com | No (each lender's own address, or a shared one) |
+| Disclaimer, Equal Housing and copyright lines | "Contact Chris for current pricing…", "© ChrisToClose" | No |
+| Lender PIN | Chris's own | Already per lender: a secret in Cloudflare |
+
+## Where Chris's details show today (not yet swappable)
+
+**Client screen**
+- Header: headshot, "ChrisToClose's" logo, "Chris Greenidge • Senior Loan Officer", "American Pacific Mortgage • NMLS# 2073018"
+- Buttons: Call Chris (phone), Email Chris, Apply Now (website)
+- "These numbers were calculated by Chris…" under income and debts
+- "You're all set — Chris loaded your numbers", "Chris put these numbers together on…"
+- The disclaimer ("Contact Chris for current pricing…") and the footer (name, NMLS #, ChrisToClose)
+- The over-the-limit badge ("contact Chris to explore options"), mortgage insurance notes ("Chris's quote")
+- "Help Chris find your tax rate", "This rental estimate was provided by Chris"
+
+**Lender screen**
+- Footer: name, NMLS #, company, phone, ChrisToClose.com, copyright
+- The lender tax tip ("ask Chris to run a Year 2 estimate")
+
+**Saved-scenario PDF**
+- Header lines: name, title, company, NMLS #, phone, email, website; "Prepared by Chris Greenidge"; the file name ends "-ChrisToClose.pdf"
+
+**Saved-scenario email** (`email/scenario-email-template.html`, `tax-worker.js`)
+- Name, title, phone in the header and the Call button; "Prepared by Chris Greenidge"
+- Error messages ("contact Chris directly")
+
+**Share message and link preview**
+- "Chris set this up for us", "ChrisToClose's Housing Payment Calculator"
+- The page's preview title and words, and `calc-worker.js` (the preview for short links)
+
+**Test page only**
+- `tools/make-b6.js`: the headshot file and the "Chris<span>To</span>Close" logo split

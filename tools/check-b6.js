@@ -283,6 +283,43 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       report(!problems.length, 'client "i" tips, Primary Residence ' + (hs ? 'on' : 'off'), problems.join('\n          '));
       await ctx.close();
     }
+
+    // 8. White label: rename the lender and look for "Chris" in the parts built since Dec 3.
+    {
+      const LENDER = "name:'Chris Greenidge'";
+      const problems = [];
+      if (html.split(LENDER).length !== 2) problems.push('could not find the lender name in the lender settings');
+      const renamed = html.replace(LENDER, "name:'Pat Example'");
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: renamed }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      await p.goto('http://localhost/b6/' + client);
+      await p.waitForTimeout(1200);
+      const parts = await p.evaluate(() => ({
+        welcome: (document.getElementById('client-onboard-card') || {}).textContent || '',
+        tips: Array.from(document.querySelectorAll('#client-page .tooltip-popup[id^="ctip-"]')).map((t) => t.textContent).join(' '),
+        screen: document.getElementById('client-page').innerText }));
+      await p.evaluate(() => document.getElementById('client-onboard-next').click());
+      await p.waitForTimeout(500);
+      let tour = '';
+      for (let i = 0; i < 8; i++) {
+        tour += await p.evaluate(() => { const t = document.getElementById('b6-tour'); return t && !t.hidden ? t.querySelector('.b6-tour-title').textContent + ' ' + t.querySelector('.b6-tour-text').textContent + ' ' : ''; });
+        await p.click('#b6-tour .b6-tour-next').catch(() => {});
+        await p.waitForTimeout(150);
+      }
+      for (const [where, text] of [['welcome card', parts.welcome], ['tour', tour], ['client tips', parts.tips]]) {
+        if (/Chris/.test(text)) problems.push('the ' + where + ' still says "Chris" with the lender renamed');
+      }
+      if (!/Pat built this/.test(parts.welcome)) problems.push('the welcome title does not use the lender\'s first name');
+      if (!/Pat/.test(tour)) problems.push('the tour does not use the lender\'s first name');
+      const typed = (parts.screen.match(/Chris/g) || []).length;
+      if (typed > 11) problems.push('the client screen now shows ' + typed + ' typed-in "Chris" (was 11): read new wording from the lender settings');
+      report(!problems.length, 'white label: new parts use the lender settings', problems.join('\n          '));
+      await ctx.close();
+    }
   } finally { await browser.close(); }
 
   console.log(failed ? `\n${failed} B6 check(s) failed` : '\nB6 checks passed');
