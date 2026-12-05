@@ -15,7 +15,7 @@
    5. The Edit buttons are a pencil plus the word "Edit" (just the pencil on the smallest phones), fit inside
       their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
    6. The welcome card's words break well: "Next, ..." starts a line, no line is a single last word, and
-      "debt-to-income" never splits; on a computer the card is the wider 440.
+      "debt-to-income" never splits; on a computer the card is the wider 440. The color key is in Chris's words.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -214,7 +214,8 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           }
         }
         const lines = []; for (const wd of words) { const l = lines[lines.length - 1]; if (l && l.top === wd.top) l.words.push(wd.word); else lines.push({ top: wd.top, words: [wd.word] }); }
-        return { width: card.getBoundingClientRect().width, lines: lines.map((l) => l.words.join(' ')), split: words.filter((x) => x.split).map((x) => x.word) };
+        const key = Array.from(card.querySelectorAll('.b6-ob-key li')).map((li) => li.textContent.replace(/\s+/g, ' ').trim());
+        return { width: card.getBoundingClientRect().width, lines: lines.map((l) => l.words.join(' ')), split: words.filter((x) => x.split).map((x) => x.word), key };
       });
       const problems = [];
       if (!m) problems.push('the welcome card is missing');
@@ -224,6 +225,9 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         m.lines.forEach((l, i) => { if (l.split(' ').length < 2) problems.push('line ' + (i + 1) + ' is a single word: "' + l + '"'); });
         if (m.split.length || !m.lines.some((l) => l.includes('debt-to-income'))) problems.push('"debt-to-income" splits across lines');
         if (w >= 1000 && m.width < 420) problems.push('the card is ' + Math.round(m.width) + ' wide on a computer, expected 440');
+        // the color key in Chris's words (Dec 5, 2026); the name comes from the lender settings
+        const want = ['Green: Ratios look good!', 'Yellow: DTI is approaching the limit', 'Red: Give Chris a call'];
+        if (JSON.stringify(m.key) !== JSON.stringify(want)) problems.push('the color key reads ' + JSON.stringify(m.key));
       }
       report(!problems.length, `welcome card line breaks at ${w}x${h}`, problems.join('\n          '));
       await ctx.close();
