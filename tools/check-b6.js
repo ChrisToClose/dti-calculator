@@ -16,7 +16,8 @@
       their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
    6. The welcome card's words break well: "Next, ..." starts a line, no line is a single last word, and
       "debt-to-income" never splits; on a computer the card is the wider 440. The color key is in Chris's words.
-   7. The client "i" tips (Dec 5, 2026): none says "try", "pencil" or where something sits; each one opens;
+   7. The client "i" tips (Dec 5, 2026): none says "try", "pencil" or where something sits; each one opens
+      fully on a phone screen;
       the tax tip mentions homestead only when "Primary Residence" is on.
 
    This never blocks a publish to live. It only protects the test page.
@@ -269,6 +270,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await p.waitForTimeout(250);
         const r = await p.evaluate((id) => { const t = document.getElementById(id), b = t.getBoundingClientRect(); return { shown: b.width > 0 && getComputedStyle(t).visibility !== 'hidden', L: b.left, R: b.right, vw: innerWidth, hsWords: t.querySelector('.b6-hs-only') ? t.querySelector('.b6-hs-only').getBoundingClientRect().width > 0 : null }; }, id);
         if (!r.shown) problems.push(id + ' did not open');
+        else if (r.L < 0 || r.R > r.vw) problems.push(id + ' runs off the side of the screen');
         if (id === 'ctip-tax' && r.hsWords !== hs) problems.push('the tax tip ' + (hs ? 'leaves out' : 'shows') + ' the homestead words with Primary Residence ' + (hs ? 'on' : 'off'));
         await p.evaluate((id) => { const c = document.querySelector('[data-close="' + id + '"]'); if (c) c.click(); }, id);
         await p.waitForTimeout(150);

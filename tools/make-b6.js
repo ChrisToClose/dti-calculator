@@ -524,6 +524,32 @@ out = out.replace('</body>', () => `<script id="b6-boot">
     }, true);
   });
 
+  /* Tip boxes stay on screen (Dec 5, 2026). Every tip box opens centered under its "i"; near a screen edge
+     that pushed some off the side (Down payment, Loan term, CDD on phones). When one opens, measure it and
+     slide it just enough to keep 12px from both edges; the look file moves its pointer back to the "i". */
+  step('tips stay on screen', function(){
+    var GAP = 12;
+    function fit(tip){
+      tip.style.setProperty('--b6-shift', '0px');
+      var r = tip.getBoundingClientRect(), w = window.innerWidth, shift = 0;
+      if (!r.width) return;
+      if (r.left < GAP) shift = GAP - r.left;
+      else if (r.right > w - GAP) shift = (w - GAP) - r.right;
+      /* keep the pointer inside the box */
+      var room = Math.max(0, r.width / 2 - 18);
+      shift = Math.max(-room, Math.min(room, shift));
+      if (shift) tip.style.setProperty('--b6-shift', Math.round(shift) + 'px');
+    }
+    var tips = document.querySelectorAll('.tooltip-popup');
+    var watch = new MutationObserver(function(list){
+      list.forEach(function(m){ if (m.target.classList.contains('visible')) fit(m.target); });
+    });
+    Array.prototype.forEach.call(tips, function(t){ watch.observe(t, { attributes: true, attributeFilter: ['class'] }); });
+    window.addEventListener('resize', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.tooltip-popup.visible'), fit);
+    });
+  });
+
   /* Welcome card: the lender's photo and first name, and "Show me around" starts the tour in its place.
      "I'll explore on my own" closes it the page's usual way. If the tour could not start, both just close it. */
   step('client welcome', function(){

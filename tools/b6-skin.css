@@ -102,6 +102,12 @@ html body button, html body input, html body select, html body textarea { font-f
 .info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
 .info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
 
+/* Tip boxes stay fully on screen (Dec 5, 2026): the startup script slides an opened tip sideways by
+   --b6-shift when it would run off an edge, and its little pointer slides back so it still aims at the "i". */
+/* The page's own edge fix pinned a tip to the "i" itself, which still left some off screen, so this one replaces it. */
+.tooltip-popup { left: 50% !important; right: auto !important; transform: translateX(calc(-50% + var(--b6-shift, 0px))) !important; }
+.tooltip-popup::before { transform: translateX(calc(-50% - var(--b6-shift, 0px))) !important; }
+
 /* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
    screens, in place of the small gray pencil character. Tour stop 4 shows the same look. */
 .b6-pen {

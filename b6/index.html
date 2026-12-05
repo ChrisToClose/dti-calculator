@@ -1377,6 +1377,12 @@ html body button, html body input, html body select, html body textarea { font-f
 .info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
 .info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
 
+/* Tip boxes stay fully on screen (Dec 5, 2026): the startup script slides an opened tip sideways by
+   --b6-shift when it would run off an edge, and its little pointer slides back so it still aims at the "i". */
+/* The page's own edge fix pinned a tip to the "i" itself, which still left some off screen, so this one replaces it. */
+.tooltip-popup { left: 50% !important; right: auto !important; transform: translateX(calc(-50% + var(--b6-shift, 0px))) !important; }
+.tooltip-popup::before { transform: translateX(calc(-50% - var(--b6-shift, 0px))) !important; }
+
 /* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
    screens, in place of the small gray pencil character. Tour stop 4 shows the same look. */
 .b6-pen {
@@ -7789,6 +7795,32 @@ function initClientView(p) {
       e.preventDefault();
       start(btn);
     }, true);
+  });
+
+  /* Tip boxes stay on screen (Dec 5, 2026). Every tip box opens centered under its "i"; near a screen edge
+     that pushed some off the side (Down payment, Loan term, CDD on phones). When one opens, measure it and
+     slide it just enough to keep 12px from both edges; the look file moves its pointer back to the "i". */
+  step('tips stay on screen', function(){
+    var GAP = 12;
+    function fit(tip){
+      tip.style.setProperty('--b6-shift', '0px');
+      var r = tip.getBoundingClientRect(), w = window.innerWidth, shift = 0;
+      if (!r.width) return;
+      if (r.left < GAP) shift = GAP - r.left;
+      else if (r.right > w - GAP) shift = (w - GAP) - r.right;
+      /* keep the pointer inside the box */
+      var room = Math.max(0, r.width / 2 - 18);
+      shift = Math.max(-room, Math.min(room, shift));
+      if (shift) tip.style.setProperty('--b6-shift', Math.round(shift) + 'px');
+    }
+    var tips = document.querySelectorAll('.tooltip-popup');
+    var watch = new MutationObserver(function(list){
+      list.forEach(function(m){ if (m.target.classList.contains('visible')) fit(m.target); });
+    });
+    Array.prototype.forEach.call(tips, function(t){ watch.observe(t, { attributes: true, attributeFilter: ['class'] }); });
+    window.addEventListener('resize', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.tooltip-popup.visible'), fit);
+    });
   });
 
   /* Welcome card: the lender's photo and first name, and "Show me around" starts the tour in its place.
