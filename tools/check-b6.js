@@ -320,6 +320,59 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       report(!problems.length, 'white label: new parts use the lender settings', problems.join('\n          '));
       await ctx.close();
     }
+
+    // 9. Lender tips, on the lender screen (unlocked on localhost) at phone size.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+        return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      p.on('dialog', (d) => d.dismiss().catch(() => {}));
+      await p.goto('http://localhost/b6/');
+      await p.waitForTimeout(1200);
+      await p.evaluate(async () => { await document.fonts.ready; });
+      // fill in a sample borrower so the DTI section (with the Front-end / Back-end tips) shows
+      await p.evaluate(() => { S.income = 9000; S.otherDebts = 500; S.purchasePrice = 400000; S.rate = 6.5; setLocation('Pinellas', COUNTIES['Pinellas']); refreshAll(); });
+      await p.waitForTimeout(400);
+      const problems = [];
+      const want = await p.evaluate(() => {
+        const th = CONFIG.dtiThresholds, f = [], b = [], none = [];
+        Object.keys(th).forEach((t) => { const x = th[t]; if (x.frontWarn == null) none.push(t); else f.push(t + ' ' + x.frontWarn + '%'); b.push(t + ' ' + x.backWarn + '/' + x.backMax); });
+        return { front: f.join(', ') + (none.length ? '; ' + none.join(', ') + ' none' : ''), back: b.join(', ') };
+      });
+      const ids = await p.evaluate(() => Array.from(document.querySelectorAll('#setup-page .info-btn')).filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.dataset.tip));
+      const seen = [];
+      for (const id of ids) {
+        await p.evaluate((id) => document.querySelector('#setup-page .info-btn[data-tip="' + id + '"]').scrollIntoView({ block: 'center' }), id);
+        await p.waitForTimeout(200);
+        await p.evaluate((id) => document.querySelector('#setup-page .info-btn[data-tip="' + id + '"]').click(), id);
+        await p.waitForTimeout(250);
+        const r = await p.evaluate((id) => { const t = document.getElementById(id), b = t.getBoundingClientRect(); const nav = t.querySelector('.tip-page-nav');
+          return { text: t.innerText.replace(/\s+/g, ' '), L: b.left, R: b.right, vw: innerWidth, shown: b.width > 0, nav: !!nav && nav.getBoundingClientRect().height > 0 }; }, id);
+        seen.push(id);
+        if (!r.shown) { problems.push(id + ' did not open'); continue; }
+        if (r.L < 0 || r.R > r.vw) problems.push(id + ' runs off the side of the screen');
+        const bad = r.text.match(/\btry\b|\bpencil\b|\bat the (top|bottom)\b|\babove\b|\bbelow\b|Chris/i);
+        if (bad) problems.push(id + ' says "' + bad[0] + '"');
+        if (id === 'tip-tax' && r.nav) problems.push('the tax tip still has page arrows');
+        if (id === 'tip-front' && !r.text.includes(want.front)) problems.push('Front-end limits do not match the settings (' + want.front + ')');
+        if (id === 'tip-back' && !r.text.includes(want.back)) problems.push('Back-end limits do not match the settings (' + want.back + ')');
+        await p.evaluate((id) => { const c = document.querySelector('[data-close="' + id + '"]'); if (c) c.click(); }, id);
+        await p.waitForTimeout(150);
+      }
+      for (const need of ['tip-price', 'tip-down', 'tip-term', 'tip-tax']) if (!seen.includes(need)) problems.push(need + ' is not on the lender screen');
+      // Front-end / Back-end sit in the old gauge panel, which the lender screen no longer shows; their words
+      // still have to carry the calculator's own limits for when they come back.
+      const fb = await p.evaluate(() => ({ front: (document.getElementById('tip-front') || {}).textContent || '', back: (document.getElementById('tip-back') || {}).textContent || '' }));
+      if (!fb.front.includes(want.front)) problems.push('Front-end limits do not match the settings (' + want.front + ')');
+      if (!fb.back.includes(want.back)) problems.push('Back-end limits do not match the settings (' + want.back + ')');
+      report(!problems.length, 'lender "i" tips (' + seen.length + ' checked)', problems.join('\n          '));
+      await ctx.close();
+    }
   } finally { await browser.close(); }
 
   console.log(failed ? `\n${failed} B6 check(s) failed` : '\nB6 checks passed');

@@ -162,6 +162,41 @@ for (const [id, html] of Object.entries(CLIENT_TIPS)) replaceTip(id, html);
   once(out, oldTitle);
   out = out.replace(oldTitle, () => "onboardH2.innerHTML = '<span class=\"b6-lo-first\">' + escapeHtml(CONFIG.lender.name.split(' ')[0]) + '</span> built this <em>just</em> for you, <strong>' + safeName + '!</strong>';");
 }
+// Lender "i" tips (Chris, Dec 5, 2026): an LO-to-LO cheat sheet, picked one by one. What each field does in
+// the calculator plus the guideline behind it; "Edit" instead of the pencil; no "try"; PMI wording true for
+// FHA and VA; no stale dollar examples. The Front-end and Back-end limits are filled in from the calculator's
+// own DTI settings by the startup script, so they always match the bar (and a white-label lender's limits).
+function replaceInner(id, html) {
+  const at = out.indexOf(' id="' + id + '"');
+  once(out, ' id="' + id + '"');
+  const startTag = out.indexOf('>', at) + 1;
+  let depth = 1, i = startTag;
+  while (depth > 0) {
+    const o = out.indexOf('<div', i), c = out.indexOf('</div>', i);
+    if (c < 0) throw new Error('make-b6: ' + id + ' never closes');
+    if (o >= 0 && o < c) { depth++; i = o + 4; } else { depth--; i = c + (depth ? 6 : 0); }
+  }
+  out = out.slice(0, startTag) + html + out.slice(i);
+}
+const LENDER_TIPS = {
+  'tip-price': 'Drives everything: loan amount, P&amp;I, the tax and insurance estimates, and PMI/MIP. Required before you can make a client link. Tap <strong>Edit</strong> to type an exact price.',
+  'tip-down': 'Sets LTV and the loan amount. Conventional: PMI drops off at 20% down. FHA keeps MIP at any down payment; VA has none. Required before you can make a client link.',
+  'tip-term': 'Changes P&amp;I only. A shorter term raises the payment and the DTI. The client can switch terms on their screen too.',
+  'tip-hoa': 'Counted in the housing payment, so it raises front-end and back-end DTI. Confirm the actual dues; condos can run $1,000+/mo.',
+  'tip-pmi': 'Conventional only, under 20% down. Priced off LTV and credit score, and score moves it a lot. Enter your quoted figure when you have one. Borrower-paid PMI ends automatically at 78% of the original value and can be requested at 80%.',
+  'tip-fm0132': 'For a client keeping their current home as a rental. 75% of gross rent offsets that home’s payment (the 25% covers vacancy and upkeep). Any shortfall is added to back-end DTI as a monthly debt. No signed lease yet? Enter $0 rent, and the full payment counts.',
+  'tip-location': 'The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price, down payment and term stay locked until a county is set.',
+  'tip-ins': 'Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>. Changing the price resets it to the estimate.',
+  'tip-flood': 'Required when the home is in a FEMA flood zone (SFHA); a separate policy from homeowners. Cost depends on zone, elevation and coverage. Doesn’t reset when the price changes, since flood risk goes with the location.',
+  'tip-cdd': 'Community Development District assessment, common in Florida new construction and master-planned communities. Billed on the tax bill, separate from the millage. Enter the yearly amount; it’s divided by 12 and counted in the housing payment.',
+  'tip-front': 'Housing payment ÷ gross monthly income: P&amp;I, taxes, insurance, HOA, flood, CDD and PMI/MIP. Warns at: <span class="b6-limits-front">CONV 28%, FHA 31%, USDA 29%; VA none</span>.',
+  'tip-back': '(Housing + all monthly debts + any rental shortfall) ÷ gross monthly income. The number underwriting watches most. Warns / max: <span class="b6-limits-back">CONV 43/50, FHA 43/57, VA 41/50, USDA 41/46</span>.',
+};
+for (const [id, html] of Object.entries(LENDER_TIPS)) replaceTip(id, html);
+// The tax tip was four pages; it is one short page now. Its pages and arrows stay in the page (the page's
+// own paging code looks for them) and the look file hides pages 2 to 4 and the arrows.
+replaceInner('tip-tax-p1', 'Price × county mill rate ÷ 1,000 ÷ 12. With Homestead checked, the first $50,000 of value is exempt (about $1,000/yr at 20 mills). Buyers don’t inherit the seller’s Save Our Homes cap: the value resets the January after closing, so the bill from year two is usually higher. Tap <strong>Edit</strong> to enter an actual figure.');
+
 // The line under the homestead box, in the same plain words as the homestead tip (Chris, Dec 5, 2026).
 {
   const oldHs = 'The Save Our Homes cap <strong>resets at sale</strong> — your taxes will reflect full market value, likely higher than the current bill.';
@@ -535,6 +570,19 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       e.preventDefault();
       start(btn);
     }, true);
+  });
+
+  /* Lender Front-end / Back-end tips: the limits come from the calculator's own DTI settings (Dec 5, 2026). */
+  step('lender tips: DTI limits from the settings', function(){
+    var th = CONFIG.dtiThresholds, front = [], back = [], none = [];
+    Object.keys(th).forEach(function(t){
+      var x = th[t];
+      if (x.frontWarn == null) none.push(t); else front.push(t + ' ' + x.frontWarn + '%');
+      back.push(t + ' ' + x.backWarn + '/' + x.backMax);
+    });
+    var f = front.join(', ') + (none.length ? '; ' + none.join(', ') + ' none' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('.b6-limits-front'), function(e){ e.textContent = f; });
+    Array.prototype.forEach.call(document.querySelectorAll('.b6-limits-back'), function(e){ e.textContent = back.join(', '); });
   });
 
   /* Tip boxes stay on screen (Dec 5, 2026). Every tip box opens centered under its "i"; near a screen edge

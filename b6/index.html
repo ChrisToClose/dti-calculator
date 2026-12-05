@@ -1671,6 +1671,9 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .b6-nowrap { white-space: nowrap; }
 /* the tax tip's homestead words, only when the lender left "Primary Residence" on */
 html.b6-no-homestead .b6-hs-only { display: none; }
+/* the lender tax tip is one short page now (Dec 5, 2026) */
+#tip-tax-p2, #tip-tax-p3, #tip-tax-p4, #tip-tax-nav { display: none !important; }
+#tip-tax-p1 { display: block !important; }
 #client-onboard-card .b6-ob-key { list-style: none; padding: 0; margin: 14px auto 0; width: fit-content; text-align: left; font-size: 15.5px; line-height: 1.5; }
 #client-onboard-card .b6-ob-key li { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
 #client-onboard-card .b6-ob-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
@@ -2057,9 +2060,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-down">i</button>
                 <div class="tooltip-popup" id="tip-down">
-                  <button class="tooltip-close" data-close="tip-down">&times;</button>
-                  Your down payment is the portion of the purchase price you pay upfront. The rest becomes your loan. A larger down payment means a smaller loan and lower payment. At 20% or more, PMI disappears entirely. Watch your DTI as you move this slider.
-                </div>
+                  <button class="tooltip-close" data-close="tip-down">&times;</button>Sets LTV and the loan amount. Conventional: PMI drops off at 20% down. FHA keeps MIP at any down payment; VA has none. Required before you can make a client link.</div>
               </span>
             </div>
             <span class="slider-block-val" id="down-val"><span class="down-pct" id="down-pct-display">5%</span><span class="down-amt" id="down-amt-display">($20,000)</span></span>
@@ -2075,9 +2076,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <span class="tip-anchor">
               <button class="info-btn" data-tip="tip-term">i</button>
               <div class="tooltip-popup" id="tip-term">
-                <button class="tooltip-close" data-close="tip-term">&times;</button>
-                How many years to repay the loan. 30 years = lowest monthly payment but more total interest. 15 years = higher payment but you build equity faster and pay far less interest over time. Most buyers choose 30 for flexibility. Try both and watch your DTI change.
-              </div>
+                <button class="tooltip-close" data-close="tip-term">&times;</button>Changes P&amp;I only. A shorter term raises the payment and the DTI. The client can switch terms on their screen too.</div>
             </span>
           </div>
           <div class="term-group">
@@ -2114,9 +2113,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span class="tip-anchor">
             <button class="info-btn" data-tip="tip-fm0132">i</button>
             <div class="tooltip-popup" id="tip-fm0132">
-              <button class="tooltip-close" data-close="tip-fm0132">&times;</button>
-              FM0132 is the Fannie Mae guideline for clients keeping their current home as a rental. Lenders can only count 75% of gross rent to offset departing property expenses — the 25% haircut accounts for vacancy and maintenance. If 75% of rent doesn't cover expenses, the shortfall is added to back-end DTI as a monthly debt. Enter $0 rent if no lease is signed yet — full expenses still count.
-            </div>
+              <button class="tooltip-close" data-close="tip-fm0132">&times;</button>For a client keeping their current home as a rental. 75% of gross rent offsets that home’s payment (the 25% covers vacancy and upkeep). Any shortfall is added to back-end DTI as a monthly debt. No signed lease yet? Enter $0 rent, and the full payment counts.</div>
           </span>
         </div>
         <div class="toggle-row">
@@ -2164,10 +2161,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span class="tip-anchor" style="margin-left:4px;">
             <button class="info-btn" data-tip="tip-pmi">i</button>
             <div class="tooltip-popup" id="tip-pmi">
-              <button class="tooltip-close" data-close="tip-pmi">&times;</button>
-              PMI (Private Mortgage Insurance) is required on conventional loans when your down payment is below 20%. It protects the lender — not you — and is based on your loan amount, LTV ratio, and credit score. It cancels automatically at 78% LTV. Think of it as the cost of buying with less than 20% down — it disappears, unlike rent.
-              <div class="tooltip-example">On a $785k home with 15% down: 760+ FICO pays ~$100/mo PMI. A 680 score at the same price and down pays ~$394/mo. Credit score matters significantly.</div>
-            </div>
+              <button class="tooltip-close" data-close="tip-pmi">&times;</button>Conventional only, under 20% down. Priced off LTV and credit score, and score moves it a lot. Enter your quoted figure when you have one. Borrower-paid PMI ends automatically at 78% of the original value and can be requested at 80%.</div>
           </span>
         </div>
 
@@ -2245,9 +2239,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span class="tip-anchor">
             <button class="info-btn" data-tip="tip-location">i</button>
             <div class="tooltip-popup" id="tip-location">
-              <button class="tooltip-close" data-close="tip-location">&times;</button>
-              Your county determines your property tax rate. Every Florida county has a different mill rate. Enter your ZIP and we'll detect the county automatically, or search by county name. Loan parameters stay locked until location is entered — without a county the tax estimate would be meaningless.
-            </div>
+              <button class="tooltip-close" data-close="tip-location">&times;</button>The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price, down payment and term stay locked until a county is set.</div>
           </span>
         </div>
 
@@ -2327,11 +2319,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <div class="tooltip-popup" id="tip-tax" style="width:min(310px,calc(100vw - 32px));">
                 <button class="tooltip-close" data-close="tip-tax">&times;</button>
                 <!-- Page 1: How the estimate works -->
-                <div class="tip-page tip-page-active" id="tip-tax-p1">
-                  <strong>How the estimate works</strong><br>
-                  Your county has a <em>mill rate</em> — a tax per $1,000 of taxable value. We use your county&rsquo;s actual mill rate to estimate your annual tax, then divide by 12 for the monthly figure.
-                  <div class="tooltip-example">Mill Rate Formula: Purchase Price &times; Mill Rate &divide; 1,000 &divide; 12 = monthly tax</div>
-                </div>
+                <div class="tip-page tip-page-active" id="tip-tax-p1">Price × county mill rate ÷ 1,000 ÷ 12. With Homestead checked, the first $50,000 of value is exempt (about $1,000/yr at 20 mills). Buyers don’t inherit the seller’s Save Our Homes cap: the value resets the January after closing, so the bill from year two is usually higher. Tap <strong>Edit</strong> to enter an actual figure.</div>
                 <!-- Page 2: Homestead Exemption -->
                 <div class="tip-page" id="tip-tax-p2">
                   <strong>Florida Homestead Exemption</strong><br>
@@ -2387,9 +2375,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <span class="tip-anchor">
               <button class="info-btn" data-tip="tip-ins">i</button>
               <div class="tooltip-popup" id="tip-ins">
-                <button class="tooltip-close" data-close="tip-ins">&times;</button>
-                Starting estimate is 0.5% of purchase price annually. Florida rates vary significantly by location, home age, roof type, wind mitigation, and carrier. This estimate could be meaningfully higher or lower. Tap the pencil to enter an actual quote. Resets if purchase price changes.
-              </div>
+                <button class="tooltip-close" data-close="tip-ins">&times;</button>Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>. Changing the price resets it to the estimate.</div>
             </span>
           </div>
           <div class="tax-ins-field">
@@ -2418,9 +2404,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span class="tip-anchor" style="margin-left:4px;">
             <button class="info-btn" data-tip="tip-flood">i</button>
             <div class="tooltip-popup" id="tip-flood">
-              <button class="tooltip-close" data-close="tip-flood">&times;</button>
-              If the property is in a FEMA flood zone, flood insurance is required by your lender — not optional, not covered by standard homeowners insurance. Cost varies by flood zone, home elevation, and coverage amount. Does not reset when purchase price changes — flood risk is location-based.
-            </div>
+              <button class="tooltip-close" data-close="tip-flood">&times;</button>Required when the home is in a FEMA flood zone (SFHA); a separate policy from homeowners. Cost depends on zone, elevation and coverage. Doesn’t reset when the price changes, since flood risk goes with the location.</div>
           </span>
         </div>
         <div id="flood-section" style="display:none;margin-top:12px;">
@@ -2444,9 +2428,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span class="tip-anchor" style="margin-left:4px;">
             <button class="info-btn" data-tip="tip-cdd">i</button>
             <div class="tooltip-popup" id="tip-cdd">
-              <button class="tooltip-close" data-close="tip-cdd">&times;</button>
-              CDD stands for Community Development District. These are annual assessments on properties in planned communities, used to repay bonds for infrastructure like roads and utilities. They appear on your tax bill separately from the mill rate. Very common in Florida new construction and master-planned neighborhoods. Enter the annual CDD amount — we'll divide by 12 for the monthly figure.
-            </div>
+              <button class="tooltip-close" data-close="tip-cdd">&times;</button>Community Development District assessment, common in Florida new construction and master-planned communities. Billed on the tax bill, separate from the millage. Enter the yearly amount; it’s divided by 12 and counted in the housing payment.</div>
           </span>
         </div>
         <div id="cdd-section" style="display:none;margin-top:10px;">
@@ -2479,9 +2461,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-price">i</button>
                 <div class="tooltip-popup" id="tip-price">
-                  <button class="tooltip-close" data-close="tip-price">&times;</button>
-                  This is the price you'd offer on the home. Adjusting this changes your loan amount, monthly P&amp;I, estimated taxes, insurance, and PMI. Everything flows from this number. Try sliding down from your max to see how much payment drops.
-                </div>
+                  <button class="tooltip-close" data-close="tip-price">&times;</button>Drives everything: loan amount, P&amp;I, the tax and insurance estimates, and PMI/MIP. Required before you can make a client link. Tap <strong>Edit</strong> to type an exact price.</div>
               </span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
@@ -2507,10 +2487,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-hoa">i</button>
                 <div class="tooltip-popup" id="tip-hoa">
-                  <button class="tooltip-close" data-close="tip-hoa">&times;</button>
-                  HOA fees cover shared community amenities and count toward your front-end DTI. Fees range from $50/mo in small neighborhoods to $1,500+/mo in high-rise condos. Always confirm before making an offer.
-                  <div class="tooltip-example">A $550k condo with $900/mo HOA can cost more monthly than a $600k house with no HOA.</div>
-                </div>
+                  <button class="tooltip-close" data-close="tip-hoa">&times;</button>Counted in the housing payment, so it raises front-end and back-end DTI. Confirm the actual dues; condos can run $1,000+/mo.</div>
               </span>
             </div>
             <div class="prefix-wrap">
@@ -2592,9 +2569,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-front" style="width:14px;height:14px;font-size:9px;">i</button>
                 <div class="tooltip-popup" id="tip-front">
-                  <button class="tooltip-close" data-close="tip-front">&times;</button>
-                  Front-end DTI = Housing Payment &divide; Gross Monthly Income. Counts only home costs: P&amp;I, taxes, insurance, HOA, flood, PMI. Generally around 28&ndash;31% for CONV and FHA.
-                </div>
+                  <button class="tooltip-close" data-close="tip-front">&times;</button>Housing payment ÷ gross monthly income: P&amp;I, taxes, insurance, HOA, flood, CDD and PMI/MIP. Warns at: <span class="b6-limits-front">CONV 28%, FHA 31%, USDA 29%; VA none</span>.</div>
               </span>
             </div>
             <div class="dti-readout-val awaiting" id="front-dti-val">&mdash;</div>
@@ -2605,9 +2580,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-back" style="width:14px;height:14px;font-size:9px;">i</button>
                 <div class="tooltip-popup" id="tip-back">
-                  <button class="tooltip-close" data-close="tip-back">&times;</button>
-                  Back-end DTI = (Housing + All Debts + Rental Shortfall) &divide; Income. The number lenders focus on most. Limits: CONV 50%, FHA 57%, VA 41% guideline, USDA 46%.
-                </div>
+                  <button class="tooltip-close" data-close="tip-back">&times;</button>(Housing + all monthly debts + any rental shortfall) ÷ gross monthly income. The number underwriting watches most. Warns / max: <span class="b6-limits-back">CONV 43/50, FHA 43/57, VA 41/50, USDA 41/46</span>.</div>
               </span>
             </div>
             <div class="dti-readout-val awaiting" id="back-dti-val">&mdash;</div>
@@ -7795,6 +7768,19 @@ function initClientView(p) {
       e.preventDefault();
       start(btn);
     }, true);
+  });
+
+  /* Lender Front-end / Back-end tips: the limits come from the calculator's own DTI settings (Dec 5, 2026). */
+  step('lender tips: DTI limits from the settings', function(){
+    var th = CONFIG.dtiThresholds, front = [], back = [], none = [];
+    Object.keys(th).forEach(function(t){
+      var x = th[t];
+      if (x.frontWarn == null) none.push(t); else front.push(t + ' ' + x.frontWarn + '%');
+      back.push(t + ' ' + x.backWarn + '/' + x.backMax);
+    });
+    var f = front.join(', ') + (none.length ? '; ' + none.join(', ') + ' none' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('.b6-limits-front'), function(e){ e.textContent = f; });
+    Array.prototype.forEach.call(document.querySelectorAll('.b6-limits-back'), function(e){ e.textContent = back.join(', '); });
   });
 
   /* Tip boxes stay on screen (Dec 5, 2026). Every tip box opens centered under its "i"; near a screen edge
