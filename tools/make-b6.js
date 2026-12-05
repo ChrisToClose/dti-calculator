@@ -124,6 +124,16 @@ out = out.slice(0, obBtnAt) + obBtn.replace('>Next &#8594;</button>', '>Show me 
 // what makes most sense". The guide's code stays in the page untouched, because the page's own startup
 // code expects to find it; nothing opens it any more.
 
+// The Edit buttons (Chris, Dec 5, 2026): each small gray pencil character becomes a pencil icon plus the word
+// "Edit" (styled as a pale blue pill in the look file). The page's script only adds or removes a class on these
+// buttons, never their words, so swapping what is inside them is safe.
+{
+  const before = (out.match(/<button class="pencil-btn"[^>]*>&#9998;<\/button>/g) || []).length;
+  if (before !== 6) throw new Error('make-b6: expected 6 pencil buttons, found ' + before);
+  out = out.replace(/(<button class="pencil-btn"[^>]*>)&#9998;(<\/button>)/g,
+    (m, a, b) => a + '<span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span>' + b);
+}
+
 // 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
 //     The saved-scenario PDF draws this same photo, so it gets the new one too.
 const headshot = fs.readFileSync(path.join(__dirname, 'b6-headshot.jpg')).toString('base64');
@@ -257,7 +267,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         text: 'The income and monthly debts shown were calculated for you by ' + first + ' after reviewing the information you submitted. They stay the same no matter which home you look at. Curious how ' + first + ' got these numbers, or something looks off? ' + first + ' is happy to walk you through it.' },
       { title: 'Run the numbers on a home',
         parts: function(){ return [cardOf('client-price'), cardOf('client-down')]; },
-        text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
+        text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <span class="b6-tour-edit"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></span> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
       { title: 'Use real numbers when you have them',
         parts: function(){ return [cardOf('client-hoa'), cardOf('client-ins-slider')]; },
         text: 'If ' + first + ' already got you an insurance quote, it will show as <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },

@@ -12,6 +12,8 @@
       clear of the tour's words and of the pinned DTI bar, and the last button closes it. Its words never
       say "try" or where a part sits ("at the top", "above", "below").
    4. The welcome card is one card: "Show me around" starts the tour, "I'll explore on my own" closes it.
+   5. The Edit buttons are a pencil plus the word "Edit" (just the pencil on the smallest phones), fit inside
+      their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -132,6 +134,51 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (!after.seen) problems.push('the welcome card was not marked as seen for today');
       } else problems.push('the "' + choice + '" button is missing');
       report(!problems.length, choice === '#client-onboard-next' ? 'welcome card: "Show me around" starts the tour' : 'welcome card: "I\'ll explore on my own" closes it', problems.join('\n          '));
+      await ctx.close();
+    }
+
+    // 5. The Edit buttons (Dec 5, 2026): a pencil and the word "Edit" in a pale pill; on 320-wide phones just
+    //    the pencil, so the price row still fits on one line.
+    for (const w of [390, 320]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, reducedMotion: 'reduce' });
+      await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        // the page's own fonts, so widths are measured as visitors see them
+        const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+        return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      await p.goto('http://localhost/b6/' + client.replace('pp=400000', 'pp=1250000'));
+      await p.waitForTimeout(1200);
+      await p.evaluate(async () => { await document.fonts.ready; });
+      const r = await p.evaluate(() => ['client-price-pencil', 'client-ins-pencil', 'client-tax-pencil'].map((id) => {
+        const b = document.getElementById(id), card = b.closest('#client-sliders-section > *');
+        const pen = b.querySelector('.b6-pen'), word = b.querySelector('.b6-edit');
+        const br = b.getBoundingClientRect(), cr = card.getBoundingClientRect();
+        // the price row: "Purchase price" + its "i" on the left, the price + Edit on the right
+        const left = id === 'client-price-pencil' && b.parentElement.previousElementSibling;
+        const label = left ? left.firstElementChild : null, info = left ? left.querySelector('.info-btn') : null;
+        const price = id === 'client-price-pencil' ? document.getElementById('client-price-val') : null;
+        let labelLines = 1;
+        if (label) { const rg = document.createRange(); rg.selectNodeContents(label); labelLines = new Set(Array.from(rg.getClientRects()).map((x) => Math.round(x.top))).size; }
+        const gap = info && price ? price.getBoundingClientRect().left - info.getBoundingClientRect().right : 99;
+        return { id, pen: !!pen && pen.getBoundingClientRect().width > 0, word: word ? word.textContent : '', wordShown: !!word && word.getBoundingClientRect().width > 2,
+          inside: br.left >= cr.left && br.right <= cr.right, tall: br.height,
+          labelLines, gap };
+      }));
+      const problems = [];
+      for (const b of r) {
+        if (!b.pen) problems.push(b.id + ': no pencil');
+        if (b.word !== 'Edit') problems.push(b.id + ': does not say "Edit"');
+        if ((w >= 360) !== b.wordShown) problems.push(b.id + (w >= 360 ? ': "Edit" is not showing' : ': "Edit" should be hidden on the smallest phones'));
+        if (!b.inside) problems.push(b.id + ': sticks out of its card');
+        if (b.tall < 24) problems.push(b.id + ': smaller than 24px tall');
+        if (b.labelLines > 1) problems.push(b.id + ': "Purchase price" wraps onto two lines');
+        if (b.gap < 4) problems.push(b.id + ': the price touches the "i" (' + Math.round(b.gap) + 'px apart)');
+      }
+      report(!problems.length, `Edit buttons at ${w} wide`, problems.join('\n          '));
       await ctx.close();
     }
   } finally { await browser.close(); }

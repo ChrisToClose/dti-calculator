@@ -1377,6 +1377,27 @@ html body button, html body input, html body select, html body textarea { font-f
 .info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
 .info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
 
+/* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
+   screens, in place of the small gray pencil character. Tour stop 4 shows the same look. */
+.b6-pen {
+  display: inline-block; width: 12px; height: 12px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pencil-btn {
+  display: inline-flex !important; align-items: center; gap: 5px; height: 26px; padding: 0 10px !important;
+  border: none !important; border-radius: 999px !important; background: var(--b6-pale) !important; color: var(--b6-blue) !important;
+  font: 700 13px/1 var(--b6-body) !important; white-space: nowrap; box-sizing: border-box;
+}
+.pencil-btn .b6-edit { text-decoration: underline; text-underline-offset: 2.5px; }
+.pencil-btn:hover, .pencil-btn.active { color: var(--b6-ink) !important; }
+.pencil-btn:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
+/* The smallest phones (320 wide): the pill keeps only the pencil, so "Purchase price", its "i" and a seven-digit
+   price still fit on one line. "Edit" stays readable to screen readers. */
+@media (max-width: 359px) {
+  .pencil-btn { padding: 0 6px !important; height: 24px; }
+  .pencil-btn .b6-edit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 /* Sliders: light track, blue fill, white handle with a blue ring (same size to grab as before) */
 input[type="range"]::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--b6-bright) calc(14px + (100% - 28px) * var(--fill, 0)), var(--b6-track) calc(14px + (100% - 28px) * var(--fill, 0)));
@@ -1694,6 +1715,12 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
   display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%;
   background: var(--b6-blue); color: #fff; font-size: 10px; font-weight: 800; vertical-align: 2px;
 }
+#b6-tour .b6-tour-edit {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+  background: var(--b6-pale); color: var(--b6-blue); font-size: 14px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+}
+#b6-tour .b6-tour-edit .b6-edit { text-decoration: underline; text-underline-offset: 2.5px; }
+#b6-tour .b6-tour-edit .b6-pen { width: 11px; height: 11px; }
 #b6-tour .b6-tour-row { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
 #b6-tour .b6-tour-go { display: flex; gap: 10px; margin-left: auto; }
 #b6-tour .b6-tour-row button {
@@ -2330,7 +2357,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tax-ins-val" id="tax-val">&mdash;</span>
               <span class="tax-ins-badge badge-locked" id="tax-badge">Select Location</span>
             </div>
-            <button class="pencil-btn" id="tax-pencil">&#9998;</button>
+            <button class="pencil-btn" id="tax-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
           </div>
           <div class="override-input-wrap" id="tax-override-wrap">
             <div class="prefix-wrap" style="flex:1;">
@@ -2358,7 +2385,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tax-ins-val" id="ins-val">$167/mo</span>
               <span class="tax-ins-badge badge-est" id="ins-badge">EST</span>
             </div>
-            <button class="pencil-btn" id="ins-pencil">&#9998;</button>
+            <button class="pencil-btn" id="ins-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
           </div>
           <div class="override-input-wrap" id="ins-override-wrap">
             <div class="prefix-wrap" style="flex:1;">
@@ -2447,7 +2474,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="slider-block-val" id="price-val">$400,000</span>
-              <button class="pencil-btn" id="price-pencil" title="Enter exact price">&#9998;</button>
+              <button class="pencil-btn" id="price-pencil" title="Enter exact price"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
             </div>
           </div>
           <div class="override-input-wrap" id="price-override-wrap">
@@ -2782,7 +2809,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:16px;font-weight:800;color:var(--text);" id="client-price-val">$400,000</span>
-            <button class="pencil-btn" id="client-price-pencil" title="Enter exact price">&#9998;</button>
+            <button class="pencil-btn" id="client-price-pencil" title="Enter exact price"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
           </div>
         </div>
         <div class="override-input-wrap" id="client-price-override-wrap">
@@ -2847,7 +2874,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <div class="tooltip-popup" id="ctip-ins"><button class="tooltip-close" data-close="ctip-ins">&times;</button>The starting estimate is based on 0.5% of the purchase price per year. Florida insurance costs vary a lot by location, home age, and roof type. Use the slider to adjust or tap the pencil to enter a real quote from an insurance agent.</div>
             </span>
           </div>
-          <button class="pencil-btn" id="client-ins-pencil">&#9998;</button>
+          <button class="pencil-btn" id="client-ins-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;padding:10px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);margin-bottom:10px;">
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-ins-val">$167/mo</span>
@@ -2903,7 +2930,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <div class="tooltip-popup" id="ctip-tax"><button class="tooltip-close" data-close="ctip-tax">&times;</button>Estimated using your county's official mill rate applied to the purchase price. Your first year's bill may differ from this estimate. Tap the pencil to enter an actual figure from a property listing or tax record.</div>
             </span>
           </div>
-          <button class="pencil-btn" id="client-tax-pencil">&#9998;</button>
+          <button class="pencil-btn" id="client-tax-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;padding:10px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);">
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-tax-val">&mdash;</span>
@@ -7554,7 +7581,7 @@ function initClientView(p) {
         text: 'The income and monthly debts shown were calculated for you by ' + first + ' after reviewing the information you submitted. They stay the same no matter which home you look at. Curious how ' + first + ' got these numbers, or something looks off? ' + first + ' is happy to walk you through it.' },
       { title: 'Run the numbers on a home',
         parts: function(){ return [cardOf('client-price'), cardOf('client-down')]; },
-        text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <b>✎</b> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
+        text: 'Set the price and down payment for any home you’re considering, and see what its monthly payment and DTI would look like. Tap <span class="b6-tour-edit"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></span> to type an exact number, or a blue <span class="b6-tour-i">i</span> to learn what something means.' },
       { title: 'Use real numbers when you have them',
         parts: function(){ return [cardOf('client-hoa'), cardOf('client-ins-slider')]; },
         text: 'If ' + first + ' already got you an insurance quote, it will show as <b>ACTUAL</b>. Otherwise it’s an estimate (<b>EST</b>). Have the real HOA fee or your own quote? Put it in.' },
