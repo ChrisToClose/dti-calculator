@@ -227,6 +227,8 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (w >= 1000 && m.width < 420) problems.push('the card is ' + Math.round(m.width) + ' wide on a computer, expected 440');
         // the color key in Chris's words (Dec 5, 2026); the name comes from the lender settings
         const want = ['Green: Ratios look good!', 'Yellow: DTI is approaching the limit', 'Red: Give Chris a call'];
+        // "DTI" is spelled out the first time a client sees it (Chris, Dec 5, 2026)
+        if (!m.lines.join(' ').endsWith('debt-to-income ratio (DTI).')) problems.push('the welcome card does not end "debt-to-income ratio (DTI)."');
         if (JSON.stringify(m.key) !== JSON.stringify(want)) problems.push('the color key reads ' + JSON.stringify(m.key));
       }
       report(!problems.length, `welcome card line breaks at ${w}x${h}`, problems.join('\n          '));

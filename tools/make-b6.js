@@ -100,7 +100,7 @@ out = out.slice(0, obA) + `      <!-- Welcome (B6): one card, then the tour -->
       <div class="ob-step" data-step="0">
         <img class="b6-ob-photo" alt="">
         <h2 class="ob-headline">Chris built this <em>just</em> for <strong>YOU!</strong></h2>
-        <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out your usable monthly income and debts. <span class="b6-ob-next">Next, explore how different purchase price and down payment combinations change your <span class="b6-nowrap">debt-to-income ratio.</span></span></p>
+        <p class="b6-ob-text">Based on the information you submitted, <span class="b6-lo-first">Chris</span> worked out your usable monthly income and debts. <span class="b6-ob-next">Next, explore how different purchase price and down payment combinations change your <span class="b6-nowrap">debt-to-income ratio (DTI).</span></span></p>
         <ul class="b6-ob-key">
           <li><span class="b6-ob-dot is-good"></span><span><b class="b6-word-good">Green:</b> Ratios look good!</span></li>
           <li><span class="b6-ob-dot is-heads-up"></span><span><b class="b6-word-heads-up">Yellow:</b> DTI is approaching the limit</span></li>
@@ -258,7 +258,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
     var STOPS = [
       { title: 'Your result',
         parts: function(){ return [q('.b6-dti-row'), byId('client-status-badge')]; },
-        text: 'The big number is your <b>debt-to-income</b>: your new house payment plus your other monthly debts, as a percentage of your monthly income before taxes. The small one counts only the house payment. The loan you’re applying for has DTI limits. <b class="b6-good">Green:</b> Ratios look good! <b class="b6-heads-up">Yellow:</b> DTI is approaching the limit. <b class="b6-over">Red:</b> Give ' + first + ' a call.' },
+        text: 'The big number is your <b>debt-to-income ratio (DTI)</b>: your new house payment plus your other monthly debts, as a percentage of your monthly income before taxes. The small one counts only the house payment. The loan you’re applying for has DTI limits. <b class="b6-good">Green:</b> Ratios look good! <b class="b6-heads-up">Yellow:</b> DTI is approaching the limit. <b class="b6-over">Red:</b> Give ' + first + ' a call.' },
       { title: 'Your monthly payment',
         parts: function(){ return [byId('client-compact-grid')]; },
         text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
