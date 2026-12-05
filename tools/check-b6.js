@@ -373,6 +373,37 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       report(!problems.length, 'lender "i" tips (' + seen.length + ' checked)', problems.join('\n          '));
       await ctx.close();
     }
+
+    // 10. Lender step order.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+      p.on('dialog', (d) => d.dismiss().catch(() => {}));
+      await p.goto('http://localhost/b6/');
+      await p.waitForTimeout(1200);
+      const problems = [];
+      const order = await p.evaluate(() => Array.from(document.querySelectorAll('#setup-page .lender-part-title, #setup-page .card-title'))
+        .map((e) => e.innerText.replace(/\s+/g, ' ').replace(/ i$/, '').trim()).filter((t) => /^(Part|\d)/.test(t)).join(' | '));
+      const want = 'Part 1: The Borrower | 1 Loan Type | 2 Client Financial Profile | 3 Term & Rate | 4 Departing Property (FM0132) | 5 PMI Estimator | Part 2: The House | 6 Property Location | 7 Price, Down Payment & HOA | 8 Tax & Insurance | 9 Generate Client Link';
+      if (order !== want) problems.push('the steps read: ' + order);
+      const where = await p.evaluate(() => ({ down: !!document.getElementById('down-slider').closest('#card-loan-params'), tax: !!document.getElementById('tax-val').closest('#b6-card-tax-ins'), ins: !!document.getElementById('ins-val') && !!document.getElementById('ins-val').closest('#b6-card-tax-ins') }));
+      if (!where.down) problems.push('the down payment is not in step 7 with the price');
+      if (!where.tax || !where.ins) problems.push('tax and insurance are not in step 8');
+      const lockedBefore = await p.evaluate(() => getComputedStyle(document.getElementById('down-slider')).pointerEvents === 'none');
+      await p.fill('#zip-input', '33707');
+      await p.waitForTimeout(800);
+      const lockedAfter = await p.evaluate(() => getComputedStyle(document.getElementById('down-slider')).pointerEvents === 'none');
+      if (!lockedBefore) problems.push('the down payment should wait for a ZIP or county, like the price');
+      if (lockedAfter) problems.push('the down payment stayed locked after a ZIP was entered');
+      if (errors.length) problems.push('page error: ' + errors[0]);
+      report(!problems.length, 'lender steps: Part 1 The Borrower, Part 2 The House', problems.join('\n          '));
+      await ctx.close();
+    }
   } finally { await browser.close(); }
 
   console.log(failed ? `\n${failed} B6 check(s) failed` : '\nB6 checks passed');

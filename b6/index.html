@@ -1986,8 +1986,8 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
       </div>
 
       <div class="lender-part part-borrower">
-        <div class="lender-part-title">The Borrower</div>
-        <div class="lender-part-sub">Stays the same from house to house. This is what My Clients saves.</div>
+        <div class="lender-part-title">Part 1: The Borrower</div>
+        <div class="lender-part-sub">About the person, the same for every house they look at. My Clients saves this part.</div>
       </div>
 
       <!-- ===================================================
@@ -2050,24 +2050,9 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
            CARD 3: LOAN TERMS (borrower side: down payment, term, rate) — LENDER SPLIT, Nov 18, 2026
            =================================================== -->
       <div class="card" id="card-loan-terms">
-        <div class="card-title"><div class="card-step">3</div> Loan Terms</div>
+        <div class="card-title"><div class="card-step">3</div> Term &amp; Rate</div>
 
-        <!-- Down Payment -->
-        <div class="slider-block">
-          <div class="slider-block-header">
-            <div class="slider-block-lhs">
-              <span class="slider-block-label">Down Payment</span><span class="req-tag" id="down-req">Required</span>
-              <span class="tip-anchor">
-                <button class="info-btn" data-tip="tip-down">i</button>
-                <div class="tooltip-popup" id="tip-down">
-                  <button class="tooltip-close" data-close="tip-down">&times;</button>Sets LTV and the loan amount. Conventional: PMI drops off at 20% down. FHA keeps MIP at any down payment; VA has none. Required before you can make a client link.</div>
-              </span>
-            </div>
-            <span class="slider-block-val" id="down-val"><span class="down-pct" id="down-pct-display">5%</span><span class="down-amt" id="down-amt-display">($20,000)</span></span>
-          </div>
-          <input type="range" id="down-slider" min="3" max="50" step="0.5" value="5">
-          <div class="slider-hint"><span id="down-min-label">3%</span><span>50%</span></div>
-        </div>
+
 
         <!-- Loan Term -->
         <div class="field" style="margin-bottom:16px;">
@@ -2225,8 +2210,8 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
       </div>
 
       <div class="lender-part part-house">
-        <div class="lender-part-title">The House</div>
-        <div class="lender-part-sub">Changes with every house. A price is required, even if it is your best guess of what they are shopping for.</div>
+        <div class="lender-part-title">Part 2: The House</div>
+        <div class="lender-part-sub">About the home they’re looking at; change it for each house. Price is required, even if it’s a best guess.</div>
       </div>
 
       <!-- ===================================================
@@ -2235,11 +2220,11 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
       <div class="card">
         <div class="card-title">
           <div class="card-step">6</div>
-          Property Location, Tax &amp; Insurance
+          Property Location
           <span class="tip-anchor">
             <button class="info-btn" data-tip="tip-location">i</button>
             <div class="tooltip-popup" id="tip-location">
-              <button class="tooltip-close" data-close="tip-location">&times;</button>The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price, down payment and term stay locked until a county is set.</div>
+              <button class="tooltip-close" data-close="tip-location">&times;</button>The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price and down payment stay locked until a county is set.</div>
           </span>
         </div>
 
@@ -2299,6 +2284,84 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           </div>
           <div class="county-selected-display" id="county-result"></div>
         </div>
+
+      </div><!-- /card 3 -->
+
+      <!-- ===================================================
+           CARD 7: PRICE & HOA (locked until location)
+           =================================================== -->
+      <div class="card" id="card-loan-params">
+        <div class="card-title"><div class="card-step">7</div> Price, Down Payment &amp; HOA</div>
+
+        <div class="locked-overlay visible" id="params-lock-msg">
+          &#128274; Enter the ZIP or county in Step 6 to unlock the price
+        </div>
+
+        <!-- Purchase Price -->
+        <div class="slider-block">
+          <div class="slider-block-header">
+            <div class="slider-block-lhs">
+              <span class="slider-block-label">Purchase Price</span><span class="req-tag" id="price-req">Required</span>
+              <span class="tip-anchor">
+                <button class="info-btn" data-tip="tip-price">i</button>
+                <div class="tooltip-popup" id="tip-price">
+                  <button class="tooltip-close" data-close="tip-price">&times;</button>Drives everything: loan amount, P&amp;I, the tax and insurance estimates, and PMI/MIP. Required before you can make a client link. Tap <strong>Edit</strong> to type an exact price.</div>
+              </span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="slider-block-val" id="price-val">$400,000</span>
+              <button class="pencil-btn" id="price-pencil" title="Enter exact price"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
+            </div>
+          </div>
+          <div class="override-input-wrap" id="price-override-wrap">
+            <div class="prefix-wrap" style="flex:1;">
+              <span class="prefix">$</span>
+              <input type="number" id="price-override-input" min="50000" max="5000000" step="1000" placeholder="Enter exact purchase price">
+            </div>
+            <button class="override-clear" id="price-override-clear">&times; Clear</button>
+          </div>
+          <input type="range" id="price-slider" min="100000" max="1500000" step="5000" value="400000">
+          <div class="slider-hint"><span>$100K</span><span>$1.5M</span></div>
+        </div>
+
+        <!-- Down Payment -->
+        <div class="slider-block">
+          <div class="slider-block-header">
+            <div class="slider-block-lhs">
+              <span class="slider-block-label">Down Payment</span><span class="req-tag" id="down-req">Required</span>
+              <span class="tip-anchor">
+                <button class="info-btn" data-tip="tip-down">i</button>
+                <div class="tooltip-popup" id="tip-down">
+                  <button class="tooltip-close" data-close="tip-down">&times;</button>Sets LTV and the loan amount. Conventional: PMI drops off at 20% down. FHA keeps MIP at any down payment; VA has none. Required before you can make a client link.</div>
+              </span>
+            </div>
+            <span class="slider-block-val" id="down-val"><span class="down-pct" id="down-pct-display">5%</span><span class="down-amt" id="down-amt-display">($20,000)</span></span>
+          </div>
+          <input type="range" id="down-slider" min="3" max="50" step="0.5" value="5">
+          <div class="slider-hint"><span id="down-min-label">3%</span><span>50%</span></div>
+        </div>
+
+        <!-- HOA -->
+          <div class="field">
+            <div class="label-row">
+              <span class="field-label">Monthly HOA</span>
+              <span class="tip-anchor">
+                <button class="info-btn" data-tip="tip-hoa">i</button>
+                <div class="tooltip-popup" id="tip-hoa">
+                  <button class="tooltip-close" data-close="tip-hoa">&times;</button>Counted in the housing payment, so it raises front-end and back-end DTI. Confirm the actual dues; condos can run $1,000+/mo.</div>
+              </span>
+            </div>
+            <div class="prefix-wrap">
+              <span class="prefix">$</span>
+              <input type="number" id="hoa" value="0" min="0" step="25">
+            </div>
+            <span class="field-hint">Enter $0 if none</span>
+          </div>
+      </div>
+
+      <!-- CARD 8: TAX & INSURANCE (B6, Dec 6, 2026) -->
+      <div class="card" id="b6-card-tax-ins">
+        <div class="card-title"><div class="card-step">8</div> Tax &amp; Insurance</div>
 
         <!-- Homestead -->
         <div class="toggle-row" style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px;">
@@ -2441,68 +2504,13 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <span class="field-hint" id="cdd-monthly-display">Monthly: $0/mo — added to housing payment</span>
           </div>
         </div>
-      </div><!-- /card 3 -->
-
-      <!-- ===================================================
-           CARD 7: PRICE & HOA (locked until location)
-           =================================================== -->
-      <div class="card" id="card-loan-params">
-        <div class="card-title"><div class="card-step">7</div> Price &amp; HOA</div>
-
-        <div class="locked-overlay visible" id="params-lock-msg">
-          &#128274; Enter the ZIP or county in Step 6 to unlock the price
-        </div>
-
-        <!-- Purchase Price -->
-        <div class="slider-block">
-          <div class="slider-block-header">
-            <div class="slider-block-lhs">
-              <span class="slider-block-label">Purchase Price</span><span class="req-tag" id="price-req">Required</span>
-              <span class="tip-anchor">
-                <button class="info-btn" data-tip="tip-price">i</button>
-                <div class="tooltip-popup" id="tip-price">
-                  <button class="tooltip-close" data-close="tip-price">&times;</button>Drives everything: loan amount, P&amp;I, the tax and insurance estimates, and PMI/MIP. Required before you can make a client link. Tap <strong>Edit</strong> to type an exact price.</div>
-              </span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="slider-block-val" id="price-val">$400,000</span>
-              <button class="pencil-btn" id="price-pencil" title="Enter exact price"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
-            </div>
-          </div>
-          <div class="override-input-wrap" id="price-override-wrap">
-            <div class="prefix-wrap" style="flex:1;">
-              <span class="prefix">$</span>
-              <input type="number" id="price-override-input" min="50000" max="5000000" step="1000" placeholder="Enter exact purchase price">
-            </div>
-            <button class="override-clear" id="price-override-clear">&times; Clear</button>
-          </div>
-          <input type="range" id="price-slider" min="100000" max="1500000" step="5000" value="400000">
-          <div class="slider-hint"><span>$100K</span><span>$1.5M</span></div>
-        </div>
-
-        <!-- HOA -->
-          <div class="field">
-            <div class="label-row">
-              <span class="field-label">Monthly HOA</span>
-              <span class="tip-anchor">
-                <button class="info-btn" data-tip="tip-hoa">i</button>
-                <div class="tooltip-popup" id="tip-hoa">
-                  <button class="tooltip-close" data-close="tip-hoa">&times;</button>Counted in the housing payment, so it raises front-end and back-end DTI. Confirm the actual dues; condos can run $1,000+/mo.</div>
-              </span>
-            </div>
-            <div class="prefix-wrap">
-              <span class="prefix">$</span>
-              <input type="number" id="hoa" value="0" min="0" step="25">
-            </div>
-            <span class="field-hint">Enter $0 if none</span>
-          </div>
       </div>
 
       <!-- ===================================================
            CARD 7: GENERATE CLIENT LINK
            =================================================== -->
       <div class="card">
-        <div class="card-title"><div class="card-step">8</div> Generate Client Link</div>
+        <div class="card-title"><div class="card-step">9</div> Generate Client Link</div>
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;line-height:1.6;">
           All values above are encoded into a private client link. Your client opens it and sees their
           personalized calculator. They <strong>cannot</strong> access this lender setup panel.

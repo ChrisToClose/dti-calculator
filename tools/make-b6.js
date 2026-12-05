@@ -185,7 +185,7 @@ const LENDER_TIPS = {
   'tip-hoa': 'Counted in the housing payment, so it raises front-end and back-end DTI. Confirm the actual dues; condos can run $1,000+/mo.',
   'tip-pmi': 'Conventional only, under 20% down. Priced off LTV and credit score, and score moves it a lot. Enter your quoted figure when you have one. Borrower-paid PMI ends automatically at 78% of the original value and can be requested at 80%.',
   'tip-fm0132': 'For a client keeping their current home as a rental. 75% of gross rent offsets that home’s payment (the 25% covers vacancy and upkeep). Any shortfall is added to back-end DTI as a monthly debt. No signed lease yet? Enter $0 rent, and the full payment counts.',
-  'tip-location': 'The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price, down payment and term stay locked until a county is set.',
+  'tip-location': 'The county sets the mill rate for the tax estimate. Enter a ZIP to find it, or search the county. Price and down payment stay locked until a county is set.',
   'tip-ins': 'Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>. Changing the price resets it to the estimate.',
   'tip-flood': 'Required when the home is in a FEMA flood zone (SFHA); a separate policy from homeowners. Cost depends on zone, elevation and coverage. Doesn’t reset when the price changes, since flood risk goes with the location.',
   'tip-cdd': 'Community Development District assessment, common in Florida new construction and master-planned communities. Billed on the tax bill, separate from the millage. Enter the yearly amount; it’s divided by 12 and counted in the housing payment.',
@@ -196,6 +196,59 @@ for (const [id, html] of Object.entries(LENDER_TIPS)) replaceTip(id, html);
 // The tax tip was four pages; it is one short page now. Its pages and arrows stay in the page (the page's
 // own paging code looks for them) and the look file hides pages 2 to 4 and the arrows.
 replaceInner('tip-tax-p1', 'Price × county mill rate ÷ 1,000 ÷ 12. With Homestead checked, the first $50,000 of value is exempt (about $1,000/yr at 20 mills). Buyers don’t inherit the seller’s Save Our Homes cap: the value resets the January after closing, so the bill from year two is usually higher. Tap <strong>Edit</strong> to enter an actual figure.');
+
+// Lender step order (Chris, Dec 6, 2026): "Part 1: The Borrower" (about the person, saved by My Clients) and
+// "Part 2: The House" (about the home). The down payment moves down into The House next to the price, the
+// old step 6 splits into Property Location (6) and Tax & Insurance (8), and the link becomes step 9:
+//   1 Loan type · 2 Client profile · 3 Term & Rate · 4 Departing property · 5 PMI
+//   6 Property location · 7 Price, Down Payment & HOA · 8 Tax & Insurance · 9 Generate client link
+// Only the markup moves; the page's script finds everything by its id, so it works the same. The down
+// payment now unlocks with the price, once a ZIP or county is entered.
+function divEnd(at) {   // the index just past the </div> that closes the <div ...> starting at "at"
+  let depth = 0, i = at;
+  for (;;) {
+    const o = out.indexOf('<div', i), c = out.indexOf('</div>', i);
+    if (c < 0) throw new Error('make-b6: a moved block never closes');
+    if (o >= 0 && o < c) { depth++; i = o + 4; } else { depth--; i = c + 6; if (depth === 0) return i; }
+  }
+}
+function cut(startAnchor, label) {
+  once(out, startAnchor);
+  const a = out.indexOf(startAnchor), divAt = out.indexOf('<div', a), b = divEnd(divAt);
+  const piece = out.slice(a, b);
+  out = out.slice(0, a) + out.slice(b);
+  return piece;
+}
+function swap(from, to) { once(out, from); out = out.replace(from, () => to); }
+{
+  // the down payment block leaves step 3
+  const down = cut('        <!-- Down Payment -->\n        <div class="slider-block">', 'down payment');
+  swap('<div class="card-step">3</div> Loan Terms</div>', '<div class="card-step">3</div> Term &amp; Rate</div>');
+  // the tax and insurance half of old step 6 becomes its own card
+  const cardEnd = '      </div><!-- /card 3 -->';
+  once(out, cardEnd);
+  const hs = out.indexOf('        <!-- Homestead -->'), ce = out.indexOf(cardEnd);
+  if (hs < 0 || hs > ce) throw new Error('make-b6: the homestead part is not where expected');
+  const taxIns = out.slice(hs, ce);
+  out = out.slice(0, hs) + out.slice(ce);
+  swap('          Property Location, Tax &amp; Insurance\n', '          Property Location\n');
+  // step 7: price, then the down payment, then HOA
+  swap('<div class="card-step">7</div> Price &amp; HOA</div>', '<div class="card-step">7</div> Price, Down Payment &amp; HOA</div>');
+  const priceAt = out.indexOf('        <!-- Purchase Price -->\n        <div class="slider-block">');
+  if (priceAt < 0) throw new Error('make-b6: the price block is missing');
+  const priceEnd = divEnd(out.indexOf('<div', priceAt));
+  out = out.slice(0, priceEnd) + '\n\n' + down + out.slice(priceEnd);
+  // step 8: tax and insurance, right after step 7
+  const c7 = out.indexOf('<div class="card" id="card-loan-params">');
+  const c7End = divEnd(c7);
+  out = out.slice(0, c7End) + '\n\n      <!-- CARD 8: TAX & INSURANCE (B6, Dec 6, 2026) -->\n      <div class="card" id="b6-card-tax-ins">\n        <div class="card-title"><div class="card-step">8</div> Tax &amp; Insurance</div>\n\n' + taxIns + '      </div>' + out.slice(c7End);
+  swap('<div class="card-step">8</div> Generate Client Link</div>', '<div class="card-step">9</div> Generate Client Link</div>');
+  // the two section headers, spelled out
+  swap('<div class="lender-part-title">The Borrower</div>\n        <div class="lender-part-sub">Stays the same from house to house. This is what My Clients saves.</div>',
+       '<div class="lender-part-title">Part 1: The Borrower</div>\n        <div class="lender-part-sub">About the person, the same for every house they look at. My Clients saves this part.</div>');
+  swap('<div class="lender-part-title">The House</div>\n        <div class="lender-part-sub">Changes with every house. A price is required, even if it is your best guess of what they are shopping for.</div>',
+       '<div class="lender-part-title">Part 2: The House</div>\n        <div class="lender-part-sub">About the home they’re looking at; change it for each house. Price is required, even if it’s a best guess.</div>');
+}
 
 // The line under the homestead box, in the same plain words as the homestead tip (Chris, Dec 5, 2026).
 {
