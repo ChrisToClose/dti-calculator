@@ -155,6 +155,12 @@ const CLIENT_TIPS = {
   'ctip-rent': 'This is about your <strong>current home</strong>, the one you’re keeping and renting out, not the one you’re buying. Lenders count 75% of the rent toward that home’s mortgage payment. If that doesn’t cover the whole payment, the difference counts as a monthly debt and raises your DTI.',
 };
 for (const [id, html] of Object.entries(CLIENT_TIPS)) replaceTip(id, html);
+// The line under the homestead box, in the same plain words as the homestead tip (Chris, Dec 5, 2026).
+{
+  const oldHs = 'The Save Our Homes cap <strong>resets at sale</strong> — your taxes will reflect full market value, likely higher than the current bill.';
+  once(out, oldHs);
+  out = out.replace(oldHs, () => 'The owner’s tax savings end when the home sells, so expect a higher bill starting in your second year.');
+}
 // Tip 6 says "homestead" only when it applies: the client screen marks the page when the lender turned
 // "Primary Residence" off (the link carries it), and the look file hides those words then.
 {

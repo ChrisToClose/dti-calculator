@@ -256,6 +256,10 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       await p.evaluate(async () => { await document.fonts.ready; });
       const problems = [];
       const words = await p.evaluate(() => Array.from(document.querySelectorAll('#client-page .tooltip-popup[id^="ctip-"]')).map((t) => ({ id: t.id, text: t.textContent.replace(/\s+/g, ' ') })));
+      // the line under the homestead box (it only shows for a homesteaded address, so read its words)
+      const hsLine = await p.evaluate(() => { const b = document.getElementById('realie-homestead-info'); return b ? b.textContent.replace(/\s+/g, ' ') : ''; });
+      if (/Save Our Homes|full market value/.test(hsLine)) problems.push('the line under the homestead box still uses jargon');
+      if (!/tax savings end when the home sells/.test(hsLine)) problems.push('the line under the homestead box is not the new wording');
       if (words.length !== 11) problems.push('expected 11 client tips, found ' + words.length);
       for (const t of words) {
         const bad = t.text.match(/\btry\b|\bpencil\b|\bat the (top|bottom)\b|\babove\b|\bbelow\b/i);
