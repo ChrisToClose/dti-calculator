@@ -14,6 +14,8 @@
    4. The welcome card is one card: "Show me around" starts the tour, "I'll explore on my own" closes it.
    5. The Edit buttons are a pencil plus the word "Edit" (just the pencil on the smallest phones), fit inside
       their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
+   6. The welcome card's words break well: "Next, ..." starts a line, no line is a single last word, and
+      "debt-to-income" never splits; on a computer the card is the wider 440.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -179,6 +181,51 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (b.gap < 4) problems.push(b.id + ': the price touches the "i" (' + Math.round(b.gap) + 'px apart)');
       }
       report(!problems.length, `Edit buttons at ${w} wide`, problems.join('\n          '));
+      await ctx.close();
+    }
+
+    // 6. Welcome card line breaks (Dec 5, 2026), measured with the page's real fonts.
+    for (const [w, h] of [[375, 667], [390, 844], [430, 932], [1440, 860]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+        return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      await p.goto('http://localhost/b6/' + client);
+      await p.waitForTimeout(1200);
+      await p.evaluate(async () => { await document.fonts.ready; });
+      const m = await p.evaluate(() => {
+        const card = document.getElementById('client-onboard-card'), text = card && card.querySelector('.b6-ob-text');
+        if (!text) return null;
+        // every word with the line it sits on (words split at hyphens count as one if they share a line)
+        const words = [], rg = document.createRange(), walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode());) {
+          for (const x of n.data.matchAll(/\S+/g)) {
+            rg.setStart(n, x.index); rg.setEnd(n, x.index + x[0].length);
+            const rs = Array.from(rg.getClientRects()).filter((r) => r.width > 0);
+            if (!rs.length) continue;
+            const tops = new Set(rs.map((r) => Math.round(r.top)));
+            const last = words[words.length - 1], top = Math.round(rs[0].top);
+            if (last && last.top === top && !/\s$/.test(n.data.slice(0, x.index).slice(-1) || ' ') && x.index === 0) last.word += x[0];
+            else words.push({ word: x[0], top, split: tops.size > 1 });
+          }
+        }
+        const lines = []; for (const wd of words) { const l = lines[lines.length - 1]; if (l && l.top === wd.top) l.words.push(wd.word); else lines.push({ top: wd.top, words: [wd.word] }); }
+        return { width: card.getBoundingClientRect().width, lines: lines.map((l) => l.words.join(' ')), split: words.filter((x) => x.split).map((x) => x.word) };
+      });
+      const problems = [];
+      if (!m) problems.push('the welcome card is missing');
+      else {
+        const nextLine = m.lines.find((l) => /(^| )Next,/.test(l));
+        if (!nextLine || !nextLine.startsWith('Next,')) problems.push('"Next," does not start its line: ' + JSON.stringify(m.lines));
+        m.lines.forEach((l, i) => { if (l.split(' ').length < 2) problems.push('line ' + (i + 1) + ' is a single word: "' + l + '"'); });
+        if (m.split.length || !m.lines.some((l) => l.includes('debt-to-income'))) problems.push('"debt-to-income" splits across lines');
+        if (w >= 1000 && m.width < 420) problems.push('the card is ' + Math.round(m.width) + ' wide on a computer, expected 440');
+      }
+      report(!problems.length, `welcome card line breaks at ${w}x${h}`, problems.join('\n          '));
       await ctx.close();
     }
   } finally { await browser.close(); }
