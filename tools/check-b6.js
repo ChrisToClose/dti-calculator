@@ -16,6 +16,8 @@
       their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
    6. The welcome card's words break well: "Next, ..." starts a line, no line is a single last word, and
       "debt-to-income" never splits; on a computer the card is the wider 440. The color key is in Chris's words.
+   7. The client "i" tips (Dec 5, 2026): none says "try", "pencil" or where something sits; each one opens;
+      the tax tip mentions homestead only when "Primary Residence" is on.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -234,6 +236,45 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (JSON.stringify(m.key) !== JSON.stringify(want)) problems.push('the color key reads ' + JSON.stringify(m.key));
       }
       report(!problems.length, `welcome card line breaks at ${w}x${h}`, problems.join('\n          '));
+      await ctx.close();
+    }
+
+    // 7. Client "i" tips.
+    for (const hs of [true, false]) {
+      const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
+      await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+        return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      await p.goto('http://localhost/b6/' + client + (hs ? '' : '&hs=0'));
+      await p.waitForTimeout(1200);
+      await p.evaluate(async () => { await document.fonts.ready; });
+      const problems = [];
+      const words = await p.evaluate(() => Array.from(document.querySelectorAll('#client-page .tooltip-popup[id^="ctip-"]')).map((t) => ({ id: t.id, text: t.textContent.replace(/\s+/g, ' ') })));
+      if (words.length !== 11) problems.push('expected 11 client tips, found ' + words.length);
+      for (const t of words) {
+        const bad = t.text.match(/\btry\b|\bpencil\b|\bat the (top|bottom)\b|\babove\b|\bbelow\b/i);
+        if (bad) problems.push(t.id + ' says "' + bad[0] + '"');
+      }
+      // open every tip that shows on this link, one at a time, and make sure it fits on the screen
+      const ids = await p.evaluate(() => Array.from(document.querySelectorAll('#client-page .info-btn[data-tip^="ctip-"]')).filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.dataset.tip));
+      for (const id of ids) {
+        await p.evaluate((id) => { const b = document.querySelector('#client-page .info-btn[data-tip="' + id + '"]'); b.scrollIntoView({ block: 'center' }); }, id);
+        await p.waitForTimeout(250);
+        await p.evaluate((id) => document.querySelector('#client-page .info-btn[data-tip="' + id + '"]').click(), id);
+        await p.waitForTimeout(250);
+        const r = await p.evaluate((id) => { const t = document.getElementById(id), b = t.getBoundingClientRect(); return { shown: b.width > 0 && getComputedStyle(t).visibility !== 'hidden', L: b.left, R: b.right, vw: innerWidth, hsWords: t.querySelector('.b6-hs-only') ? t.querySelector('.b6-hs-only').getBoundingClientRect().width > 0 : null }; }, id);
+        if (!r.shown) problems.push(id + ' did not open');
+        if (id === 'ctip-tax' && r.hsWords !== hs) problems.push('the tax tip ' + (hs ? 'leaves out' : 'shows') + ' the homestead words with Primary Residence ' + (hs ? 'on' : 'off'));
+        await p.evaluate((id) => { const c = document.querySelector('[data-close="' + id + '"]'); if (c) c.click(); }, id);
+        await p.waitForTimeout(150);
+      }
+      if (!ids.includes('ctip-tax')) problems.push('the tax tip is not on the screen');
+      report(!problems.length, 'client "i" tips, Primary Residence ' + (hs ? 'on' : 'off'), problems.join('\n          '));
       await ctx.close();
     }
   } finally { await browser.close(); }

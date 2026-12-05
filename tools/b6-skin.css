@@ -388,6 +388,8 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* "Next, explore..." starts its own line, so a sentence never begins at the end of one */
 #client-onboard-card .b6-ob-next { display: block; margin-top: 8px; }
 .b6-nowrap { white-space: nowrap; }
+/* the tax tip's homestead words, only when the lender left "Primary Residence" on */
+html.b6-no-homestead .b6-hs-only { display: none; }
 #client-onboard-card .b6-ob-key { list-style: none; padding: 0; margin: 14px auto 0; width: fit-content; text-align: left; font-size: 15.5px; line-height: 1.5; }
 #client-onboard-card .b6-ob-key li { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
 #client-onboard-card .b6-ob-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }

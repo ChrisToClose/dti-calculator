@@ -119,6 +119,50 @@ out = out.slice(0, obBtnAt) + obBtn.replace('>Next &#8594;</button>', '>Show me 
       <button id="b6-ob-explore" type="button">I\u2019ll explore on my own</button>
       <div class="b6-ob-note">Tap <b>?</b> anytime to see the tour again.</div>` + out.slice(obBtnEnd);
 
+// Client "i" tips (Chris, Dec 5, 2026): all 11 rewritten in plain words, picked one by one. No words about
+// where things sit, no "try", "Edit" instead of the old pencil, and tax timing that matches the tour (the
+// change shows up in the buyer's second year). Each tip's words sit between its close button and its own
+// closing </div>; nested example boxes inside a tip are counted, so the whole inside is replaced.
+function replaceTip(id, html) {
+  const open = once(out, ' id="' + id + '"');
+  const start = out.indexOf(' id="' + id + '"');
+  const btnEnd = out.indexOf('</button>', start) + '</button>'.length;
+  let depth = 1, i = btnEnd;
+  while (depth > 0) {
+    const nextOpen = out.indexOf('<div', i), nextClose = out.indexOf('</div>', i);
+    if (nextClose < 0) throw new Error('make-b6: tip ' + id + ' never closes');
+    if (nextOpen >= 0 && nextOpen < nextClose) { depth++; i = nextOpen + 4; }
+    else { depth--; i = nextClose + (depth ? 6 : 0); }
+  }
+  out = out.slice(0, btnEnd) + html + out.slice(i);
+}
+const EX = (t) => '<div class="tooltip-example">' + t + '</div>';
+const CLIENT_TIPS = {
+  'ctip-price': 'The price you’d offer on the home. Slide it down to see your monthly payment drop and your DTI move toward green. Tap <strong>Edit</strong> to type an exact price.',
+  'ctip-down': 'The money you put down upfront. The rest becomes your loan, so more down means a smaller payment. On a conventional loan, 20% or more down also removes mortgage insurance (PMI), an extra monthly cost.',
+  'ctip-term': 'How many years you’ll take to pay off the loan. 30 years gives the lowest monthly payment. 15 years costs more each month, but you build equity faster and pay much less interest overall. Tap each one to compare.',
+  'ctip-hoa': 'A monthly fee some communities charge for shared things like a pool, landscaping or building upkeep. It counts toward your DTI just like your mortgage. Get the exact amount from the listing or your agent.' +
+    EX('Example: a $550k condo with a $900/mo HOA can cost more each month than a $600k house with none.'),
+  'ctip-ins': 'A starting estimate of 0.5% of the price per year. Real Florida quotes vary a lot with the home’s age, roof and location. Once you have a quote from an insurance agent, tap <strong>Edit</strong> and enter it. It will show as <strong>ACTUAL</strong>.',
+  // the homestead words show only when the lender left "Primary Residence" on (see the page hook below)
+  'ctip-tax': 'An estimate from your county’s tax rate at this price<span class="b6-hs-only">, including Florida’s homestead exemption for a home you’ll live in</span>. Your real bill can be different, especially starting in your second year. Have the actual amount? Tap <strong>Edit</strong> and enter it.',
+  'ctip-new-const': '<strong>Why this matters</strong><br><br>On a newly built home, the county often has only taxed the land so far. Once the house itself is added, the tax bill can jump.<br><br>' +
+    EX('Example: a $450k new build might show $1,200 a year today and $6,000 or more once the home is counted.'),
+  'ctip-homestead-api': '<strong>What this means for you</strong><br><br>The current owner gets Florida’s homestead exemption, and their taxable value has been capped for years. That cap ends when the home sells. The county resets the value the January after you buy, so your bill from your second year on is often much higher than what the owner pays today.<br><br>' +
+    EX('Example: an owner paying $3,800 a year could mean $6,200 or more for the next buyer.'),
+  'ctip-flood': 'If the home is in a FEMA flood zone, your lender will require flood insurance. It’s a separate policy from homeowners insurance, and it isn’t optional. Your agent can tell you whether the home is in a flood zone.',
+  'ctip-cdd': 'A yearly fee in some Florida communities, mostly newer ones, that pays for things like the roads, water and sewer that were built for the neighborhood. It’s billed with your property taxes. Enter the yearly amount and we’ll work out the monthly cost.',
+  'ctip-rent': 'This is about your <strong>current home</strong>, the one you’re keeping and renting out, not the one you’re buying. Lenders count 75% of the rent toward that home’s mortgage payment. If that doesn’t cover the whole payment, the difference counts as a monthly debt and raises your DTI.',
+};
+for (const [id, html] of Object.entries(CLIENT_TIPS)) replaceTip(id, html);
+// Tip 6 says "homestead" only when it applies: the client screen marks the page when the lender turned
+// "Primary Residence" off (the link carries it), and the look file hides those words then.
+{
+  const hsAnchor = '  // client-homestead element removed; CS.homestead stays true by default\n';
+  once(out, hsAnchor);
+  out = out.replace(hsAnchor, () => hsAnchor + "  document.documentElement.classList.toggle('b6-no-homestead', !CS.homestead);   /* B6: tax tip mentions homestead only when it applies */\n");
+}
+
 // The old 10-page help guide is switched off on this page (its styles hide it) and the "?" button starts
 // the tour instead (see "client tour" in the startup script below). Chris, Dec 3, 2026: "completely reset
 // what makes most sense". The guide's code stays in the page untouched, because the page's own startup

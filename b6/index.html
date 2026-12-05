@@ -1663,6 +1663,8 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* "Next, explore..." starts its own line, so a sentence never begins at the end of one */
 #client-onboard-card .b6-ob-next { display: block; margin-top: 8px; }
 .b6-nowrap { white-space: nowrap; }
+/* the tax tip's homestead words, only when the lender left "Primary Residence" on */
+html.b6-no-homestead .b6-hs-only { display: none; }
 #client-onboard-card .b6-ob-key { list-style: none; padding: 0; margin: 14px auto 0; width: fit-content; text-align: left; font-size: 15.5px; line-height: 1.5; }
 #client-onboard-card .b6-ob-key li { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
 #client-onboard-card .b6-ob-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
@@ -2808,7 +2810,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Purchase Price</span>
             <span class="tip-anchor"><button class="info-btn" data-tip="ctip-price">i</button>
-              <div class="tooltip-popup" id="ctip-price"><button class="tooltip-close" data-close="ctip-price">&times;</button>The price you would offer on the home. Drag it lower to see how much your monthly payment drops and how much breathing room you gain on the bar above.</div>
+              <div class="tooltip-popup" id="ctip-price"><button class="tooltip-close" data-close="ctip-price">&times;</button>The price you’d offer on the home. Slide it down to see your monthly payment drop and your DTI move toward green. Tap <strong>Edit</strong> to type an exact price.</div>
             </span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
@@ -2832,7 +2834,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Down Payment</span>
             <span class="tip-anchor"><button class="info-btn" data-tip="ctip-down">i</button>
-              <div class="tooltip-popup" id="ctip-down"><button class="tooltip-close" data-close="ctip-down">&times;</button>The amount you pay upfront. The rest becomes your loan. At 20% or more, PMI (an extra monthly cost) disappears entirely. Watch the bar change as you slide.</div>
+              <div class="tooltip-popup" id="ctip-down"><button class="tooltip-close" data-close="ctip-down">&times;</button>The money you put down upfront. The rest becomes your loan, so more down means a smaller payment. On a conventional loan, 20% or more down also removes mortgage insurance (PMI), an extra monthly cost.</div>
             </span>
           </div>
           <span style="font-size:16px;font-weight:800;"><span style="color:var(--navy);" id="client-down-pct">5%</span><span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:4px;" id="client-down-amt">($20,000)</span></span>
@@ -2845,7 +2847,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
           <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Loan Term</span>
           <span class="tip-anchor"><button class="info-btn" data-tip="ctip-term">i</button>
-            <div class="tooltip-popup" id="ctip-term"><button class="tooltip-close" data-close="ctip-term">&times;</button>How many years to pay off the loan. 30 years = lowest monthly payment. 15 years = higher payment but you build equity faster and pay far less interest. Most buyers choose 30 years. Try both.</div>
+            <div class="tooltip-popup" id="ctip-term"><button class="tooltip-close" data-close="ctip-term">&times;</button>How many years you’ll take to pay off the loan. 30 years gives the lowest monthly payment. 15 years costs more each month, but you build equity faster and pay much less interest overall. Tap each one to compare.</div>
           </span>
         </div>
         <div style="display:flex;gap:8px;">
@@ -2861,7 +2863,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Monthly HOA Fee</span>
             <span class="tip-anchor"><button class="info-btn" data-tip="ctip-hoa">i</button>
-              <div class="tooltip-popup" id="ctip-hoa"><button class="tooltip-close" data-close="ctip-hoa">&times;</button>Some communities charge a monthly HOA (Homeowners Association) fee for shared amenities. This counts toward your qualifying limit. Always confirm the exact amount before making an offer. Not sure? Ask Chris.<div class="tooltip-example">A $550k condo with $900/mo HOA can cost more monthly than a $600k house with no HOA.</div></div>
+              <div class="tooltip-popup" id="ctip-hoa"><button class="tooltip-close" data-close="ctip-hoa">&times;</button>A monthly fee some communities charge for shared things like a pool, landscaping or building upkeep. It counts toward your DTI just like your mortgage. Get the exact amount from the listing or your agent.<div class="tooltip-example">Example: a $550k condo with a $900/mo HOA can cost more each month than a $600k house with none.</div></div>
             </span>
           </div>
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-hoa-val">$0/mo</span>
@@ -2875,7 +2877,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Homeowners Insurance</span>
             <span class="tip-anchor"><button class="info-btn" data-tip="ctip-ins">i</button>
-              <div class="tooltip-popup" id="ctip-ins"><button class="tooltip-close" data-close="ctip-ins">&times;</button>The starting estimate is based on 0.5% of the purchase price per year. Florida insurance costs vary a lot by location, home age, and roof type. Use the slider to adjust or tap the pencil to enter a real quote from an insurance agent.</div>
+              <div class="tooltip-popup" id="ctip-ins"><button class="tooltip-close" data-close="ctip-ins">&times;</button>A starting estimate of 0.5% of the price per year. Real Florida quotes vary a lot with the home’s age, roof and location. Once you have a quote from an insurance agent, tap <strong>Edit</strong> and enter it. It will show as <strong>ACTUAL</strong>.</div>
             </span>
           </div>
           <button class="pencil-btn" id="client-ins-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
@@ -2931,7 +2933,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;" id="client-tax-label">Est. Property Tax</span>
             <span class="tip-anchor"><button class="info-btn" data-tip="ctip-tax">i</button>
-              <div class="tooltip-popup" id="ctip-tax"><button class="tooltip-close" data-close="ctip-tax">&times;</button>Estimated using your county's official mill rate applied to the purchase price. Your first year's bill may differ from this estimate. Tap the pencil to enter an actual figure from a property listing or tax record.</div>
+              <div class="tooltip-popup" id="ctip-tax"><button class="tooltip-close" data-close="ctip-tax">&times;</button>An estimate from your county’s tax rate at this price<span class="b6-hs-only">, including Florida’s homestead exemption for a home you’ll live in</span>. Your real bill can be different, especially starting in your second year. Have the actual amount? Tap <strong>Edit</strong> and enter it.</div>
             </span>
           </div>
           <button class="pencil-btn" id="client-tax-pencil"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></button>
@@ -3059,12 +3061,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor" style="flex-shrink:0;margin-top:1px;">
                 <button class="info-btn" data-tip="ctip-new-const" style="background:rgba(146,64,14,0.12);color:#92400e;border-color:rgba(146,64,14,0.3);">i</button>
                 <div class="tooltip-popup" id="ctip-new-const" style="width:min(300px,calc(100vw - 32px));">
-                  <button class="tooltip-close" data-close="ctip-new-const">&times;</button>
-                  <strong>Why this matters</strong><br><br>
-                  On a new construction property, the county often has only the <em>land</em> on the tax roll — the building hasn't been fully assessed yet. That means the tax figure you see today could be a fraction of what the new owner will actually owe.<br><br>
-                  <div class="tooltip-example">Example: A $450k new build might show $1,200/yr in taxes based on land only — but once reassessed with the home, the bill could jump to $6,000+/yr.</div>
-                  <br>Year 2 can be a significant shock. Ask your builder for a projected tax estimate before relying on the current figure.
-                </div>
+                  <button class="tooltip-close" data-close="ctip-new-const">&times;</button><strong>Why this matters</strong><br><br>On a newly built home, the county often has only taxed the land so far. Once the house itself is added, the tax bill can jump.<br><br><div class="tooltip-example">Example: a $450k new build might show $1,200 a year today and $6,000 or more once the home is counted.</div></div>
               </span>
             </div>
             <div id="realie-new-const-reasons" style="font-size:12px;color:#92400e;margin-top:6px;line-height:1.7;"></div>
@@ -3077,12 +3074,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <span class="tip-anchor" style="flex-shrink:0;margin-top:1px;">
                 <button class="info-btn" data-tip="ctip-homestead-api" style="background:rgba(21,128,61,0.1);color:#15803d;border-color:rgba(21,128,61,0.3);">i</button>
                 <div class="tooltip-popup" id="ctip-homestead-api" style="width:min(300px,calc(100vw - 32px));">
-                  <button class="tooltip-close" data-close="ctip-homestead-api">&times;</button>
-                  <strong>What this means for the new buyer</strong><br><br>
-                  The <em>current</em> owner has a homestead exemption — meaning they get $50,000 knocked off their taxable value, and their assessed value is capped by Florida's Save Our Homes law (increases limited to 3%/yr or CPI).<br><br>
-                  <strong>That cap resets when the home sells.</strong> As the new buyer, your taxes will be reassessed at full market value the year after purchase — which is often significantly higher than what's showing on the listing today.<br><br>
-                  <div class="tooltip-example">Example: A seller paying $3,800/yr under SOH protection. New buyer at the same purchase price might owe $6,200+/yr once reassessed.</div>
-                </div>
+                  <button class="tooltip-close" data-close="ctip-homestead-api">&times;</button><strong>What this means for you</strong><br><br>The current owner gets Florida’s homestead exemption, and their taxable value has been capped for years. That cap ends when the home sells. The county resets the value the January after you buy, so your bill from your second year on is often much higher than what the owner pays today.<br><br><div class="tooltip-example">Example: an owner paying $3,800 a year could mean $6,200 or more for the next buyer.</div></div>
               </span>
             </div>
             <div style="font-size:11px;color:#15803d;margin-top:4px;line-height:1.5;">The Save Our Homes cap <strong>resets at sale</strong> — your taxes will reflect full market value, likely higher than the current bill.</div>
@@ -3097,7 +3089,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <label class="toggle"><input type="checkbox" id="client-flood"><div class="toggle-track"></div></label>
           <label for="client-flood" style="font-size:14px;font-weight:500;color:var(--text);cursor:pointer;">Property is in a Flood Zone</label>
           <span class="tip-anchor"><button class="info-btn" data-tip="ctip-flood">i</button>
-            <div class="tooltip-popup" id="ctip-flood"><button class="tooltip-close" data-close="ctip-flood">&times;</button>If this property is in a FEMA flood zone, your lender will require a separate flood insurance policy — this is not optional and not part of standard homeowners insurance. Your real estate agent can confirm whether a flood zone applies.</div>
+            <div class="tooltip-popup" id="ctip-flood"><button class="tooltip-close" data-close="ctip-flood">&times;</button>If the home is in a FEMA flood zone, your lender will require flood insurance. It’s a separate policy from homeowners insurance, and it isn’t optional. Your agent can tell you whether the home is in a flood zone.</div>
           </span>
         </div>
         <div id="client-flood-section" style="display:none;margin-top:12px;">
@@ -3115,7 +3107,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <label class="toggle"><input type="checkbox" id="client-cdd"><div class="toggle-track"></div></label>
           <label for="client-cdd" style="font-size:14px;font-weight:500;color:var(--text);cursor:pointer;">Property has a CDD Fee</label>
           <span class="tip-anchor"><button class="info-btn" data-tip="ctip-cdd">i</button>
-            <div class="tooltip-popup" id="ctip-cdd"><button class="tooltip-close" data-close="ctip-cdd">&times;</button>A CDD (Community Development District) fee is an annual charge on some Florida properties — especially new construction — used to repay bonds for infrastructure. It appears on your tax bill separately from regular property tax. Enter the annual amount and we'll calculate the monthly cost.</div>
+            <div class="tooltip-popup" id="ctip-cdd"><button class="tooltip-close" data-close="ctip-cdd">&times;</button>A yearly fee in some Florida communities, mostly newer ones, that pays for things like the roads, water and sewer that were built for the neighborhood. It’s billed with your property taxes. Enter the yearly amount and we’ll work out the monthly cost.</div>
           </span>
         </div>
         <div id="client-cdd-section" style="display:none;margin-top:12px;">
@@ -3146,7 +3138,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <div style="display:flex;align-items:center;gap:6px;">
               <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Monthly Rent on Home You're Keeping</span>
               <span class="tip-anchor"><button class="info-btn" data-tip="ctip-rent">i</button>
-                <div class="tooltip-popup" id="ctip-rent"><button class="tooltip-close" data-close="ctip-rent">&times;</button>This is about your <strong>current home</strong> — the one you're converting to a rental, not the home you're buying. Lenders can only count 75% of this rent to offset that property's existing mortgage. If 75% of the rent doesn't fully cover it, the gap is added to your monthly debt total and affects your DTI.</div>
+                <div class="tooltip-popup" id="ctip-rent"><button class="tooltip-close" data-close="ctip-rent">&times;</button>This is about your <strong>current home</strong>, the one you’re keeping and renting out, not the one you’re buying. Lenders count 75% of the rent toward that home’s mortgage payment. If that doesn’t cover the whole payment, the difference counts as a monthly debt and raises your DTI.</div>
               </span>
             </div>
             <span style="font-size:14px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-rent-val">$0/mo</span>
@@ -5961,6 +5953,7 @@ function initClientView(p) {
   document.getElementById('client-hoa').value = CS.hoa;
   document.getElementById('client-hoa-val').textContent = '$'+CS.hoa+'/mo';
   // client-homestead element removed; CS.homestead stays true by default
+  document.documentElement.classList.toggle('b6-no-homestead', !CS.homestead);   /* B6: tax tip mentions homestead only when it applies */
 
   /* Term buttons */
   document.querySelectorAll('.client-term-btn').forEach(function(btn){
