@@ -7202,6 +7202,9 @@ function initClientView(p) {
      breakdown beside the loan details and the location. A QR code and the disclaimer sit along
      the bottom. It is always one page: a long scenario (flood, HOA, CDD, a rental) gets smaller rows.
 
+     Tappable: the QR code and the words beside it open the scenario; the header's phone number,
+     email and website call, write and visit.
+
      White label: the lender's name, title, company, NMLS, phone, email and website are read from
      CONFIG.lender; the brand line and the photo come from the page's own header.
      ============================================================ */
@@ -7251,7 +7254,7 @@ function initClientView(p) {
     }
     /* Those font files hold the everyday Latin letters. Words with a letter outside that set (a name with
        an "š", say) are drawn in the built-in font, the way the PDF always drew them. */
-    var IN_FONT = /^[ -~ -£¥-¬®-ÿıŒœ–—‘-‚“-„•…€™]*$/;
+    var IN_FONT = /^[\u0020-\u007E\u00A0-\u00A3\u00A5-\u00AC\u00AE-\u00FF\u0131\u0152\u0153\u2013\u2014\u2018-\u201A\u201C-\u201E\u2022\u2026\u20AC\u2122]*$/;
     function look(text){ return hasF && (text == null || IN_FONT.test(String(text))); }
     function bodyFont(bold, text){ doc.setFont(look(text) ? 'DMSans' : 'helvetica', bold ? 'bold' : 'normal'); }
     function displayFont(text){ if (look(text)) doc.setFont('Bricolage', 'normal'); else doc.setFont('helvetica', 'bold'); }
@@ -7265,7 +7268,11 @@ function initClientView(p) {
         while (text.length > 1 && doc.getTextWidth(text) > maxW) text = text.slice(0, -2).replace(/\s+$/, '') + '…';
       }
       doc.text(text, x, y);
+      return text;
     }
+    /* A tappable area over one line of words (y is the line the words sit on). It is a little taller than
+       the words, for fingers. Tapping opens the address: a web page, "tel:" to call, "mailto:" to email. */
+    function tap(x, y, w, url){ if (url) doc.link(x - 0.5, y - 3.3, w + 1, 4.5, { url: String(url) }); }   /* 4.5 mm: lines are 4.5 mm apart, so areas never overlap */
 
     var L = CONFIG.lender, first = String(L.name).split(' ')[0];
     var site = String(L.website || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -7387,10 +7394,16 @@ function initClientView(p) {
     displayFont(); color(white); doc.setFontSize(19);
     doc.text('Housing Payment Calculator', tx, 20.5);
     var who = L.name + '  •  ' + L.title, co = L.company + '  •  NMLS# ' + L.nmls;
-    var reach = L.phoneDisplay + '  •  ' + L.emailParts.join('@') + '  •  ' + site;
+    var dot = '  •  ', mail = L.emailParts.join('@'), reach = L.phoneDisplay + dot + mail + dot + site;
     bodyFont(true, who); color(white); fitText(who, tx, 27.5, headW, 9, 7);
     bodyFont(false, co); color(pale); fitText(co, tx, 32.5, headW, 8, 6.5);
-    bodyFont(false, reach); fitText(reach, tx, 37, headW, 8, 6.5);
+    bodyFont(false, reach);
+    if (fitText(reach, tx, 37, headW, 8, 6.5) === reach) {
+      /* tap the phone number to call, the email to write, the website to visit */
+      tap(tx, 37, doc.getTextWidth(L.phoneDisplay), 'tel:' + L.phone);
+      tap(tx + doc.getTextWidth(L.phoneDisplay + dot), 37, doc.getTextWidth(mail), 'mailto:' + mail);
+      tap(tx + doc.getTextWidth(L.phoneDisplay + dot + mail + dot), 37, doc.getTextWidth(site), L.website);
+    }
 
     /* ---- Scenario name, address, date, who it's for ---- */
     y = 53;
@@ -7484,7 +7497,8 @@ function initClientView(p) {
     try {
       if (typeof qrcode === 'function') {
         var qr = qrcode(0, 'M');               /* 0 = pick size automatically, M = medium error correction */
-        qr.addData(saveQrUrl || shortLinkUrl(newLinkId()));   /* Q3 + S5: short link to the numbers they saved */
+        var reopenUrl = saveQrUrl || shortLinkUrl(newLinkId());   /* Q3 + S5: short link to the numbers they saved */
+        qr.addData(reopenUrl);
         qr.make();
         var n = qr.getModuleCount(), quiet = 2, px = 8, size = (n + quiet * 2) * px;
         var qrCanvas = document.createElement('canvas');
@@ -7498,11 +7512,18 @@ function initClientView(p) {
           }
         }
         doc.addImage(qrCanvas.toDataURL('image/png'), 'PNG', margin, y, 19, 19);
+        /* A QR code can't be scanned on the phone that is showing it, so the code and the words beside it
+           also open the scenario when tapped. */
+        var scanWords = 'Scan or tap to reopen your scenario';
         bodyFont(true); doc.setFontSize(8.5); color(ink);
-        doc.text('Scan to reopen your scenario', margin + 22, y + 6.5);
+        doc.text(scanWords, margin + 22, y + 6.5);
+        var scanW = doc.getTextWidth(scanWords);
+        doc.link(margin, y, 19, 19, { url: String(reopenUrl) });
+        tap(margin + 22, y + 6.5, scanW, reopenUrl);
         bodyFont(false, site); doc.setFontSize(8); color(blue);
         doc.text(site, margin + 22, y + 11);
-        textX = margin + 75;
+        tap(margin + 22, y + 11, doc.getTextWidth(site), L.website);
+        textX = Math.max(margin + 75, margin + 22 + scanW + 7);
       }
     } catch(e) {
       console.error('QR code could not be added to PDF:', e);

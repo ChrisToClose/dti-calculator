@@ -30,6 +30,7 @@
       lender's details from the settings (never a typed "Chris"), the status in the color key's words, the
       payment breakdown beside the loan details, the look's fonts (and the built-in font when they can't
       load), and always one page with nothing cut off or run together, even for the longest scenario.
+      Tappable: the QR code and the words beside it open the scenario; the header's phone, email and website work.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -518,7 +519,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const out = await p.evaluate(async ({ label, address, noTtf, rename }) => {
           const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
           const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
-          if (rename) Object.assign(CONFIG.lender, { title: 'Loan Officer', company: 'Example Home Loans', nmls: '1234567', phoneDisplay: '555.010.0199', emailParts: ['pat', 'example.com'], website: 'https://example.com' });
+          if (rename) Object.assign(CONFIG.lender, { title: 'Loan Officer', company: 'Example Home Loans', nmls: '1234567', phone: '5550100199', phoneDisplay: '555.010.0199', emailParts: ['pat', 'example.com'], website: 'https://example.com' });
           await Promise.all(['800 20px "Bricolage Grotesque"', '400 20px "DM Sans"', '700 20px "DM Sans"'].map((f) => document.fonts.load(f)));
           // the PDF's font files are fetched when the Save card comes near the screen
           const fontsEarly = !!window.b6PdfFonts;
@@ -546,6 +547,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
             roundedRect: (x, y, w, h, rx, ry, style) => shape(x, y, w, h, style),
             line: (x1, y1, x2, y2) => log.ops.push({ k: 'line', x1, y1, x2, y2 }),
             addImage: (data, fmt, x, y, w, h) => log.ops.push({ k: 'image', fmt, x, y, w, h }),
+            link: (x, y, w, h, o) => log.ops.push({ k: 'link', x, y, w, h, url: String((o && o.url) || '') }),
             save: (name) => { log.saved = String(name); },
             text: (t, x, y, o) => (Array.isArray(t) ? t : [t]).forEach((line, i) => log.ops.push({
               k: 'text', s: String(line), x, y: y + i * size * MM * ((o && o.lineHeightFactor) || 1.15),
@@ -605,6 +607,29 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (tiny) out.push(`type smaller than 7pt: "${tiny.s.slice(0, 30)}" at ${tiny.size.toFixed(1)}pt`);
         return out;
       };
+      // Tappable: the QR code and the words beside it open the scenario; the header's phone, email and website work too.
+      const taps = (r, problems) => {
+        const L = r.log, T = texts(L), l = r.lender, links = L.ops.filter((o) => o.k === 'link');
+        const covers = (k, o) => { const [x0, x1] = span(o); return k.x <= x0 + 0.1 && k.x + k.w >= x1 - 0.1 && k.y < o.y - 1.5 && k.y + k.h > o.y; };
+        const code = L.ops.find((o) => o.k === 'image' && o.y > PAGE_H / 2);
+        if (!L.qr || !code || !links.some((k) => k.url === L.qr && k.x <= code.x && k.y <= code.y && k.x + k.w >= code.x + code.w && k.y + k.h >= code.y + code.h)) problems.push('tapping the QR code should open the link it holds');
+        const words = T.find((o) => o.s === 'Scan or tap to reopen your scenario');
+        if (!words) problems.push('the words beside the QR code should say "Scan or tap to reopen your scenario"');
+        else if (!links.some((k) => k.url === L.qr && covers(k, words))) problems.push('tapping the words beside the QR code should open the scenario');
+        const line = T.find((o) => o.y < 42 && o.s.startsWith(l.phoneDisplay));
+        const want = [['phone number', 'tel:' + l.phone], ['email address', 'mailto:' + l.emailParts.join('@')], ['website', l.website]];
+        const found = want.map(([, url]) => links.find((k) => k.url === url && k.y < 42));
+        want.forEach(([what, url], i) => {
+          const k = found[i];
+          if (!k || !line || k.y > line.y - 1.5 || k.y + k.h < line.y || k.x < span(line)[0] - 1 || k.x + k.w > span(line)[1] + 1) problems.push(`the header's ${what} should be tappable (${url})`);
+          else if (k.h < 4) problems.push(`the tap area on the header's ${what} is too short for a finger (${k.h.toFixed(1)} mm)`);
+        });
+        if (found.every(Boolean) && !(found[0].x + found[0].w <= found[1].x && found[1].x + found[1].w <= found[2].x)) problems.push('the header\'s tap areas should sit side by side: phone, then email, then website');
+        const site = T.find((o) => o.y > FOOT && o.s === l.website.replace(/^https?:\/\//, '').replace(/\/$/, ''));
+        if (!site || !links.some((k) => k.url === l.website && covers(k, site))) problems.push('the website under the QR words should be tappable');
+        const off = links.filter((k) => k.x < 0 || k.y < 0 || k.x + k.w > PAGE_W || k.y + k.h > PAGE_H || !k.url);
+        if (off.length) problems.push(off.length + ' tap area(s) are off the page or have no address');
+      };
       const pdfCheck = async (what, opts, more) => {
         const r = await pdfRun(opts), problems = [];
         if (!r.log.saved || !/\.pdf$/.test(r.log.saved)) problems.push('Save did not make a PDF');
@@ -626,7 +651,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const plain = T.filter((o) => /helvetica/.test(o.font));
         if (plain.length) problems.push('words in the built-in font: ' + plain.slice(0, 3).map((o) => o.s.slice(0, 30)).join(' | '));
         for (const s of [`${l.name}  •  ${l.title}`, `${l.company}  •  NMLS# ${l.nmls}`, `${l.phoneDisplay}  •  ${l.emailParts.join('@')}  •  ${site}`,
-          'Housing Payment Calculator', 'Test scenario', 'For: Sarah', 'BACK-END DTI', 'FRONT-END DTI', 'TOTAL MONTHLY HOUSING PAYMENT', 'Ratios look good!', 'Scan to reopen your scenario', site])
+          'Housing Payment Calculator', 'Test scenario', 'For: Sarah', 'BACK-END DTI', 'FRONT-END DTI', 'TOTAL MONTHLY HOUSING PAYMENT', 'Ratios look good!', site])
           if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
         if (!T.some((o) => o.s.startsWith('123 Test St, St. Petersburg') && o.s.includes('Prepared by ' + l.name))) problems.push('the address and "Prepared by" line is missing');
         for (const [what, v] of Object.entries(r.screen)) if (!v || !has(L, v)) problems.push(`the PDF does not show the screen's ${what} figure (${v || 'not found on the screen'})`);
@@ -639,6 +664,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const email = (html.match(/disclaimer:\s*'([^']+)'/) || [])[1] || '';
         const said = T.filter((o) => o.size === 7).map((o) => o.s).join(' ');
         if (!email || !said.startsWith(email)) problems.push('the PDF\'s disclaimer is not the email\'s');
+        taps(r, problems);
       });
 
       await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });
@@ -653,6 +679,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const typed = T.filter((o) => !(o.y < 12 && o.size === 11) && /\bChris\b/.test(o.s));
         if (typed.length) problems.push('the PDF still says "Chris" with the lender renamed: ' + typed.slice(0, 3).map((o) => o.s.slice(0, 40)).join(' | '));
         if (T.filter((o) => o.s === 'DTI OVER LIMIT' && o.angle).length !== 2) problems.push('the over-limit watermark is missing');
+        taps(r, problems);   // with the renamed lender's phone, email and website
       });
 
       await pdfCheck('the longest scenario fits on one page', { query: 'inc=14000&hoa=350&fld=1&fi=150&cdd=1&ca=1800&ren=1&grn=2200&pit=2600&rr=1&nm2=Mike' }, (r, problems) => {
