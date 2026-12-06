@@ -37,6 +37,7 @@
       A small file: the QR code is drawn as exact shapes (no picture, no seams) and the file is packed.
   13. Save Scenario tells the email service it came from the test page and sends the screen's EST / ACTUAL /
       QUOTED tags (for the new email design). A stand-in human check and email service answer: nothing is sent.
+  14. When the human check fails, its own error code is added to the "didn't work" message, and nothing is sent.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -807,14 +808,15 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
     //     nothing is ever sent.
     {
       const workerHost = new URL(new Function('return ({' + html.match(/workerUrl:\s*'([^']+)'/)[0] + '})')().workerUrl).host;
-      const sendRun = async (query) => {
+      const sendRun = async (query, failCode) => {
         const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
         let sent = null;
         await ctx.route('**/*', (route) => {
           const req = route.request(), u = new URL(req.url());
           if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
           if (u.host === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body:
-            "window.turnstile={render:function(s,o){this.cb=o.callback;return 'w1';},reset:function(){},execute:function(){var cb=this.cb;setTimeout(function(){cb('stand-in-token');},10);}};if(window.onTurnstileLoad)window.onTurnstileLoad();" });
+            "window.turnstile={render:function(s,o){this.cb=o.callback;this.err=o['error-callback'];return 'w1';},reset:function(){},execute:function(){var t=this;setTimeout(function(){" +
+            (failCode ? "t.err('" + failCode + "');" : "t.cb('stand-in-token');") + "},10);}};if(window.onTurnstileLoad)window.onTurnstileLoad();" });
           if (u.host === workerHost && u.pathname === '/send-scenario') {
             const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
             if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
@@ -845,11 +847,15 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           const shown = { tax: read('client-tax-badge'), ins: read('client-ins-badge'),
             pmi: (document.getElementById('cbr-pmi-badge') || { style: { display: 'none' } }).style.display === 'none' ? '' : read('cbr-pmi-badge') };
           document.getElementById('btn-save-scenario').click();
-          for (let i = 0; i < 30; i++) { await wait(100); const c = document.getElementById('save-confirm') || document.querySelector('[id*="confirm"]'); if (c && c.style.display === 'block') break; }
-          return shown;
+          for (let i = 0; i < 30; i++) {
+            await wait(100);
+            const c = document.getElementById('save-confirm'), e = document.getElementById('save-error');
+            if ((c && c.style.display === 'block') || (e && e.style.display === 'block' && e.textContent.trim())) break;
+          }
+          return { shown, err: read('save-error') };
         });
         await ctx.close();
-        return { sent, screen, errors };
+        return { sent, screen: screen.shown, err: screen.err, errors };
       };
       for (const [what, query, want] of [
         ['usual (estimates)', '', { tax: 'EST', ins: 'EST', mi: 'EST' }],
@@ -867,6 +873,16 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         }
         if (r.errors.length) problems.push('page error: ' + r.errors[0]);
         report(!problems.length, 'Save sends the email service the test page and the screen\'s tags: ' + what, problems.join('\n          '));
+      }
+
+      // 14. When the human check fails, its own error code shows in the message (Dec 6, 2026), and nothing is sent.
+      {
+        const r = await sendRun('', '300030'), problems = [];
+        if (r.sent) problems.push('something was sent although the human check failed');
+        if (!/security check didn.t work/.test(r.err)) problems.push('the usual "didn\'t work" message is missing: ' + JSON.stringify(r.err));
+        if (!/\(check code 300030\)/.test(r.err)) problems.push('the check\'s error code is not in the message: ' + JSON.stringify(r.err));
+        if (r.errors.length) problems.push('page error: ' + r.errors[0]);
+        report(!problems.length, 'a failed human check shows its error code', problems.join('\n          '));
       }
     }
   } finally { await browser.close(); }

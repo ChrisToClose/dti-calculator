@@ -339,6 +339,20 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
   out = out.replace(send, () => "body: JSON.stringify({ params: b6Email, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })");
 }
 
+// 2e. The human check's own error code, added to its "didn't work" message (Dec 6, 2026, Chris OK'd it). Chris's
+//     iPhone got "The security check didn't work" twice on the test page; the code from the check says why, so the
+//     cause is found, not guessed. Test page only. The message text itself is kept exactly as the page has it.
+{
+  const cb = /'error-callback': function \(\) \{ if \(tsPending\) \{ var p = tsPending; tsPending = null; p\.reject\(new Error\(('[^']*')\)\); \} \},/g;
+  const n1 = (out.match(cb) || []).length;
+  if (n1 !== 1) throw new Error(`make-b6: expected the human check's error callback once in preview/index.html, found ${n1}`);
+  out = out.replace(cb, (m, msg) => `'error-callback': function (code) { window.b6CheckCode = String(code); if (tsPending) { var p = tsPending; tsPending = null; p.reject(new Error(${msg} + ' (check code ' + code + ')')); } },`);
+  const ex = /catch \(e\) \{ tsPending = null; reject\(new Error\(('[^']*')\)\); return; \}/g;
+  const n2 = (out.match(ex) || []).length;
+  if (n2 !== 1) throw new Error(`make-b6: expected the human check's start-up catch once in preview/index.html, found ${n2}`);
+  out = out.replace(ex, (m, msg) => `catch (e) { tsPending = null; reject(new Error(${msg} + ' (start: ' + String((e && e.message) || e).slice(0, 80) + ')')); return; }`);
+}
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;

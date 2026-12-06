@@ -5516,7 +5516,7 @@ function loadHumanCheck() {
         appearance: 'interaction-only',
         execution: 'execute',
         callback: function (token) { if (tsPending) { var p = tsPending; tsPending = null; p.resolve(token); } },
-        'error-callback': function () { if (tsPending) { var p = tsPending; tsPending = null; p.reject(new Error('The security check didn\u2019t work. Please refresh the page and try again.')); } },
+        'error-callback': function (code) { window.b6CheckCode = String(code); if (tsPending) { var p = tsPending; tsPending = null; p.reject(new Error('The security check didn\u2019t work. Please refresh the page and try again.' + ' (check code ' + code + ')')); } },
         'expired-callback': function () {},
       });
     } catch (e) { tsLoadFailed = true; }
@@ -5536,7 +5536,7 @@ function getHumanToken() {
     }
     tsPending = { resolve: resolve, reject: reject };
     try { window.turnstile.reset(tsWidgetId); window.turnstile.execute(tsWidgetId); }
-    catch (e) { tsPending = null; reject(new Error('The security check didn\u2019t work. Please refresh the page and try again.')); return; }
+    catch (e) { tsPending = null; reject(new Error('The security check didn\u2019t work. Please refresh the page and try again.' + ' (start: ' + String((e && e.message) || e).slice(0, 80) + ')')); return; }
     setTimeout(function () {
       if (tsPending) { tsPending = null; reject(new Error('The security check timed out. Please try again.')); }
     }, 60000);
