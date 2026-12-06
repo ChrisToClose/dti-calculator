@@ -34,6 +34,7 @@
       Under the breakdown, the property tax note in Chris's words (and no "estimate" for an actual tax figure).
       EST / ACTUAL tags beside tax, insurance and conventional mortgage insurance, the same as the screen's.
       "Link works for up to 90 days" under the QR words, with the link service's own number.
+      A small file: the QR code is drawn as exact shapes (no picture, no seams) and the file is packed.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -533,7 +534,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           // the stand-in for the PDF library
           const MM = 25.4 / 72, measure = document.createElement('canvas').getContext('2d');
           try { measure.fontKerning = 'none'; } catch (e) {}   // a PDF sets type letter by letter
-          const log = { ops: [], fonts: [], saved: null, pages: 1, qr: null };
+          const log = { ops: [], fonts: [], saved: null, pages: 1, qr: null, setup: null };
           let font = ['helvetica', 'normal'], size = 16, fill = null;
           const width = (t) => {
             measure.font = font[0] === 'Bricolage' ? `800 ${size}px "Bricolage Grotesque"` : (font[1] === 'bold' ? '700 ' : '400 ') + size + 'px ' + (font[0] === 'DMSans' ? '"DM Sans"' : 'Arial, Helvetica, sans-serif');
@@ -569,8 +570,9 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
             };
             return (...a) => { if (does[k]) does[k](...a); return doc; };
           } });
-          window.jspdf = { jsPDF: function () { return doc; } };
-          window.qrcode = () => ({ addData: (d) => { log.qr = String(d); }, make() {}, getModuleCount: () => 25, isDark: (r, c) => (r * 3 + c) % 2 === 0 });
+          window.jspdf = { jsPDF: function (setup) { log.setup = setup || {}; return doc; } };
+          // a stand-in QR pattern of 2 x 2 blocks, so there are runs of dark squares both across and down
+          window.qrcode = () => ({ addData: (d) => { log.qr = String(d); }, make() {}, getModuleCount: () => 25, isDark: (r, c) => ((r >> 1) + (c >> 1)) % 2 === 0 });
 
           document.getElementById('save-email').value = 'a@example.com';
           document.getElementById('save-label').value = label;
@@ -591,6 +593,12 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       const has = (L, s) => texts(L).some((o) => o.s === s);
       const span = (o) => { const x0 = o.align === 'right' ? o.x - o.w : o.align === 'center' ? o.x - o.w / 2 : o.x; return [x0, x0 + o.w]; };
       const disclaimerOf = (L) => texts(L).filter((o) => o.size === 7 && o.y > FOOT && o.x > MARGIN + 60).map((o) => o.s).join(' ');   // the small print right of the QR block
+      // The QR code is drawn as shapes: navy rectangles inside a 19 mm white box in the footer's corner.
+      const qrOf = (L) => {
+        const box = L.ops.find((o) => o.k === 'rect' && o.fill === '255,255,255' && o.y > FOOT && Math.abs(o.w - 19) < 0.01 && Math.abs(o.h - 19) < 0.01);
+        const dark = box ? L.ops.filter((o) => o.k === 'rect' && o.fill === '19,33,63' && o.x > box.x - 0.01 && o.y > box.y - 0.01 && o.x + o.w < box.x + box.w + 0.01 && o.y + o.h < box.y + box.h + 0.01) : [];
+        return { box, dark };
+      };
       const rowsOf = (L) => L.ops.filter((o) => o.k === 'rect' && o.fill && Math.abs(o.w - COL) < 0.1);
       // one page, nothing cut off, nothing run together
       const fit = (L) => {
@@ -606,8 +614,8 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           if (r.y + r.h > FOOT - 4) out.push('a row runs into the footer');
         }
         if (!L.ops.some((o) => o.k === 'line' && Math.abs(o.y1 - FOOT) < 0.1 && Math.abs(o.y2 - FOOT) < 0.1)) out.push('the footer line is missing');
-        const qr = L.ops.find((o) => o.k === 'image' && o.y > PAGE_H / 2);   // the picture in the lower half (the photo is in the header)
-        if (!qr || !L.qr) out.push('the QR code is missing');
+        const qr = qrOf(L).box;
+        if (!qr || !qrOf(L).dark.length || !L.qr) out.push('the QR code is missing (it should be drawn as shapes in the footer)');
         else if (qr.y < FOOT || qr.y + qr.h > PAGE_H - 8) out.push(`the QR code is not fully on the page (${qr.y.toFixed(0)} to ${(qr.y + qr.h).toFixed(0)} mm of ${PAGE_H})`);
         if (T.some((o) => o.y > PAGE_H - 8)) out.push('words run off the bottom of the page');
         if (T.some((o) => o.y > FOOT - 2.5 && o.y < FOOT + 2)) out.push('words run into the footer line');
@@ -619,7 +627,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       const taps = (r, problems) => {
         const L = r.log, T = texts(L), l = r.lender, links = L.ops.filter((o) => o.k === 'link');
         const covers = (k, o) => { const [x0, x1] = span(o); return k.x <= x0 + 0.1 && k.x + k.w >= x1 - 0.1 && k.y < o.y - 1.5 && k.y + k.h > o.y; };
-        const code = L.ops.find((o) => o.k === 'image' && o.y > PAGE_H / 2);
+        const code = qrOf(L).box;
         if (!L.qr || !code || !links.some((k) => k.url === L.qr && k.x <= code.x && k.y <= code.y && k.x + k.w >= code.x + code.w && k.y + k.h >= code.y + code.h)) problems.push('tapping the QR code should open the link it holds');
         const words = T.find((o) => o.s === 'Scan or tap to reopen your scenario');
         if (!words) problems.push('the words beside the QR code should say "Scan or tap to reopen your scenario"');
@@ -675,6 +683,35 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         else if (!note || note.s !== want) problems.push(`the PDF should say "${want}" under the QR words, got "${note ? note.s : ''}"`);
         else if (!words || note.y < words.y + 2 || note.y > words.y + 6 || Math.abs(note.x - words.x) > 0.1) problems.push('the link note should sit right under the words beside the QR code');
       };
+      // A small file: the QR code is drawn as shapes (it was a picture, three quarters of the file) and the file is packed.
+      const smallFile = (r, problems) => {
+        const L = r.log, { box, dark } = qrOf(L);
+        if (L.ops.some((o) => o.k === 'image' && o.y > PAGE_H / 2)) problems.push('the QR code should be drawn as shapes, not added as a picture');
+        if (!L.setup || L.setup.compress !== true) problems.push('the PDF file should be packed (compress: true)');
+        if (!box || !dark.length) return;
+        // every square of the stand-in pattern (25 x 25, 2 x 2 blocks) is dark or light exactly as the pattern says
+        const n = 25, quiet = 2, cell = 19 / (n + quiet * 2), x0 = box.x + quiet * cell, y0 = box.y + quiet * cell;
+        let wrong = 0;
+        for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+          const px = x0 + (col + 0.5) * cell, py = y0 + (row + 0.5) * cell;
+          const drawn = dark.some((o) => px > o.x && px < o.x + o.w && py > o.y && py < o.y + o.h);
+          if (drawn !== (((row >> 1) + (col >> 1)) % 2 === 0)) wrong++;
+        }
+        if (wrong) problems.push(`${wrong} of the QR code's ${n * n} squares are drawn wrong`);
+        // no square is drawn bigger than it is (a scanner needs dark and light squares the same size)
+        const onGrid = (v) => Math.abs(v / cell - Math.round(v / cell)) < 1e-6;
+        if (dark.some((o) => !onGrid(o.x - x0) || !onGrid(o.y - y0) || !onGrid(o.w) || !onGrid(o.h))) problems.push('the QR code\'s shapes should line up with its squares exactly');
+        // where two dark squares meet, the line between them lies inside one shape (no pale seams)
+        let seams = 0;
+        for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+          const isDark = (rr, cc) => rr >= 0 && cc >= 0 && rr < n && cc < n && ((rr >> 1) + (cc >> 1)) % 2 === 0;
+          if (!isDark(row, col)) continue;
+          const inside = (px, py) => dark.some((o) => px > o.x + 1e-9 && px < o.x + o.w - 1e-9 && py > o.y + 1e-9 && py < o.y + o.h - 1e-9);
+          if (isDark(row, col + 1) && !inside(x0 + (col + 1) * cell, y0 + (row + 0.5) * cell)) seams++;
+          if (isDark(row + 1, col) && !inside(x0 + (col + 0.5) * cell, y0 + (row + 1) * cell)) seams++;
+        }
+        if (seams) problems.push(`${seams} joins between dark squares are not covered by one shape (they could show as pale seams)`);
+      };
       const pdfCheck = async (what, opts, more) => {
         const r = await pdfRun(opts), problems = [];
         if (!r.log.saved || !/\.pdf$/.test(r.log.saved)) problems.push('Save did not make a PDF');
@@ -713,6 +750,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         noteCheck(r, problems);
         tagCheck(r, problems, { tax: 'EST', ins: 'EST', mi: 'EST' });
         linkNote(r, problems);
+        smallFile(r, problems);
       });
 
       await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });

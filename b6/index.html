@@ -7231,7 +7231,8 @@ function initClientView(p) {
 
   function drawScenarioPdf(result, params, F){
     var jsPDFLib = (typeof window.jspdf !== 'undefined') ? window.jspdf.jsPDF : jsPDF;
-    var doc = new jsPDFLib({ orientation:'portrait', unit:'mm', format:'letter' });
+    /* compress: the file's insides are packed, which makes it several times smaller to text or email */
+    var doc = new jsPDFLib({ orientation:'portrait', unit:'mm', format:'letter', compress: true });
     var ok = !!(result && !result.error);
     var isOver = ok && result.overallStatus === 'over';
     var isWarn = ok && result.overallStatus === 'warn';
@@ -7539,25 +7540,38 @@ function initClientView(p) {
         var reopenUrl = saveQrUrl || shortLinkUrl(newLinkId());   /* Q3 + S5: short link to the numbers they saved */
         qr.addData(reopenUrl);
         qr.make();
-        var n = qr.getModuleCount(), quiet = 2, px = 8, size = (n + quiet * 2) * px;
-        var qrCanvas = document.createElement('canvas');
-        qrCanvas.width = size; qrCanvas.height = size;
-        var qctx = qrCanvas.getContext('2d');
-        qctx.fillStyle = '#ffffff'; qctx.fillRect(0, 0, size, size);
-        qctx.fillStyle = 'rgb(' + ink.join(',') + ')';
-        for (var qr_r = 0; qr_r < n; qr_r++) {
-          for (var qr_c = 0; qr_c < n; qr_c++) {
-            if (qr.isDark(qr_r, qr_c)) qctx.fillRect((qr_c + quiet) * px, (qr_r + quiet) * px, px, px);
+        /* Drawn as shapes, not as a picture: sharp at any zoom, and the picture was three quarters of the
+           file's size. Every dark square is covered twice, once by its row's run of dark squares and once
+           by its column's run. So the line where two dark squares meet always lies inside one shape and can
+           never show as a pale seam, and no square is drawn any bigger than it is (a scanner needs the dark
+           and light squares the same size). The white box behind is the quiet border. */
+        var n = qr.getModuleCount(), quiet = 2, qrSize = 19, cell = qrSize / (n + quiet * 2);
+        var qx = margin + quiet * cell, qy = y + quiet * cell, run, qr_r, qr_c;
+        fill(white); doc.rect(margin, y, qrSize, qrSize, 'F');
+        fill(ink);
+        for (qr_r = 0; qr_r < n; qr_r++) {
+          for (qr_c = 0; qr_c < n; qr_c += run) {
+            run = 1;
+            if (!qr.isDark(qr_r, qr_c)) continue;
+            while (qr_c + run < n && qr.isDark(qr_r, qr_c + run)) run++;
+            doc.rect(qx + qr_c * cell, qy + qr_r * cell, run * cell, cell, 'F');
           }
         }
-        doc.addImage(qrCanvas.toDataURL('image/png'), 'PNG', margin, y, 19, 19);
+        for (qr_c = 0; qr_c < n; qr_c++) {
+          for (qr_r = 0; qr_r < n; qr_r += run) {
+            run = 1;
+            if (!qr.isDark(qr_r, qr_c)) continue;
+            while (qr_r + run < n && qr.isDark(qr_r + run, qr_c)) run++;
+            if (run > 1) doc.rect(qx + qr_c * cell, qy + qr_r * cell, cell, run * cell, 'F');
+          }
+        }
         /* A QR code can't be scanned on the phone that is showing it, so the code and the words beside it
            also open the scenario when tapped. */
         var scanWords = 'Scan or tap to reopen your scenario';
         bodyFont(true); doc.setFontSize(8.5); color(ink);
         doc.text(scanWords, margin + 22, y + 6.5);
         var scanW = doc.getTextWidth(scanWords);
-        doc.link(margin, y, 19, 19, { url: String(reopenUrl) });
+        doc.link(margin, y, qrSize, qrSize, { url: String(reopenUrl) });
         tap(margin + 22, y + 6.5, scanW, reopenUrl);
         /* How long the link lasts. LINK_DAYS mirrors the link service's own setting (ttlDays in tax-worker.js);
            a link made from the lender's link ends when that one does, so "up to". */
