@@ -31,7 +31,7 @@ real calculator. Doing it on the test page first would mean doing it twice.
 | Apply Now link | christoclose.com | In the lender settings |
 | Instagram | @ChrisToClose | In the lender settings |
 | Brand name and logo wording | ChrisToClose (logo shows "To" in a second color) | No |
-| Headshot | Built into the page; also `email/headshot.jpg`, `tools/b6-headshot.jpg` | No |
+| Headshot | Built into the page; also `email/headshot.jpg`, `tools/b6-headshot.jpg` | No (the new email's round photo is made from any photo by `tools/make-email-photo.py`) |
 | Colors | Blues and navy | Yes on the test page: one block at the top of `tools/b6-skin.css` (the green / yellow / red DTI colors stay the same for everyone) |
 | Link preview (title, words, picture) | "ChrisToClose Home Calculator", `og-image-1200x630-3.png` | No |
 | Web address | calc.christoclose.com | No (each lender's own address, or a shared one) |
@@ -62,6 +62,12 @@ real calculator. Doing it on the test page first would mean doing it twice.
 **Saved-scenario email** (`email/scenario-email-template.html`, `tax-worker.js`)
 - Name, title, phone in the header and the Call button; "Prepared by Chris Greenidge"
 - Error messages ("contact Chris directly")
+- The new design in the B6 look (`email/scenario-email-b6.html`, built by `tools/make-email.js`, Dec 6, 2026;
+  not in use yet) types in nothing of Chris's: name, title, company, NMLS #, phone, email, website, brand,
+  photo address and the company tagline ("Proud to be Employee Owned") are blanks the email service fills
+  from its lender settings. "Equal Housing Opportunity" is typed in because every lender needs it.
+  `tools/check-email.js` renames the lender and fails if anything of Chris's still shows.
+- Its round photo, `email/headshot-b6.png`, is a file per lender: `python3 tools/make-email-photo.py their-photo.jpg`
 
 **Share message and link preview**
 - "Chris set this up for us", "ChrisToClose's Housing Payment Calculator"
