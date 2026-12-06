@@ -293,7 +293,7 @@ function swap(from, to) { once(out, from); out = out.replace(from, () => to); }
 }
 
 // 2b. The header: Chris's new headshot (tools/b6-headshot.jpg), and the "To" in ChrisToClose's wrapped so it can be navy.
-//     The saved-scenario PDF draws this same photo, so it gets the new one too.
+//     The saved-scenario PDF draws this same photo (tools/b6-pdf.js finds it in the header).
 const headshot = fs.readFileSync(path.join(__dirname, 'b6-headshot.jpg')).toString('base64');
 const photoRe = /<img src="data:image\/jpeg;base64,[A-Za-z0-9+\/=]+"(\s+style="[^"]*" alt="Chris Greenidge">)/g;
 const photoHits = (out.match(photoRe) || []).length;
@@ -306,6 +306,26 @@ out = out.replace(brandLine, () => `">Chris<span class="b6-to">To</span>Close's<
 const lenderBrand = `">ChrisToClose</div>`;
 once(out, lenderBrand);
 out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close</div>`);
+
+// 2c. The saved-scenario PDF in the B6 look (Chris, Dec 6, 2026): tools/b6-pdf.js takes the place of the page's
+//     own PDF drawing: a navy header, the DTI card and payment box like the screen, then two columns, always on
+//     one page. Its fonts are the look's own, kept as .ttf files in fonts/ (see "saved PDF: fonts" below).
+//     If the preview page's PDF drawing ever changes, the build stops here, so the change is carried over to
+//     tools/b6-pdf.js by hand instead of being quietly lost on the test page.
+{
+  const PDF_PREVIEW = 'faee451e9ddc054a';   // fingerprint of the preview page's PDF drawing that tools/b6-pdf.js was written from
+  const a = '  /* ============================================================\n     CLIENT: GENERATE PDF (jsPDF \u2014 clean downloadable file)\n     ============================================================ */\n  function triggerClientPrint(result, params){';
+  const b = '    doc.save(filename);\n  }\n';
+  once(src, a);
+  const from = src.indexOf(a), to = src.indexOf(b, from);
+  if (to < 0) throw new Error('make-b6: the end of the page\'s PDF drawing was not found');
+  const print = require('crypto').createHash('sha256').update(src.slice(from, to + b.length)).digest('hex').slice(0, 16);
+  if (print !== PDF_PREVIEW) throw new Error(`make-b6: the preview page's PDF drawing has changed (fingerprint ${print}, expected ${PDF_PREVIEW}).\nCarry the change over to tools/b6-pdf.js, then put the new fingerprint in tools/make-b6.js.`);
+  once(out, a);
+  const i = out.indexOf(a), j = out.indexOf(b, i);
+  if (j < 0) throw new Error('make-b6: the end of the page\'s PDF drawing was not found');
+  out = out.slice(0, i) + fs.readFileSync(path.join(__dirname, 'b6-pdf.js'), 'utf8') + out.slice(j + b.length);
+}
 
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
@@ -752,6 +772,39 @@ out = out.replace('</body>', () => `<script id="b6-boot">
 
   /* Welcome card: the lender's photo and first name, and "Show me around" starts the tour in its place.
      "I'll explore on my own" closes it the page's usual way. If the tour could not start, both just close it. */
+  /* Saved-scenario PDF (Dec 6, 2026): the PDF is drawn in the look's fonts (tools/b6-pdf.js). The PDF library
+     cannot read the page's web fonts, so the same three fonts are also kept as .ttf files. They are fetched
+     quietly when the Save card comes near the screen (the lender screen never shows it), or when someone
+     starts filling it in. Until they arrive, or if they never do, the PDF uses its built-in font. */
+  step('saved PDF: fonts', function(){
+    var save = byId('btn-save-scenario');
+    if (!save || !window.fetch || !window.btoa || !window.Promise || !window.Uint8Array) return;
+    var files = { regular: 'dm-sans-latin-400-normal', bold: 'dm-sans-latin-700-normal', display: 'bricolage-grotesque-latin-800-normal' };
+    var asked = false;
+    function load(){
+      if (asked) return;
+      asked = true;
+      var got = {};
+      Promise.all(Object.keys(files).map(function(k){
+        return fetch('/dti-calculator/fonts/' + files[k] + '.ttf').then(function(r){
+          if (!r.ok) throw new Error('font file ' + r.status);
+          return r.arrayBuffer();
+        }).then(function(buf){
+          var a = new Uint8Array(buf), s = '';
+          for (var i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+          got[k] = btoa(s);
+        });
+      })).then(function(){ window.b6PdfFonts = got; }).catch(function(){ asked = false; });
+    }
+    if (window.IntersectionObserver) {
+      var io = new IntersectionObserver(function(entries){
+        for (var i = 0; i < entries.length; i++) if (entries[i].isIntersecting) { io.disconnect(); load(); return; }
+      }, { rootMargin: '800px 0px' });
+      io.observe(save);
+    }
+    ['save-email', 'save-label', 'save-address'].forEach(function(id){ var f = byId(id); if (f) f.addEventListener('focus', load); });
+  });
+
   step('client welcome', function(){
     var ob = byId('client-onboard'), go = byId('client-onboard-next'), solo = byId('b6-ob-explore');
     if (!ob || !go) return;

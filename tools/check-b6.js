@@ -26,6 +26,10 @@
       and Mortgage insurance are separate stops, so the tall FICO grid isn't lit with step 4); every stop's step
       starts on screen and clear of the tour's words, and "Done" closes it. The mortgage insurance words follow
       the loan type, and the stop is skipped when the calculator hides that step (conventional, 20%+ down).
+  12. The saved-scenario PDF in the B6 look (Dec 6, 2026): a navy header with no orange or teal left, the
+      lender's details from the settings (never a typed "Chris"), the status in the color key's words, the
+      payment breakdown beside the loan details, the look's fonts (and the built-in font when they can't
+      load), and always one page with nothing cut off or run together, even for the longest scenario.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -487,6 +491,191 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       if (errors.length) problems.push('page error: ' + errors[0]);
       report(!problems.length, `lender tour at ${w}x${h}`, problems.join('\n          '));
       await ctx.close();
+    }
+
+    // 12. The saved-scenario PDF in the B6 look. Outside libraries are blocked in these checks, so a stand-in for
+    //     the PDF library writes down what the page draws. Its text widths come from the browser's own measuring
+    //     with the look's real fonts, so "does it fit" gets a true answer. Nothing is ever sent.
+    {
+      const PAGE_W = 215.9, PAGE_H = 279.4, MARGIN = 16, FOOT = PAGE_H - 36, COL = (PAGE_W - MARGIN * 2 - 8) / 2;
+      const pdfRun = async ({ query = '', label = 'Test scenario', address = '123 Test St, St. Petersburg', noTtf = false, rename = false } = {}) => {
+        const body = rename ? html.replace("name:'Chris Greenidge'", "name:'Pat Example'") : html;
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+        await ctx.route('**/*', (route) => {
+          const u = new URL(route.request().url());
+          if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body });
+          const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+          if (font && noTtf && font.endsWith('.ttf')) return route.fulfill({ status: 404, body: '' });
+          return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+        });
+        const p = await ctx.newPage();
+        const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+        p.on('dialog', (d) => d.dismiss().catch(() => {}));
+        const q = new URLSearchParams(client.slice(1));
+        for (const [k, v] of new URLSearchParams(query)) q.set(k, v);
+        await p.goto('http://localhost/b6/?' + q.toString());
+        await p.waitForTimeout(1200);
+        const out = await p.evaluate(async ({ label, address, noTtf, rename }) => {
+          const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+          const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
+          if (rename) Object.assign(CONFIG.lender, { title: 'Loan Officer', company: 'Example Home Loans', nmls: '1234567', phoneDisplay: '555.010.0199', emailParts: ['pat', 'example.com'], website: 'https://example.com' });
+          await Promise.all(['800 20px "Bricolage Grotesque"', '400 20px "DM Sans"', '700 20px "DM Sans"'].map((f) => document.fonts.load(f)));
+          // the PDF's font files are fetched when the Save card comes near the screen
+          const fontsEarly = !!window.b6PdfFonts;
+          document.getElementById('btn-save-scenario').scrollIntoView();
+          for (let i = 0; i < 50 && !window.b6PdfFonts && !noTtf; i++) await wait(100);
+          if (noTtf) await wait(600);
+
+          // the stand-in for the PDF library
+          const MM = 25.4 / 72, measure = document.createElement('canvas').getContext('2d');
+          try { measure.fontKerning = 'none'; } catch (e) {}   // a PDF sets type letter by letter
+          const log = { ops: [], fonts: [], saved: null, pages: 1, qr: null };
+          let font = ['helvetica', 'normal'], size = 16, fill = null;
+          const width = (t) => {
+            measure.font = font[0] === 'Bricolage' ? `800 ${size}px "Bricolage Grotesque"` : (font[1] === 'bold' ? '700 ' : '400 ') + size + 'px ' + (font[0] === 'DMSans' ? '"DM Sans"' : 'Arial, Helvetica, sans-serif');
+            return measure.measureText(String(t)).width * MM;
+          };
+          const shape = (x, y, w, h, style) => log.ops.push({ k: 'rect', x, y, w, h, fill: /F/.test(style || '') && fill ? fill.join(',') : '' });
+          const does = {
+            setFont: (f, st) => { font = [f, st || 'normal']; },
+            setFontSize: (n) => { size = n; },
+            setFillColor: (r, g, b) => { fill = [r, g, b]; },
+            addFont: (file, family, style) => { log.fonts.push(family + ' ' + style); },
+            addPage: () => { log.pages++; },
+            rect: shape,
+            roundedRect: (x, y, w, h, rx, ry, style) => shape(x, y, w, h, style),
+            line: (x1, y1, x2, y2) => log.ops.push({ k: 'line', x1, y1, x2, y2 }),
+            addImage: (data, fmt, x, y, w, h) => log.ops.push({ k: 'image', fmt, x, y, w, h }),
+            save: (name) => { log.saved = String(name); },
+            text: (t, x, y, o) => (Array.isArray(t) ? t : [t]).forEach((line, i) => log.ops.push({
+              k: 'text', s: String(line), x, y: y + i * size * MM * ((o && o.lineHeightFactor) || 1.15),
+              w: width(line) + ((o && o.charSpace) || 0) * (String(line).length - 1),
+              align: (o && o.align) || 'left', angle: (o && o.angle) || 0, font: font.join(' '), size })),
+          };
+          const doc = new Proxy({}, { get: (t, k) => {
+            if (k === 'then') return undefined;
+            if (k === 'GState') return function GState() {};
+            if (k === 'getTextWidth') return (t2) => width(t2);
+            if (k === 'getFontSize') return () => size;
+            if (k === 'splitTextToSize') return (t2, max) => {
+              const lines = []; let cur = '';
+              for (const word of String(t2).split(' ')) { const next = cur ? cur + ' ' + word : word; if (cur && width(next) > max) { lines.push(cur); cur = word; } else cur = next; }
+              return cur ? lines.concat(cur) : lines;
+            };
+            return (...a) => { if (does[k]) does[k](...a); return doc; };
+          } });
+          window.jspdf = { jsPDF: function () { return doc; } };
+          window.qrcode = () => ({ addData: (d) => { log.qr = String(d); }, make() {}, getModuleCount: () => 25, isDark: (r, c) => (r * 3 + c) % 2 === 0 });
+
+          document.getElementById('save-email').value = 'a@example.com';
+          document.getElementById('save-label').value = label;
+          document.getElementById('save-address').value = address;
+          document.getElementById('btn-save-scenario').click();
+          await wait(400);
+          const read = (id) => (document.getElementById(id) || {}).textContent || '';
+          return { log, fontsEarly, gotFonts: !!window.b6PdfFonts, lender: JSON.parse(JSON.stringify(CONFIG.lender)),
+            brand: ((document.querySelector('.client-banner-wrap > .b6-brand') || {}).textContent || '').trim(),
+            screen: { back: read('client-back-dti').trim(), front: read('client-front-dti').trim(), total: read('client-housing-total').trim() } };
+        }, { label, address, noTtf, rename });
+        await ctx.close();
+        return Object.assign(out, { errors });
+      };
+      const texts = (L) => L.ops.filter((o) => o.k === 'text');
+      const has = (L, s) => texts(L).some((o) => o.s === s);
+      const span = (o) => { const x0 = o.align === 'right' ? o.x - o.w : o.align === 'center' ? o.x - o.w / 2 : o.x; return [x0, x0 + o.w]; };
+      const rowsOf = (L) => L.ops.filter((o) => o.k === 'rect' && o.fill && Math.abs(o.w - COL) < 0.1);
+      // one page, nothing cut off, nothing run together
+      const fit = (L) => {
+        const out = [], T = texts(L).filter((o) => !o.angle), rows = rowsOf(L);
+        if (L.pages !== 1) out.push('the PDF has ' + L.pages + ' pages');
+        for (const o of T) { const [x0, x1] = span(o); if (x0 < MARGIN - 0.2 || x1 > PAGE_W - MARGIN + 0.2) out.push(`"${o.s.slice(0, 40)}" runs outside the margins (${x0.toFixed(1)} to ${x1.toFixed(1)} mm)`); }
+        for (const r of rows) {
+          const inRow = T.filter((o) => o.y > r.y && o.y < r.y + r.h && span(o)[0] > r.x - 0.2 && span(o)[1] < r.x + r.w + 0.2);
+          const name = inRow.find((o) => o.align === 'left'), value = inRow.find((o) => o.align === 'right');
+          if (!name || !value) out.push('a row is missing its name or its value');
+          else if (span(name)[1] + 2 > span(value)[0]) out.push(`"${name.s}" and "${value.s}" run into each other`);
+          if (r.y + r.h > FOOT - 4) out.push('a row runs into the footer');
+        }
+        if (!L.ops.some((o) => o.k === 'line' && Math.abs(o.y1 - FOOT) < 0.1 && Math.abs(o.y2 - FOOT) < 0.1)) out.push('the footer line is missing');
+        const qr = L.ops.find((o) => o.k === 'image' && o.y > PAGE_H / 2);   // the picture in the lower half (the photo is in the header)
+        if (!qr || !L.qr) out.push('the QR code is missing');
+        else if (qr.y < FOOT || qr.y + qr.h > PAGE_H - 8) out.push(`the QR code is not fully on the page (${qr.y.toFixed(0)} to ${(qr.y + qr.h).toFixed(0)} mm of ${PAGE_H})`);
+        if (T.some((o) => o.y > PAGE_H - 8)) out.push('words run off the bottom of the page');
+        const tiny = T.filter((o) => o.size < 6.9)[0];
+        if (tiny) out.push(`type smaller than 7pt: "${tiny.s.slice(0, 30)}" at ${tiny.size.toFixed(1)}pt`);
+        return out;
+      };
+      const pdfCheck = async (what, opts, more) => {
+        const r = await pdfRun(opts), problems = [];
+        if (!r.log.saved || !/\.pdf$/.test(r.log.saved)) problems.push('Save did not make a PDF');
+        else { problems.push(...fit(r.log)); if (more) more(r, problems); }
+        if (r.errors.length) problems.push('page error: ' + r.errors[0]);
+        report(!problems.length, 'saved PDF: ' + what, problems.join('\n          '));
+        return r;
+      };
+
+      const usual = await pdfCheck('the new look, a usual scenario', {}, (r, problems) => {
+        const L = r.log, T = texts(L), l = r.lender, site = l.website.replace(/^https?:\/\//, '').replace(/\/$/, '');
+        const band = L.ops.find((o) => o.k === 'rect' && o.x === 0 && o.y === 0 && o.w > PAGE_W - 1);
+        if (!band || band.fill !== '19,33,63') problems.push('the header is not the look\'s navy (' + (band ? band.fill || 'no color' : 'no band') + ')');
+        const old = L.ops.filter((o) => ['245,166,35', '43,127,164', '27,58,107'].includes(o.fill));
+        if (old.length) problems.push(`the old look's orange, teal or navy is still used (${old.length} shapes)`);
+        if (r.fontsEarly) problems.push('the PDF fonts were fetched before the Save card was near the screen');
+        if (!r.gotFonts) problems.push('the PDF fonts never arrived');
+        if (L.fonts.join(' | ') !== 'DMSans normal | DMSans bold | Bricolage normal') problems.push('the look\'s fonts were not given to the PDF (' + (L.fonts.join(', ') || 'none') + ')');
+        const plain = T.filter((o) => /helvetica/.test(o.font));
+        if (plain.length) problems.push('words in the built-in font: ' + plain.slice(0, 3).map((o) => o.s.slice(0, 30)).join(' | '));
+        for (const s of [`${l.name}  •  ${l.title}`, `${l.company}  •  NMLS# ${l.nmls}`, `${l.phoneDisplay}  •  ${l.emailParts.join('@')}  •  ${site}`,
+          'Housing Payment Calculator', 'Test scenario', 'For: Sarah', 'BACK-END DTI', 'FRONT-END DTI', 'TOTAL MONTHLY HOUSING PAYMENT', 'Ratios look good!', 'Scan to reopen your scenario', site])
+          if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
+        if (!T.some((o) => o.s.startsWith('123 Test St, St. Petersburg') && o.s.includes('Prepared by ' + l.name))) problems.push('the address and "Prepared by" line is missing');
+        for (const [what, v] of Object.entries(r.screen)) if (!v || !has(L, v)) problems.push(`the PDF does not show the screen's ${what} figure (${v || 'not found on the screen'})`);
+        // the brand line is the page header's own, drawn in pieces so its middle can be white
+        const brandLine = T.filter((o) => o.y < 12 && o.size === 11).map((o) => o.s).join('');
+        if (!r.brand || brandLine !== r.brand) problems.push(`the brand line should be the page header's ("${r.brand}"), got "${brandLine}"`);
+        const left = T.find((o) => o.s === 'Monthly payment breakdown'), right = T.find((o) => o.s === 'Loan details');
+        if (!left || !right || Math.abs(left.y - right.y) > 0.1 || left.x > MARGIN + 1 || right.x < PAGE_W / 2) problems.push('the payment breakdown and the loan details are not side by side');
+        // the disclaimer is the email's, word for word
+        const email = (html.match(/disclaimer:\s*'([^']+)'/) || [])[1] || '';
+        const said = T.filter((o) => o.size === 7).map((o) => o.s).join(' ');
+        if (!email || !said.startsWith(email)) problems.push('the PDF\'s disclaimer is not the email\'s');
+      });
+
+      await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });
+
+      await pdfCheck('red zone, with the lender renamed (white label)', { query: 'inc=8000', rename: true }, (r, problems) => {
+        const L = r.log, T = texts(L);
+        for (const s of ['Pat Example  •  Loan Officer', 'Example Home Loans  •  NMLS# 1234567', '555.010.0199  •  pat@example.com  •  example.com', 'DTI is over the limit. Give Pat a call.'])
+          if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
+        if (!T.some((o) => /Prepared by Pat Example/.test(o.s))) problems.push('"Prepared by" does not name the lender from the settings');
+        if (!T.filter((o) => o.size === 7).map((o) => o.s).join(' ').includes('Contact Pat for current pricing')) problems.push('the disclaimer does not name the lender from the settings');
+        // (the brand line, read from the page's header, is not a typed name: it is left out here)
+        const typed = T.filter((o) => !(o.y < 12 && o.size === 11) && /\bChris\b/.test(o.s));
+        if (typed.length) problems.push('the PDF still says "Chris" with the lender renamed: ' + typed.slice(0, 3).map((o) => o.s.slice(0, 40)).join(' | '));
+        if (T.filter((o) => o.s === 'DTI OVER LIMIT' && o.angle).length !== 2) problems.push('the over-limit watermark is missing');
+      });
+
+      await pdfCheck('the longest scenario fits on one page', { query: 'inc=14000&hoa=350&fld=1&fi=150&cdd=1&ca=1800&ren=1&grn=2200&pit=2600&rr=1&nm2=Mike' }, (r, problems) => {
+        const L = r.log, n = rowsOf(L).length;
+        if (n !== 21) problems.push(`expected 21 rows (11 payment, 5 loan, 3 location, 2 rental), found ${n}`);
+        for (const s of ['For: Sarah & Mike', 'Current home (becoming a rental)', 'Rental Property Shortfall', 'Interest Rate']) if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
+      });
+
+      await pdfCheck('very long words, and a name outside the fonts',
+        { query: 'nm=Sa%C5%A1a', label: 'The house on the corner with the big oak tree and the blue door that we both really liked on Sunday', address: '12345 Northwest Example Boulevard Extension, Building 12, Apartment 1234, Example Lakes Village, Tampa, Florida 33602-1234, United States' },
+        (r, problems) => {
+          const T = texts(r.log), who = T.find((o) => o.s === 'For: Saša');
+          if (!T.some((o) => /… {2}• {2}Prepared by /.test(o.s))) problems.push('a very long address should be cut short with "…", keeping "Prepared by" and the date');
+          if (!who) problems.push('the "For:" line is missing');
+          else if (!/helvetica/.test(who.font)) problems.push('a name with a letter the look\'s fonts lack should be drawn in the built-in font');
+        });
+
+      await pdfCheck('still saves when the fonts cannot load', { noTtf: true }, (r, problems) => {
+        const L = r.log;
+        if (r.gotFonts || L.fonts.length) problems.push('test setup: the fonts loaded anyway');
+        if (texts(L).some((o) => !/helvetica/.test(o.font))) problems.push('without the fonts, every word should use the built-in font');
+        if (usual.log.saved && rowsOf(L).length !== rowsOf(usual.log).length) problems.push('the layout changed without the fonts');
+      });
     }
   } finally { await browser.close(); }
 

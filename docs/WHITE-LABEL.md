@@ -7,10 +7,10 @@ This list names every swappable item and where it shows, and says which ones alr
 ## The rule for all new work
 
 New words, buttons and pages never type Chris's details in directly. They read them from the
-**lender settings** (`CONFIG.lender` in the page): the welcome card, the tour, the color key and the
-client "i" tips already work this way. `tools/check-b6.js` enforces it: it renames the lender to
-"Pat Example" and fails if a new part still says "Chris", or if the client screen shows more
-typed-in "Chris" than it does today (11).
+**lender settings** (`CONFIG.lender` in the page): the welcome card, the tour, the color key, the
+client "i" tips and the saved-scenario PDF (test page) already work this way. `tools/check-b6.js`
+enforces it: it renames the lender to "Pat Example" and fails if a new part still says "Chris", or
+if the client screen shows more typed-in "Chris" than it does today (11).
 
 The full rewiring of the older parts happens once, in **Stage 5**, when the new look moves into the
 real calculator. Doing it on the test page first would mean doing it twice.
@@ -54,7 +54,10 @@ real calculator. Doing it on the test page first would mean doing it twice.
 - The lender tax tip ("ask Chris to run a Year 2 estimate")
 
 **Saved-scenario PDF**
-- Header lines: name, title, company, NMLS #, phone, email, website; "Prepared by Chris Greenidge"; the file name ends "-ChrisToClose.pdf"
+- On the live and preview pages: header lines (name, title, company, NMLS #, phone, email, website), "Prepared by Chris Greenidge", the disclaimer's "Contact Chris", and the file name ending "-ChrisToClose.pdf"
+- On the test page (`tools/b6-pdf.js`, Dec 6, 2026) these now come from the lender settings: name, title, company, NMLS #, phone, email, website, "Prepared by …", "Give … a call" and "Contact … for current pricing". The photo and the "ChrisToClose's" brand line are read from the page's own header, so they change when the header does.
+- Still typed in on the test page: the file name ending "-ChrisToClose.pdf", and "Equal Housing Opportunity • Proud to be Employee Owned" (company wording)
+- The PDF's fonts (`fonts/*.ttf`) and colors belong to the look, not to a lender
 
 **Saved-scenario email** (`email/scenario-email-template.html`, `tax-worker.js`)
 - Name, title, phone in the header and the Call button; "Prepared by Chris Greenidge"
