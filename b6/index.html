@@ -7201,6 +7201,7 @@ function initClientView(p) {
      card and the sky-blue payment box like the screen, then two columns: the monthly payment
      breakdown beside the loan details and the location. A QR code and the disclaimer sit along
      the bottom. It is always one page: a long scenario (flood, HOA, CDD, a rental) gets smaller rows.
+     Under the breakdown: a short note that property tax can change in a new owner's second year.
 
      Tappable: the QR code and the words beside it open the scenario; the header's phone number,
      email and website call, write and visit.
@@ -7314,6 +7315,20 @@ function initClientView(p) {
       }
       y += h;
     }
+    /* a few lines of small print, the width of a column */
+    function note(text, x, w){
+      var size = Math.max(7, fz(7.8));
+      bodyFont(false, text); doc.setFontSize(size);
+      var lines = doc.splitTextToSize(text, w - 1);
+      if (!dry) { color(faint); doc.text(lines, x + 0.5, y + size * 0.3528, { lineHeightFactor: 1.4 }); }
+      y += lines.length * size * 0.3528 * 1.4;
+    }
+    /* The property tax note under the breakdown, in the words Chris picked (Dec 6, 2026). A tax figure that
+       was entered as the actual one (the screen's ACTUAL tag) is not called an estimate. */
+    var taxNote = (CS.taxOverride != null
+      ? 'Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'
+      : 'Property tax is an estimate. Depending on when the home last sold, a new owner’s second-year bill can be quite different.')
+      + ' Ask ' + first + ' about it.';
     function columns(){
       y += 8 * sc;
       var top = y;
@@ -7329,6 +7344,8 @@ function initClientView(p) {
       row('Other Monthly Debts', params.other_debts, margin, colW);
       if (params.rental_shortfall !== 'None') row('Rental Property Shortfall', params.rental_shortfall, margin, colW, { flag: true });
       row('Total Monthly Obligations', params.total_obligations, margin, colW, { total: true });
+      y += 2.2 * sc;
+      note(taxNote, margin, colW);
       var leftEnd = y; y = top;
       heading('Loan details', col2, colW);
       row('Loan Type', params.loan_type, col2, colW);

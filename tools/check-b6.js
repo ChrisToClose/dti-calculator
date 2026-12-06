@@ -31,6 +31,7 @@
       payment breakdown beside the loan details, the look's fonts (and the built-in font when they can't
       load), and always one page with nothing cut off or run together, even for the longest scenario.
       Tappable: the QR code and the words beside it open the scenario; the header's phone, email and website work.
+      Under the breakdown, the property tax note in Chris's words (and no "estimate" for an actual tax figure).
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -603,6 +604,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (!qr || !L.qr) out.push('the QR code is missing');
         else if (qr.y < FOOT || qr.y + qr.h > PAGE_H - 8) out.push(`the QR code is not fully on the page (${qr.y.toFixed(0)} to ${(qr.y + qr.h).toFixed(0)} mm of ${PAGE_H})`);
         if (T.some((o) => o.y > PAGE_H - 8)) out.push('words run off the bottom of the page');
+        if (T.some((o) => o.y > FOOT - 2.5 && o.y < FOOT + 2)) out.push('words run into the footer line');
         const tiny = T.filter((o) => o.size < 6.9)[0];
         if (tiny) out.push(`type smaller than 7pt: "${tiny.s.slice(0, 30)}" at ${tiny.size.toFixed(1)}pt`);
         return out;
@@ -629,6 +631,17 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (!site || !links.some((k) => k.url === l.website && covers(k, site))) problems.push('the website under the QR words should be tappable');
         const off = links.filter((k) => k.x < 0 || k.y < 0 || k.x + k.w > PAGE_W || k.y + k.h > PAGE_H || !k.url);
         if (off.length) problems.push(off.length + ' tap area(s) are off the page or have no address');
+      };
+      // The property tax note under the payment breakdown, in the words Chris picked.
+      const taxNote = (L) => texts(L).filter((o) => !o.angle && o.size < 9 && o.y > 150 && o.y < FOOT && Math.abs(o.x - (MARGIN + 0.5)) < 0.01).map((o) => o.s).join(' ');
+      const noteCheck = (r, problems, actual) => {
+        const first = r.lender.name.split(' ')[0], said = taxNote(r.log);
+        const want = (actual ? 'Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'
+          : 'Property tax is an estimate. Depending on when the home last sold, a new owner’s second-year bill can be quite different.') + ` Ask ${first} about it.`;
+        if (said !== want) problems.push(`the property tax note should read "${want}", got "${said}"`);
+        const last = texts(r.log).find((o) => o.s === 'Total Monthly Obligations'), lines = texts(r.log).filter((o) => o.size < 9 && Math.abs(o.x - (MARGIN + 0.5)) < 0.01 && o.y > 150 && o.y < FOOT);
+        if (last && lines.length && lines[0].y < last.y + 3) problems.push('the property tax note should sit under the payment breakdown');
+        if (lines.some((o) => span(o)[1] > MARGIN + COL + 0.2)) problems.push('the property tax note is wider than its column');
       };
       const pdfCheck = async (what, opts, more) => {
         const r = await pdfRun(opts), problems = [];
@@ -665,6 +678,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const said = T.filter((o) => o.size === 7).map((o) => o.s).join(' ');
         if (!email || !said.startsWith(email)) problems.push('the PDF\'s disclaimer is not the email\'s');
         taps(r, problems);
+        noteCheck(r, problems);
       });
 
       await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });
@@ -680,13 +694,17 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (typed.length) problems.push('the PDF still says "Chris" with the lender renamed: ' + typed.slice(0, 3).map((o) => o.s.slice(0, 40)).join(' | '));
         if (T.filter((o) => o.s === 'DTI OVER LIMIT' && o.angle).length !== 2) problems.push('the over-limit watermark is missing');
         taps(r, problems);   // with the renamed lender's phone, email and website
+        noteCheck(r, problems);   // "Ask Pat about it."
       });
 
       await pdfCheck('the longest scenario fits on one page', { query: 'inc=14000&hoa=350&fld=1&fi=150&cdd=1&ca=1800&ren=1&grn=2200&pit=2600&rr=1&nm2=Mike' }, (r, problems) => {
         const L = r.log, n = rowsOf(L).length;
         if (n !== 21) problems.push(`expected 21 rows (11 payment, 5 loan, 3 location, 2 rental), found ${n}`);
         for (const s of ['For: Sarah & Mike', 'Current home (becoming a rental)', 'Rental Property Shortfall', 'Interest Rate']) if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
+        noteCheck(r, problems);
       });
+
+      await pdfCheck('a tax figure entered as the actual one is not called an estimate', { query: 'tax=450' }, (r, problems) => noteCheck(r, problems, true));
 
       await pdfCheck('very long words, and a name outside the fonts',
         { query: 'nm=Sa%C5%A1a', label: 'The house on the corner with the big oak tree and the blue door that we both really liked on Sunday', address: '12345 Northwest Example Boulevard Extension, Building 12, Apartment 1234, Example Lakes Village, Tampa, Florida 33602-1234, United States' },
