@@ -11,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const src = fs.readFileSync(path.join(ROOT, 'tax-worker.js'), 'utf8');
+// WORKER_FILE=... runs these tests on another copy (used to prove a new test fails on the old code)
+const src = fs.readFileSync(process.env.WORKER_FILE || path.join(ROOT, 'tax-worker.js'), 'utf8');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wt-')), 'worker.mjs');
 fs.writeFileSync(tmp, src);
 const worker = (await import(pathToFileURL(tmp).href)).default;
@@ -23,6 +24,7 @@ const check = (name, cond, detail) => { if (!cond) failures.push(name + (detail 
 /* Fake outside world */
 let emailsSent = 0;
 let lastEmail = null;
+let emailjsStatus = 200;   // set to 500 to make the fake EmailJS refuse
 let turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
 let realieCalls = 0;
 let pinellasParcels = [];
@@ -35,7 +37,7 @@ let realieAnswer = { status: 200, body: { property: {
   taxInformation: { taxAmount: 3911.5, taxYear: 2024 }, mortgages: [{ amount: 1 }] }, otherResults: [] } };
 globalThis.fetch = async function (url) {
   url = String(url);
-  if (url.includes('api.emailjs.com')) { emailsSent++; lastEmail = JSON.parse(arguments[1].body); return new Response('OK', { status: 200 }); }
+  if (url.includes('api.emailjs.com')) { lastEmail = JSON.parse(arguments[1].body); if (emailjsStatus !== 200) return new Response('Nope', { status: emailjsStatus }); emailsSent++; return new Response('OK', { status: 200 }); }
   if (url.includes('places.googleapis.com/v1/places:autocomplete')) { googleCalls++; lastGoogleBody = JSON.parse(arguments[1].body); return new Response(JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'ChIJ_abcdefghij123', text: { text: '4900 Brittany Dr S, St. Petersburg, FL, USA' }, structuredFormat: { mainText: { text: '4900 Brittany Dr S' }, secondaryText: { text: 'St. Petersburg, FL, USA' } } } },
     { queryPrediction: { text: { text: 'ignored' } } } ] }), { status: 200 }); }
@@ -525,6 +527,127 @@ async function post(env, path, body) {
   check('saved clients: unknown action refused', r.status === 400);
   for (let i = 0; i < 12; i++) r = await post(env, '/clients', { pin: 'guess' + i, action: 'list' });
   check('saved clients: guessing the PIN locks out for the hour (even the right PIN)', r.status === 429 && (await post(env, '/clients', { pin: PIN, action: 'list' })).status === 429, JSON.stringify(r));
+}
+
+/* ── 18. The new email design's fields (Dec 6, 2026): lender block, status, hidden rows, tags,
+   "Reopen your scenario" link (saved BEFORE the email goes out), which page, the test design ── */
+{
+  const DAY = 86400000;
+  const P18 = { pp: '400000', inc: '11000', rt: '7' };
+  // The email service's lender block says the same as the page's lender settings
+  const pageSrc = fs.readFileSync(path.join(ROOT, 'preview', 'index.html'), 'utf8');
+  const pageLender = new Function('return ({' + pageSrc.match(/lender:\s*\{([\s\S]*?)\},\s*\/\*/)[1] + '})')();
+  const lenderSrc = src.match(/const LENDER = \{([\s\S]*?)\n\};/);
+  let L = null;
+  try { L = lenderSrc && new Function('return ({' + lenderSrc[1] + '\n})')(); } catch (e) { L = null; }
+  check('email: the service has one lender block', !!L);
+  if (L) {
+    const same = ['name', 'title', 'company', 'nmls', 'phone', 'phoneDisplay', 'website'].filter((k) => L[k] !== pageLender[k]);
+    check('email: lender block matches the page\'s lender settings', !same.length, 'differs: ' + same.join(', '));
+    const lenderEmail = (src.match(/lenderEmail: '([^']+)'/) || [])[1];
+    check('email: lender email matches the page', lenderEmail === pageLender.emailParts.join('@'), lenderEmail);
+    const b6Src = fs.readFileSync(path.join(ROOT, 'b6', 'index.html'), 'utf8');
+    const brand = (b6Src.match(/class="b6-brand"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '';
+    check('email: brand line matches the test page\'s header', L.brand && L.brand.join('') === brand.replace(/<[^>]+>/g, ''), JSON.stringify([L.brand, brand]));
+    check('email: the photo address is the made photo file', /^https:\/\/calc\.christoclose\.com\/email\/headshot-b6\.png$/.test(L.photoUrl || '') && fs.existsSync(path.join(ROOT, 'email', 'headshot-b6.png')), L.photoUrl);
+  }
+
+  const save = async (env, p, extra) => {
+    const r = await worker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
+      body: JSON.stringify(Object.assign({ params: p, turnstileToken: 'tok', from: LENDER_LINK }, extra || {})) }), env, {});
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  const fresh = () => { const env = baseEnv(); env.LOOKUP_KV = fakeKV(); seedLender(env); return env; };
+  const longDate = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(ms));
+
+  // A full Save from the test page
+  let env = fresh(); emailsSent = 0; lastEmail = null;
+  let r = await save(env, params('e18a@example.com', { dti_status: 'Looks Good', flood: 'None', hoa: '$350/mo', cdd: 'None', pmi: '$184',
+    rental_active: 'Yes', rental_shortfall: 'None', rate: 'Not disclosed', tax_tag: 'ACTUAL', ins_tag: 'EST', mi_tag: 'QUOTED',
+    bar_ok: 78.2, bar_warn: 12.7, bar_over: 9.1, bar_pos: 69.2, dti_warn: 43, dti_max: 50 }), { linkId: 'Reopen2345', linkParams: P18, page: 'b6' });
+  let tp = (lastEmail && lastEmail.template_params) || {};
+  check('email: a Save from the test page is sent', r.status === 200 && emailsSent === 1, JSON.stringify(r));
+  check('email: lender details filled in by the service', tp.lender_name === 'Chris Greenidge' && tp.lender_first === 'Chris' && tp.lender_title === 'Senior Loan Officer'
+    && tp.lender_nmls === '2073018' && tp.lender_phone === '7276421374' && tp.lender_phone_display === '727.642.1374' && tp.lender_site === 'christoclose.com'
+    && tp.lender_site_url === 'https://christoclose.com' && tp.lender_company === 'American Pacific Mortgage' && tp.lender_tagline === 'Proud to be Employee Owned'
+    && tp.brand_start === 'Chris' && tp.brand_mid === 'To' && tp.brand_end === "Close's" && /headshot-b6\.png$/.test(tp.photo_url || ''), JSON.stringify(tp));
+  check('email: status words and colors', tp.status_words === 'Ratios look good!' && tp.status_bg === '#E8F7EE' && tp.status_ink === '#17803F' && tp.hide_bar === '', JSON.stringify(tp));
+  check('email: empty rows hidden, filled rows shown', tp.hide_flood === '1' && tp.hide_hoa === '' && tp.hide_cdd === '1' && tp.hide_pmi === ''
+    && tp.hide_shortfall === '1' && tp.hide_rate === '1' && tp.show_rental === '1', JSON.stringify(tp));
+  check('email: the small tags follow the page', tp.tax_actual === '1' && tp.tax_est === '' && tp.ins_est === '1' && tp.ins_actual === '' && tp.mi_quoted === '1' && tp.mi_est === '', JSON.stringify(tp));
+  check('email: "Reopen your scenario" goes to the test page with the saved link', tp.reopen_url === 'https://calc.christoclose.com/b6/?s=Reopen2345', tp.reopen_url);
+  check('email: the link\'s end date is shown', tp.link_until === longDate(Date.now() + 90 * DAY), tp.link_until);
+  check('email: no test design set yet, so the normal design is used', lastEmail && lastEmail.template_id === (src.match(/templateId: '([^']+)'/) || [])[1], lastEmail && lastEmail.template_id);
+  check('email: the raw tag words are not passed on', tp.tax_tag === undefined && tp.mi_tag === undefined, JSON.stringify(tp));
+
+  // Other pages, and a page name that isn't one of ours
+  for (const [pg, base] of [[undefined, 'https://calc.christoclose.com/'], ['preview', 'https://calc.christoclose.com/preview/'], ['live', 'https://calc.christoclose.com/'], ['https://evil.example/', 'https://calc.christoclose.com/'], ['__proto__', 'https://calc.christoclose.com/']]) {
+    env = fresh(); lastEmail = null;
+    const id = 'PageLk' + String(Math.random()).slice(2, 6);
+    r = await save(env, params('e18b@example.com'), Object.assign({ linkId: id, linkParams: P18 }, pg === undefined ? {} : { page: pg }));
+    tp = (lastEmail && lastEmail.template_params) || {};
+    check('email: page ' + JSON.stringify(pg) + ' → reopen link on ' + base, r.status === 200 && tp.reopen_url === base + '?s=' + id, JSON.stringify([r, tp.reopen_url]));
+  }
+
+  // Tag words that aren't allowed are dropped
+  env = fresh(); lastEmail = null;
+  await save(env, params('e18c@example.com', { tax_tag: 'QUOTED', ins_tag: '<b>x</b>', mi_tag: 'ACTUAL' }), { linkId: 'TagLnk2345', linkParams: P18 });
+  tp = (lastEmail && lastEmail.template_params) || {};
+  check('email: tag words that aren\'t allowed are dropped', tp.tax_est === '' && tp.tax_actual === '' && tp.ins_est === '' && tp.ins_actual === '' && tp.mi_est === '' && tp.mi_quoted === '', JSON.stringify(tp));
+
+  // Red zone; and no known status (no DTI) → the page's words, plain colors, no bar
+  env = fresh(); lastEmail = null;
+  await save(env, params('e18d@example.com', { dti_status: 'OVER LIMIT', bar_ok: 78, bar_warn: 12, bar_over: 10, bar_pos: 95, dti_warn: 43, dti_max: 50 }));
+  tp = (lastEmail && lastEmail.template_params) || {};
+  check('email: red zone words name the lender', tp.status_words === 'DTI is over the limit. Give Chris a call.' && tp.status_ink === '#C0392B' && tp.hide_bar === '', JSON.stringify(tp));
+  env = fresh(); lastEmail = null;
+  await save(env, params('e18e@example.com', { dti_status: 'N/A' }));
+  tp = (lastEmail && lastEmail.template_params) || {};
+  check('email: no DTI → the page\'s status words, plain colors, no bar', tp.status_words === 'N/A' && tp.status_bg === '#EEF3F9' && tp.hide_bar === '1', JSON.stringify(tp));
+  check('email: no link sent → no Reopen button', tp.reopen_url === '' && tp.link_until === '', JSON.stringify(tp));
+
+  // The link is saved BEFORE the email goes out: it works even when the email can't be sent
+  env = fresh(); emailsSent = 0; emailjsStatus = 500;
+  r = await save(env, params('e18f@example.com'), { linkId: 'Failed2345', linkParams: P18 });
+  emailjsStatus = 200;
+  check('email: EmailJS refuses → error shown, but the PDF\'s link is saved', r.status === 502 && emailsSent === 0 && JSON.parse(env.LOOKUP_KV.m.get('link:Failed2345') || '{}').by === 'save', JSON.stringify(r));
+  env = fresh();
+  const siteKeyNow = 'site:' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  env.EMAIL_LIMITS_KV.m.set(siteKeyNow, '50'); emailsSent = 0;
+  r = await save(env, params('e18g@example.com'), { linkId: 'Limits2345', linkParams: P18 });
+  check('email: daily limit reached → no email, but the PDF\'s link is saved', r.status === 429 && emailsSent === 0 && !!env.LOOKUP_KV.m.get('link:Limits2345'), JSON.stringify(r));
+  // A quick second tap (same email, new PDF): the email isn't sent twice, but the second PDF's link works
+  env = fresh(); emailsSent = 0;
+  const twice = params('e18h@example.com');
+  await save(env, twice, { linkId: 'FirstT2345', linkParams: P18 });
+  r = await save(env, { ...twice }, { linkId: 'SecndT2345', linkParams: P18 });
+  check('email: a second quick tap sends once, and both PDFs\' links work', r.body.duplicate === true && emailsSent === 1 && !!env.LOOKUP_KV.m.get('link:FirstT2345') && !!env.LOOKUP_KV.m.get('link:SecndT2345'), JSON.stringify(r));
+  // Human check failed, or not from Chris's link → nothing saved, nothing sent
+  env = fresh(); emailsSent = 0; turnstileAnswer = { success: false };
+  r = await save(env, params('e18i@example.com'), { linkId: 'Robot02345', linkParams: P18 });
+  turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
+  check('email: failed human check → no link saved', r.status === 403 && !env.LOOKUP_KV.m.get('link:Robot02345'), JSON.stringify(r));
+  // The id is already taken → still sent, without the button
+  env = fresh(); env.LOOKUP_KV.m.set('link:Taken02345', JSON.stringify({ p: P18, by: 'client', created: Date.now() })); lastEmail = null;
+  r = await save(env, params('e18j@example.com'), { linkId: 'Taken02345', linkParams: P18 });
+  tp = (lastEmail && lastEmail.template_params) || {};
+  check('email: link not saved → sent without the Reopen button', r.status === 200 && tp.reopen_url === '' && tp.link_until === '', JSON.stringify([r, tp.reopen_url]));
+
+  // The test design: used only for Saves from the test page
+  const tsrc = src.replace(/testTemplateId: '[^']*'/, "testTemplateId: 'template_test01'");
+  check('email: the service has a test design setting', tsrc !== src);
+  const tmp2 = path.join(path.dirname(tmp), 'worker-test-design.mjs');
+  fs.writeFileSync(tmp2, tsrc);
+  const testWorker = (await import(pathToFileURL(tmp2).href)).default;
+  const via = async (pg) => {
+    const e = fresh(); lastEmail = null;
+    await testWorker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
+      body: JSON.stringify(Object.assign({ params: params('e18k@example.com'), turnstileToken: 'tok', from: LENDER_LINK }, pg ? { page: pg } : {})) }), e, {});
+    return lastEmail && lastEmail.template_id;
+  };
+  const normal = (src.match(/templateId: '([^']+)'/) || [])[1];
+  const [b6Id, liveId, prevId, noneId] = [await via('b6'), await via('live'), await via('preview'), await via(null)];
+  check('email: test design only for the test page', b6Id === 'template_test01' && liveId === normal && prevId === normal && noneId === normal, JSON.stringify([b6Id, liveId, prevId, noneId]));
 }
 
 if (failures.length) {

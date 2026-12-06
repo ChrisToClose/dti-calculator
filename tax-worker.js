@@ -33,6 +33,10 @@ const EMAILJS_SETTINGS = {
   templateId: 'template_y4abscl', // new PDF-style template (email/scenario-email-template.html), Nov 9, 2026. Old template_9m8q81g was deleted.
   publicKey: 'NyULYxc1h8OKkvdOA',
   lenderEmail: 'cgreenidge@apmortgage.com', // always CC'd; cannot be changed by the browser
+  // Dec 6, 2026: a second EmailJS design, used ONLY for Saves made on the B6 test page (calc.christoclose.com/b6/),
+  // so the new email (email/scenario-email-b6.html) can be tried without changing live emails. Empty = the B6 page
+  // uses the normal design above. On publish day the new design replaces the normal one and this goes back to ''.
+  testTemplateId: '',
 };
 // Save Scenario abuse limits (Q7, Chris decided Nov 9, 2026 — decision D3 Option A).
 // D3 Option B ("only people with a link Chris made") is added below: see LINK_REQUIRED.
@@ -60,6 +64,30 @@ const SCENARIO_FIELDS = [
 const SCENARIO_NUMBER_FIELDS = ['bar_ok', 'bar_warn', 'bar_over', 'bar_pos', 'dti_warn', 'dti_max'];
 // Colour of the status badge / DTI figures, chosen here from the status text (not from the browser).
 const STATUS_COLORS = { 'Looks Good': '#27AE60', 'Approaching Limit': '#E8A317', 'OVER LIMIT': '#E74C3C' };
+
+// ── The lender, for the B6-look email (Dec 6, 2026). White label: this is the email service's one lender block.
+// The same values as CONFIG.lender in the page (tests/worker.test.mjs fails if they ever differ).
+// Set here, never taken from the browser, so nobody can send an email that claims to be from someone else.
+const LENDER = {
+  name: 'Chris Greenidge', title: 'Senior Loan Officer',
+  company: 'American Pacific Mortgage', nmls: '2073018',
+  phone: '7276421374', phoneDisplay: '727.642.1374',
+  website: 'https://christoclose.com',
+  tagline: 'Proud to be Employee Owned',            // shown after "Equal Housing Opportunity" in the small print
+  brand: ['Chris', 'To', "Close's"],                // the header's brand line: light blue, white, light blue
+  photoUrl: 'https://calc.christoclose.com/email/headshot-b6.png',   // made by tools/make-email-photo.py
+  calcUrl: 'https://calc.christoclose.com/',        // where the "Reopen your scenario" button goes
+};
+// The status pill in the B6-look email: words and colors, chosen here from the status the page sent.
+// Same words as the PDF. {first} is the lender's first name.
+const EMAIL_STATUS = {
+  'Looks Good':        { words: 'Ratios look good!',                        bg: '#E8F7EE', ink: '#17803F' },
+  'Approaching Limit': { words: 'DTI is approaching the limit',             bg: '#FEF6E2', ink: '#9A6200' },
+  'OVER LIMIT':        { words: 'DTI is over the limit. Give {first} a call.', bg: '#FDF0F0', ink: '#C0392B' },
+};
+// Which calculator page a Save came from (the page says so; anything else counts as the live page).
+// Only decides where the "Reopen your scenario" button goes and, for 'b6', the test design above.
+const EMAIL_PAGES = { live: '', preview: 'preview/', b6: 'b6/' };
 
 // ── Short client links (S5, Chris Nov 10) ──
 // Client numbers live here (90 days, then Cloudflare deletes them) instead of in the link.
@@ -382,6 +410,19 @@ async function handleSendScenario(request, env, json) {
   const linkCheck = await checkFromLink(env, body);
   if (linkCheck.refuse) return json(linkCheck.refuse, 403);
 
+  // S5: the PDF's QR code (and the email's "Reopen your scenario" button) point at a short link the page
+  // picked. Stored HERE, before the email (Dec 6, 2026; it used to be stored only after a good send): the
+  // PDF is already on the client's phone, so its link should work even if the email can't go out (a send
+  // limit, EmailJS down). Never stops the email; if the link can't be stored, the email has no button.
+  let savedLink = null;
+  if (body.linkId !== undefined || body.linkParams !== undefined) {
+    try {
+      const stored = await storeClientLink(env, String(body.linkId || ''), body.linkParams, 'save', linkCheck.trust);
+      if (stored.ok) savedLink = stored;
+      else console.warn('Save Scenario link not stored:', stored.error);
+    } catch (e) { console.error('Save Scenario link error:', e && e.message); }
+  }
+
   // ── Q7: send limits (fail closed: no storage = no sending) ──
   const kv = env.EMAIL_LIMITS_KV;
   if (!kv) {
@@ -416,6 +457,10 @@ async function handleSendScenario(request, env, json) {
   // Set by the Worker only — the browser can't change who gets copied
   params.cc_email = EMAILJS_SETTINGS.lenderEmail;
   params.lender_email = EMAILJS_SETTINGS.lenderEmail;
+  // Fields for the B6-look email design (the current design ignores them)
+  const page = typeof body.page === 'string' && Object.prototype.hasOwnProperty.call(EMAIL_PAGES, body.page) ? body.page : 'live';
+  Object.assign(params, emailDetails(params, incoming, page, savedLink));
+  const templateId = page === 'b6' && EMAILJS_SETTINGS.testTemplateId ? EMAILJS_SETTINGS.testTemplateId : EMAILJS_SETTINGS.templateId;
 
   let resp;
   try {
@@ -424,7 +469,7 @@ async function handleSendScenario(request, env, json) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         service_id: EMAILJS_SETTINGS.serviceId,
-        template_id: EMAILJS_SETTINGS.templateId,
+        template_id: templateId,
         user_id: EMAILJS_SETTINGS.publicKey,
         accessToken: env.EMAILJS_PRIVATE_KEY,
         template_params: params,
@@ -452,15 +497,42 @@ async function handleSendScenario(request, env, json) {
   } catch (e) {
     console.error('Limit storage write failed (email was sent):', e && e.message);
   }
-  // S5: the PDF's QR code points at a short link the page picked; store it now that the
-  // send went through (never fails the email if storing the link doesn't work).
-  if (body.linkId !== undefined || body.linkParams !== undefined) {
-    try {
-      const stored = await storeClientLink(env, String(body.linkId || ''), body.linkParams, 'save', linkCheck.trust);
-      if (!stored.ok) console.warn('Save Scenario link not stored:', stored.error);
-    } catch (e) { console.error('Save Scenario link error:', e && e.message); }
-  }
   return json({ ok: true }, 200);
+}
+
+// Extra fields for the B6-look email (email/scenario-email-b6.html, Dec 6, 2026). The current design ignores them.
+// Switches are '1' for on and '' for off (EmailJS shows an "only when" part for any non-empty value).
+function emailDetails(params, incoming, page, savedLink) {
+  const first = LENDER.name.split(' ')[0];
+  const on = (x) => (x ? '1' : '');
+  const none = (v) => !v || v === 'None' || v === 'N/A';
+  const pick = (v, allowed) => (allowed.indexOf(v) >= 0 ? v : '');   // the small tags: only these words
+  const tax = pick(incoming.tax_tag, ['EST', 'ACTUAL']);
+  const ins = pick(incoming.ins_tag, ['EST', 'ACTUAL']);
+  const mi = pick(incoming.mi_tag, ['EST', 'QUOTED']);
+  const status = EMAIL_STATUS[params.dti_status];
+  const barParts = ['bar_ok', 'bar_warn', 'bar_over', 'bar_pos', 'dti_warn', 'dti_max'];
+  return {
+    lender_name: LENDER.name, lender_first: first, lender_title: LENDER.title, lender_company: LENDER.company,
+    lender_nmls: LENDER.nmls, lender_phone: LENDER.phone, lender_phone_display: LENDER.phoneDisplay,
+    lender_site: LENDER.website.replace(/^https?:\/\//, '').replace(/\/$/, ''), lender_site_url: LENDER.website,
+    lender_tagline: LENDER.tagline, brand_start: LENDER.brand[0], brand_mid: LENDER.brand[1], brand_end: LENDER.brand[2],
+    photo_url: LENDER.photoUrl,
+    // No known status (the page couldn't work out the DTI): the status the page sent, in plain colors, and no bar
+    status_words: status ? status.words.replace('{first}', first) : (params.dti_status || ''),
+    status_bg: status ? status.bg : '#EEF3F9',
+    status_ink: status ? status.ink : '#13213F',
+    hide_bar: on(!status || barParts.some((k) => params[k] === undefined)),
+    hide_flood: on(none(params.flood)), hide_hoa: on(none(params.hoa)), hide_cdd: on(none(params.cdd)),
+    hide_pmi: on(none(params.pmi)), hide_shortfall: on(none(params.rental_shortfall)),
+    hide_rate: on(!params.rate || params.rate === 'Not disclosed'),
+    show_rental: on(params.rental_active === 'Yes'),
+    tax_est: on(tax === 'EST'), tax_actual: on(tax === 'ACTUAL'),
+    ins_est: on(ins === 'EST'), ins_actual: on(ins === 'ACTUAL'),
+    mi_est: on(mi === 'EST'), mi_quoted: on(mi === 'QUOTED'),
+    reopen_url: savedLink ? LENDER.calcUrl + EMAIL_PAGES[page] + '?s=' + savedLink.id : '',
+    link_until: savedLink ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(savedLink.expires)) : '',
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────
