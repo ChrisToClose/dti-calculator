@@ -32,6 +32,7 @@
       load), and always one page with nothing cut off or run together, even for the longest scenario.
       Tappable: the QR code and the words beside it open the scenario; the header's phone, email and website work.
       Under the breakdown, the property tax note in Chris's words (and no "estimate" for an actual tax figure).
+      EST / ACTUAL tags beside tax, insurance and conventional mortgage insurance, the same as the screen's.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -578,6 +579,8 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           const read = (id) => (document.getElementById(id) || {}).textContent || '';
           return { log, fontsEarly, gotFonts: !!window.b6PdfFonts, lender: JSON.parse(JSON.stringify(CONFIG.lender)),
             brand: ((document.querySelector('.client-banner-wrap > .b6-brand') || {}).textContent || '').trim(),
+            tags: { tax: read('client-tax-badge').trim(), ins: read('client-ins-badge').trim(),
+              pmi: (document.getElementById('cbr-pmi-badge') || { style: { display: 'none' } }).style.display === 'none' ? '' : read('cbr-pmi-badge').trim() },
             screen: { back: read('client-back-dti').trim(), front: read('client-front-dti').trim(), total: read('client-housing-total').trim() } };
         }, { label, address, noTtf, rename });
         await ctx.close();
@@ -594,9 +597,10 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         for (const o of T) { const [x0, x1] = span(o); if (x0 < MARGIN - 0.2 || x1 > PAGE_W - MARGIN + 0.2) out.push(`"${o.s.slice(0, 40)}" runs outside the margins (${x0.toFixed(1)} to ${x1.toFixed(1)} mm)`); }
         for (const r of rows) {
           const inRow = T.filter((o) => o.y > r.y && o.y < r.y + r.h && span(o)[0] > r.x - 0.2 && span(o)[1] < r.x + r.w + 0.2);
-          const name = inRow.find((o) => o.align === 'left'), value = inRow.find((o) => o.align === 'right');
+          const lefts = inRow.filter((o) => o.align === 'left'), name = lefts[0], tag = lefts[1], value = inRow.find((o) => o.align === 'right');
           if (!name || !value) out.push('a row is missing its name or its value');
-          else if (span(name)[1] + 2 > span(value)[0]) out.push(`"${name.s}" and "${value.s}" run into each other`);
+          else if (Math.max(...lefts.map((o) => span(o)[1])) + 2 > span(value)[0]) out.push(`"${name.s}" and "${value.s}" run into each other`);
+          else if (tag && span(name)[1] + 1.5 > span(tag)[0]) out.push(`the ${tag.s} tag runs into "${name.s}"`);
           if (r.y + r.h > FOOT - 4) out.push('a row runs into the footer');
         }
         if (!L.ops.some((o) => o.k === 'line' && Math.abs(o.y1 - FOOT) < 0.1 && Math.abs(o.y2 - FOOT) < 0.1)) out.push('the footer line is missing');
@@ -643,6 +647,23 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (last && lines.length && lines[0].y < last.y + 3) problems.push('the property tax note should sit under the payment breakdown');
         if (lines.some((o) => span(o)[1] > MARGIN + COL + 0.2)) problems.push('the property tax note is wider than its column');
       };
+      // EST / ACTUAL tags: the same words as the screen's own tags, on the right rows, never in a DTI color.
+      const tagOf = (L, rowName) => {
+        const T = texts(L).filter((o) => !o.angle), name = T.find((o) => o.s === rowName);
+        const row = name && rowsOf(L).find((r) => name.y > r.y && name.y < r.y + r.h && name.x > r.x && name.x < r.x + r.w);
+        const tag = row && T.find((o) => o !== name && o.align === 'left' && o.y > row.y && o.y < row.y + row.h && o.x > name.x && o.x < row.x + row.w);
+        return tag ? tag.s : '';
+      };
+      const tagCheck = (r, problems, want) => {
+        const L = r.log, got = { tax: tagOf(L, 'Property Tax'), ins: tagOf(L, 'Home Insurance'), mi: tagOf(L, 'Mortgage Insurance') };
+        for (const k of ['tax', 'ins', 'mi']) if (got[k] !== want[k]) problems.push(`the ${k === 'mi' ? 'mortgage insurance' : k === 'ins' ? 'insurance' : 'property tax'} tag should be "${want[k]}", got "${got[k]}"`);
+        if (got.tax !== r.tags.tax || got.ins !== r.tags.ins) problems.push(`the PDF's tags (${got.tax}, ${got.ins}) are not the screen's (${r.tags.tax}, ${r.tags.ins})`);
+        if (r.tags.pmi && got.mi !== r.tags.pmi) problems.push(`the mortgage insurance tag (${got.mi}) is not the screen's (${r.tags.pmi})`);
+        for (const other of ['Principal & Interest', 'Total Housing Payment', 'Other Monthly Debts', 'Total Monthly Obligations', 'Loan Type', 'County']) if (tagOf(L, other)) problems.push(`"${other}" should not carry a tag`);
+        const pills = L.ops.filter((o) => o.k === 'rect' && o.y > 150 && o.y < FOOT && o.w < 20 && o.h < 5 && o.fill);
+        if (pills.some((o) => !['255,255,255', '19,33,63'].includes(o.fill))) problems.push('a tag uses a color other than white or navy (green, yellow and red belong to the DTI bar)');
+        if (pills.length !== ['tax', 'ins', 'mi'].filter((k) => want[k]).length) problems.push(`expected ${['tax', 'ins', 'mi'].filter((k) => want[k]).length} tag pills, found ${pills.length}`);
+      };
       const pdfCheck = async (what, opts, more) => {
         const r = await pdfRun(opts), problems = [];
         if (!r.log.saved || !/\.pdf$/.test(r.log.saved)) problems.push('Save did not make a PDF');
@@ -679,6 +700,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (!email || !said.startsWith(email)) problems.push('the PDF\'s disclaimer is not the email\'s');
         taps(r, problems);
         noteCheck(r, problems);
+        tagCheck(r, problems, { tax: 'EST', ins: 'EST', mi: 'EST' });
       });
 
       await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });
@@ -704,7 +726,12 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         noteCheck(r, problems);
       });
 
-      await pdfCheck('a tax figure entered as the actual one is not called an estimate', { query: 'tax=450' }, (r, problems) => noteCheck(r, problems, true));
+      await pdfCheck('actual tax and insurance, and a quoted PMI', { query: 'tax=450&ins=210&pmi=95' }, (r, problems) => {
+        noteCheck(r, problems, true);   // an actual tax figure is not called an estimate
+        tagCheck(r, problems, { tax: 'ACTUAL', ins: 'ACTUAL', mi: 'QUOTED' });
+      });
+
+      await pdfCheck('an FHA loan: no tag on the mortgage insurance', { query: 'lt=FHA&dp=3.5' }, (r, problems) => tagCheck(r, problems, { tax: 'EST', ins: 'EST', mi: '' }));
 
       await pdfCheck('very long words, and a name outside the fonts',
         { query: 'nm=Sa%C5%A1a', label: 'The house on the corner with the big oak tree and the blue door that we both really liked on Sunday', address: '12345 Northwest Example Boulevard Extension, Building 12, Apartment 1234, Example Lakes Village, Tampa, Florida 33602-1234, United States' },

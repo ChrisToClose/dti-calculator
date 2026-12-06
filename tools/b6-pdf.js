@@ -9,6 +9,7 @@
      breakdown beside the loan details and the location. A QR code and the disclaimer sit along
      the bottom. It is always one page: a long scenario (flood, HOA, CDD, a rental) gets smaller rows.
      Under the breakdown: a short note that property tax can change in a new owner's second year.
+     Property tax, insurance and conventional mortgage insurance carry the screen's EST / ACTUAL tags.
 
      Tappable: the QR code and the words beside it open the scenario; the header's phone number,
      email and website call, write and visit.
@@ -108,15 +109,27 @@
       if (!dry) {
         fill(opt.total ? ink : opt.flag ? overBg : panel2);
         doc.roundedRect(x, y, w, h - 1, 1.8, 1.8, 'F');
+        /* the EST / ACTUAL tag, if this row has one: a small pill after the label */
+        var tag = opt.tag || '', tagF = Math.max(7, fz(7)), tagW = 0;
+        if (tag) { bodyFont(true, tag); doc.setFontSize(tagF); tagW = doc.getTextWidth(tag) + 0.25 * (tag.length - 1) + 2.6; }
         /* a long label and value: smaller type for this row, so they never run into each other */
         doc.setFontSize(f);
         bodyFont(!!opt.total, label); var lw = doc.getTextWidth(label);
         bodyFont(true, value);        var vw = doc.getTextWidth(value);
-        var room = w - 7 - 3;
+        var room = w - 7 - 3 - (tag ? tagW + 2 : 0);
         if (lw + vw > room) { f = f * room / (lw + vw); doc.setFontSize(f); }
-        var base = y + (h - 1) / 2 + f * 0.123;
+        var mid = y + (h - 1) / 2, base = mid + f * 0.123;
         bodyFont(!!opt.total, label); color(opt.total ? white : opt.flag ? overText : muted);
         doc.text(label, x + 3.5, base);
+        if (tag) {
+          /* No green or orange here: those are the DTI bar's colors. A firm figure is a solid navy pill, an estimate an outlined one. */
+          var tagX = x + 3.5 + doc.getTextWidth(label) + 2, tagH = 3.7, firm = tag !== 'EST';
+          if (firm) { fill(ink); doc.roundedRect(tagX, mid - tagH / 2, tagW, tagH, 1, 1, 'F'); }
+          else { fill(white); stroke(line); doc.setLineWidth(0.25); doc.roundedRect(tagX, mid - tagH / 2, tagW, tagH, 1, 1, 'FD'); }
+          bodyFont(true, tag); doc.setFontSize(tagF); color(firm ? white : muted);
+          doc.text(tag, tagX + 1.3, mid + tagF * 0.123, { charSpace: 0.25 });
+          doc.setFontSize(f);
+        }
         bodyFont(true, value); color(opt.total ? white : opt.flag ? overText : ink);
         doc.text(value, x + w - 3.5, base, { align: 'right' });
       }
@@ -136,17 +149,26 @@
       ? 'Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'
       : 'Property tax is an estimate. Depending on when the home last sold, a new owner’s second-year bill can be quite different.')
       + ' Ask ' + first + ' about it.';
+    /* The EST / ACTUAL tags (Dec 6, 2026) are read from the screen's own tags, so the PDF can never disagree
+       with the screen. Mortgage insurance is tagged for conventional PMI only: QUOTED when it is the lender's
+       quote (the screen's word), EST otherwise. FHA, VA and USDA carry no tag, as on the screen. */
+    function screenTag(id, allowed){
+      var el = document.getElementById(id), t = el && el.style.display !== 'none' ? el.textContent.trim() : '';
+      return allowed.indexOf(t) >= 0 ? t : '';
+    }
+    var taxTag = screenTag('client-tax-badge', ['EST', 'ACTUAL']), insTag = screenTag('client-ins-badge', ['EST', 'ACTUAL']);
+    var miTag = CS.loanType === 'CONV' && params.pmi !== 'None' ? (screenTag('cbr-pmi-badge', ['EST', 'QUOTED']) || 'EST') : '';
     function columns(){
       y += 8 * sc;
       var top = y;
       heading('Monthly payment breakdown', margin, colW);
       row('Principal & Interest', params.monthly_pi, margin, colW);
-      row('Property Tax', params.monthly_tax, margin, colW);
-      row('Home Insurance', params.monthly_ins, margin, colW);
+      row('Property Tax', params.monthly_tax, margin, colW, { tag: taxTag });
+      row('Home Insurance', params.monthly_ins, margin, colW, { tag: insTag });
       if (CS.floodActive) row('Flood Insurance', params.flood, margin, colW);
       if (CS.hoa > 0) row('HOA', params.hoa, margin, colW);
       if (CS.cddActive) row('Community Fee (CDD)', params.cdd, margin, colW);
-      if (params.pmi !== 'None') row('Mortgage Insurance', params.pmi, margin, colW);
+      if (params.pmi !== 'None') row('Mortgage Insurance', params.pmi, margin, colW, { tag: miTag });
       row('Total Housing Payment', params.housing_payment, margin, colW, { total: true });
       row('Other Monthly Debts', params.other_debts, margin, colW);
       if (params.rental_shortfall !== 'None') row('Rental Property Shortfall', params.rental_shortfall, margin, colW, { flag: true });
