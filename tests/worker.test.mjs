@@ -577,7 +577,8 @@ async function post(env, path, body) {
   check('email: the small tags follow the page', tp.tax_actual === '1' && tp.tax_est === '' && tp.ins_est === '1' && tp.ins_actual === '' && tp.mi_quoted === '1' && tp.mi_est === '', JSON.stringify(tp));
   check('email: "Reopen your scenario" goes to the test page with the saved link', tp.reopen_url === 'https://calc.christoclose.com/b6/?s=Reopen2345', tp.reopen_url);
   check('email: the link\'s end date is shown', tp.link_until === longDate(Date.now() + 90 * DAY), tp.link_until);
-  check('email: no test design set yet, so the normal design is used', lastEmail && lastEmail.template_id === (src.match(/templateId: '([^']+)'/) || [])[1], lastEmail && lastEmail.template_id);
+  const testDesign = (src.match(/testTemplateId: '([^']*)'/) || [])[1];
+  check('email: a Save from the test page uses the test design (or the normal one when none is set)', lastEmail && lastEmail.template_id === (testDesign || (src.match(/templateId: '([^']+)'/) || [])[1]), lastEmail && lastEmail.template_id);
   check('email: the raw tag words are not passed on', tp.tax_tag === undefined && tp.mi_tag === undefined, JSON.stringify(tp));
 
   // Other pages, and a page name that isn't one of ours

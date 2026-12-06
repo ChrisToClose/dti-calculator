@@ -36,7 +36,7 @@ const EMAILJS_SETTINGS = {
   // Dec 6, 2026: a second EmailJS design, used ONLY for Saves made on the B6 test page (calc.christoclose.com/b6/),
   // so the new email (email/scenario-email-b6.html) can be tried without changing live emails. Empty = the B6 page
   // uses the normal design above. On publish day the new design replaces the normal one and this goes back to ''.
-  testTemplateId: '',
+  testTemplateId: 'template_gl2uyw4', // "Calculator email TEST (B6)" in EmailJS, made Dec 6, 2026 as a copy of the normal one
 };
 // Save Scenario abuse limits (Q7, Chris decided Nov 9, 2026 — decision D3 Option A).
 // D3 Option B ("only people with a link Chris made") is added below: see LINK_REQUIRED.
