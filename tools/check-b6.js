@@ -404,6 +404,52 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       report(!problems.length, 'lender steps: Part 1 The Borrower, Part 2 The House', problems.join('\n          '));
       await ctx.close();
     }
+
+    // 11. The lender tour.
+    for (const [w, h] of [[390, 844], [375, 667], [1440, 860], [1280, 700]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+        return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      });
+      const p = await ctx.newPage();
+      const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+      p.on('dialog', (d) => d.dismiss().catch(() => {}));
+      await p.goto('http://localhost/b6/');
+      await p.waitForTimeout(1200);
+      await p.evaluate(async () => { await document.fonts.ready; });
+      await p.evaluate(() => { S.income = 9000; S.otherDebts = 500; S.purchasePrice = 400000; setLocation('Pinellas', COUNTIES['Pinellas']); refreshAll(); });
+      await p.waitForTimeout(400);
+      await p.evaluate(() => document.getElementById('help-btn').click());
+      await p.waitForTimeout(400);
+      const problems = [];
+      const count = await p.evaluate(() => { const t = document.getElementById('b6-tour'); return t && !t.hidden ? t.querySelector('.b6-tour-count').textContent : ''; });
+      if (count !== '1 of 10') problems.push('the "?" did not start the 10-stop lender tour (' + (count || 'nothing opened') + ')');
+      else {
+        for (let i = 0; i < 10; i++) {
+          await p.waitForTimeout(300);
+          const m = await p.evaluate(() => {
+            const t = document.getElementById('b6-tour'), H = t.querySelector('.b6-tour-hole').getBoundingClientRect(), C = t.querySelector('.b6-tour-card').getBoundingClientRect();
+            return { title: t.querySelector('.b6-tour-title').textContent, words: t.querySelector('.b6-tour-text').textContent, H: [H.left, H.top, H.right, H.bottom], C: [C.left, C.top, C.right, C.bottom], vw: innerWidth, vh: innerHeight, next: t.querySelector('.b6-tour-next').textContent };
+          });
+          const where = `stop ${i + 1} "${m.title}"`;
+          if (!(m.H[3] <= m.C[1] || m.C[3] <= m.H[1] || m.H[2] <= m.C[0] || m.C[2] <= m.H[0])) problems.push(where + ': the words cover the step');
+          if (m.H[1] < 0 || m.H[1] > m.vh - 60 || m.C[1] < 0 || m.C[3] > m.vh || m.C[0] < 0 || m.C[2] > m.vw) problems.push(where + ': not on screen');
+          if (/Chris|\btry\b/i.test(m.words)) problems.push(where + ': says "Chris" or "try"');
+          if (i === 9 && m.next !== 'Done') problems.push('the last button says "' + m.next + '"');
+          await p.click('#b6-tour .b6-tour-next');
+        }
+        await p.waitForTimeout(200);
+        if (!(await p.evaluate(() => document.getElementById('b6-tour').hidden))) problems.push('"Done" did not close the tour');
+        const sticky = await p.evaluate(() => getComputedStyle(document.getElementById('lender-thermo-wrap')).position);
+        if (w < 1000 && sticky !== 'sticky') problems.push('the lender DTI bar did not go back to sticking after the tour (' + sticky + ')');
+      }
+      if (errors.length) problems.push('page error: ' + errors[0]);
+      report(!problems.length, `lender tour at ${w}x${h}`, problems.join('\n          '));
+      await ctx.close();
+    }
   } finally { await browser.close(); }
 
   console.log(failed ? `\n${failed} B6 check(s) failed` : '\nB6 checks passed');

@@ -433,7 +433,9 @@ html.b6-no-homestead .b6-hs-only { display: none; }
    It replaced the old 10-page guide (Chris, Dec 3, 2026). No screenshots: it always matches the screen it is on. ── */
 #help-drawer, #help-overlay { display: none !important; }   /* the old guide is switched off */
 #b6-tour[hidden] { display: none; }
-html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !important; }   /* the "?" sits above everything; it hides during the tour */
+html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !important; }
+/* lender tour on phones: the DTI bar scrolls away instead of sticking, so it never covers a step (Dec 6, 2026) */
+@media (max-width: 999px) { html.b6-touring-lender #lender-thermo-wrap { position: static !important; } }   /* the "?" sits above everything; it hides during the tour */
 #b6-tour .b6-tour-block { position: fixed; inset: 0; z-index: 3000; }
 #b6-tour .b6-tour-block.is-dim { background: rgba(var(--b6-ink-rgb), 0.62); }   /* only when there is nothing to light up */
 #b6-tour .b6-tour-hole {

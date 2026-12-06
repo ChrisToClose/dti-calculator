@@ -402,7 +402,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
      are no screenshots to keep current, and it always matches the screen it is on and the lender's colors.
      Words never say where a part is ("at the top", "above"), because that differs between phone and computer.
      The lender's first name comes from the page's lender settings, never typed in here. */
-  step('client tour', function(){
+  step('client and lender tours', function(){
     if (!byId('client-page')) return;
     var first = 'your loan officer';
     try { first = CONFIG.lender.name.split(' ')[0] || first; } catch (e) {}
@@ -440,6 +440,47 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         text: first + ' is one tap away. Call, or start your application when you’re ready.' }
     ];
 
+    /* The lender tour (Chris, Dec 6, 2026): the same tour on the lender screen, LO to LO, following the steps
+       in Part 1 (The Borrower) and Part 2 (The House). Each stop lights up a numbered step card. */
+    var EDIT = '<span class="b6-tour-edit"><span class="b6-pen" aria-hidden="true"></span><span class="b6-edit">Edit</span></span>';
+    function stepCard(n){
+      var steps = document.querySelectorAll('#setup-page .card-step');
+      for (var i = 0; i < steps.length; i++) if (steps[i].textContent.trim() === String(n)) return steps[i].closest('.card');
+      return null;
+    }
+    var LENDER_STOPS = [
+      { title: 'Your DTI, live',
+        parts: function(){ return [q('#lender-thermo-wrap .lender-thermo-dti-row'), byId('lender-thermo-bar-wrap')]; },
+        text: 'Front-end and back-end DTI with this loan type’s warn and max lines. It stays in view while you work down the steps.' },
+      { title: 'My Clients',
+        parts: function(){ return [byId('my-clients-card')]; },
+        text: 'Save up to 5 borrower profiles and reload them later. Only the borrower is saved, never the house.' },
+      { title: 'Loan type',
+        parts: function(){ return [stepCard(1)]; },
+        text: 'Sets the DTI limits and the mortgage insurance rules.' },
+      { title: 'Client financial profile',
+        parts: function(){ return [stepCard(2)]; },
+        text: 'First names are optional; the link greets them (“Sarah &amp; Mike”). Enter gross monthly income for everyone on the loan combined, and each monthly debt (they add up). The client sees the totals but can’t change them.' },
+      { title: 'Term & rate',
+        parts: function(){ return [stepCard(3)]; },
+        text: 'Term and your quoted rate. The client can switch the term; the rate stays yours. Turn on “Show rate to client” if you want them to see it.' },
+      { title: 'Only when they apply',
+        parts: function(){ return [stepCard(4), stepCard(5)]; },
+        text: '<b>Departing property</b>, for a client keeping their home as a rental. <b>PMI</b>, where you pick the FICO tier or enter your quote.' },
+      { title: 'Property location',
+        parts: function(){ return [stepCard(6)]; },
+        text: 'Know the house? Load its address to pull its tax record, and the client’s link opens with it. Otherwise enter the ZIP or county, which unlocks price and down payment.' },
+      { title: 'Price, down payment & HOA',
+        parts: function(){ return [stepCard(7)]; },
+        text: 'Price and down payment are required before you can make a link. The client can change both on their screen.' },
+      { title: 'Tax & insurance',
+        parts: function(){ return [stepCard(8)]; },
+        text: 'Homestead, the tax and insurance estimates, flood and CDD. Tap ' + EDIT + ' when you have real numbers.' },
+      { title: 'Generate client link',
+        parts: function(){ return [stepCard(9)]; },
+        text: 'Copies a private link with everything above. Add the intro message to send it with your client’s numbers.' }
+    ];
+
     var ui = null, list = [], at = 0, opener = null, moving = 0, pinH = 160;   /* pinH: the pinned DTI bar's height, as last seen */
     var wideQ = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
     var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
@@ -451,8 +492,17 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       parts.forEach(function(el){ var r = el.getBoundingClientRect(); b.L = Math.min(b.L, r.left); b.T = Math.min(b.T, r.top); b.R = Math.max(b.R, r.right); b.B = Math.max(b.B, r.bottom); });
       return b;
     }
-    function inDti(el){ return !!(sec && sec.contains(el)); }
-    function pinned(){ return !!(sec && sec.classList.contains('is-sticky')); }
+    var lbar = byId('lender-thermo-wrap'), lenderTour = false;
+    /* the lender screen is the one showing (the client screen is hidden there) */
+    function onLenderScreen(){ return shown(byId('setup-page')) && !shown(byId('client-page')); }
+    function inDti(el){ return lenderTour ? !!(lbar && lbar.contains(el) && !el.closest('.card')) : !!(sec && sec.contains(el)); }
+    function pinned(){ return !lenderTour && !!(sec && sec.classList.contains('is-sticky')); }
+    /* on phones the lender DTI bar sticks to the top of the screen as you scroll: its height covers that space
+       (during the lender tour the look file lets it scroll away, so this is 0 then; kept as a safety net) */
+    function lenderCover(){
+      if (!lenderTour || !lbar || wide()) return 0;
+      return getComputedStyle(lbar).position === 'sticky' ? lbar.offsetHeight : 0;
+    }
     /* where the DTI section starts on the page, pinned or not */
     function dtiTop(){ var ref = pinned() && spacer ? spacer : sec; return ref ? ref.getBoundingClientRect().top + window.scrollY : 0; }
     function el(cls){ return ui.querySelector('.' + cls); }
@@ -482,7 +532,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       ui.classList.toggle('is-wide', isWide);
       el('b6-tour-block').classList.toggle('is-dim', !parts.length);
       if (!parts.length) { hole.style.display = 'none'; card.style.left = card.style.top = ''; return; }
-      var b = box(parts), H = { L: Math.max(4, b.L - pad), T: b.T - pad, R: Math.min(w - 4, b.R + pad), B: b.B + pad };
+      var b = box(parts), H = { L: Math.max(4, b.L - pad), T: b.T - pad, R: Math.min(w - 4, b.R + pad), B: Math.min(h - 4, b.B + pad) };
       hole.style.display = '';
       hole.style.left = H.L + 'px'; hole.style.top = H.T + 'px';
       hole.style.width = (H.R - H.L) + 'px'; hole.style.height = (H.B - H.T) + 'px';
@@ -520,10 +570,14 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         ui.classList.remove('is-top');
         if (allDti) { place(); return; }   /* the left column stays in view by itself */
         want = top - Math.max(24, (h - tall) / 2);
+      } else if (lenderTour && allDti) {
+        ui.classList.remove('is-top');
+        want = 0;   /* the lender DTI bar: from the top of the page, with the words along the bottom */
       } else {
-        var dtiEnd = dtiTop() + (pinned() && spacer ? parseFloat(spacer.style.height) || 0 : (sec ? sec.offsetHeight : 0));
-        var ch = card.offsetHeight, pad = s.pad || 8, dtiMax = dtiTop() - 1;
+        var dtiEnd = lenderTour ? 0 : dtiTop() + (pinned() && spacer ? parseFloat(spacer.style.height) || 0 : (sec ? sec.offsetHeight : 0));
+        var ch = card.offsetHeight, pad = s.pad || 8, dtiMax = lenderTour ? Infinity : dtiTop() - 1;
         var lower = !allDti && top >= dtiEnd - 2;   /* further down the page than the DTI section */
+        if (lenderTour) pinH = lenderCover();
         /* where the page would scroll with the words at the top or at the bottom, and whether the part then fits */
         function plan(atTop){
           var aTop = atTop ? ch + 24 : 12, aBottom = atTop ? h - 12 : h - ch - 24;
@@ -544,7 +598,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
         if (!ui || ui.hidden || list[at] !== s || wide() || allDti) { place(); return; }
         var c = el('b6-tour-card').getBoundingClientRect(), bb = box(partsOf(s)), hh = window.innerHeight;
         var top2 = ui.classList.contains('is-top');
-        var pb = pinned() ? sec.getBoundingClientRect().bottom : 0;
+        var pb = pinned() ? sec.getBoundingClientRect().bottom : (lenderTour ? lenderCover() : 0);
         var aTop = Math.max(pb, top2 ? c.bottom : 0) + 12, aBottom = (top2 ? hh : c.top) - 12;
         var aim = aTop + Math.max(0, (aBottom - aTop - (bb.B - bb.T)) / 2);
         if (Math.abs(bb.T - aim) > 4) window.scrollBy(0, bb.T - aim);
@@ -561,7 +615,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       el('b6-tour-text').innerHTML = s.text;
       el('b6-tour-back').hidden = at === 0;
       el('b6-tour-skip').hidden = last;
-      el('b6-tour-next').textContent = last ? 'Start exploring' : 'Next';
+      el('b6-tour-next').textContent = last ? (lenderTour ? 'Done' : 'Start exploring') : 'Next';
       ui.classList.toggle('is-wide', wide());
       bring();
       try { el('b6-tour-card').focus({ preventScroll: true }); } catch (e) {}
@@ -585,7 +639,9 @@ out = out.replace('</body>', () => `<script id="b6-boot">
     }
 
     function open(){
-      list = STOPS.filter(function(s){ return partsOf(s).length; });
+      lenderTour = onLenderScreen();
+      document.documentElement.classList.toggle('b6-touring-lender', lenderTour);
+      list = (lenderTour ? LENDER_STOPS : STOPS).filter(function(s){ return partsOf(s).length; });
       if (!list.length) return false;
       if (!ui) build();
       ui.hidden = false;
@@ -601,6 +657,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       if (!ui || ui.hidden) return;
       ui.hidden = true;
       document.documentElement.classList.remove('b6-touring');
+      document.documentElement.classList.remove('b6-touring-lender');
       window.removeEventListener('scroll', onMove);
       window.removeEventListener('resize', onMove);
       document.removeEventListener('keydown', onKey, true);
