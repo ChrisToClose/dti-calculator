@@ -327,6 +327,18 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
   out = out.slice(0, i) + fs.readFileSync(path.join(__dirname, 'b6-pdf.js'), 'utf8') + out.slice(j + b.length);
 }
 
+// 2d. What Save Scenario sends the email service (Dec 6, 2026): the screen's EST / ACTUAL / QUOTED tags (read at the tap,
+//     like the PDF's) and page: 'b6', so the "Reopen your scenario" button in the email opens this test page and the
+//     service can use the test email design. Today's service ignores both, so this is safe before it changes.
+{
+  const tap = '    triggerClientPrint(result, templateParams);\n';
+  once(out, tap);
+  out = out.replace(tap, () => '    var b6Email = b6EmailParams(templateParams);\n' + tap);
+  const send = "body: JSON.stringify({ params: templateParams, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams })";
+  once(out, send);
+  out = out.replace(send, () => "body: JSON.stringify({ params: b6Email, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })");
+}
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;

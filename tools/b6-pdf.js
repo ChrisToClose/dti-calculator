@@ -17,6 +17,28 @@
      White label: the lender's name, title, company, NMLS, phone, email and website are read from
      CONFIG.lender; the brand line and the photo come from the page's own header.
      ============================================================ */
+  /* The EST / ACTUAL tags (Dec 6, 2026) are read from the screen's own tags, so the PDF and the email can never
+     disagree with the screen. Mortgage insurance is tagged for conventional PMI only: QUOTED when it is the lender's
+     quote (the screen's word), EST otherwise. FHA, VA and USDA carry no tag, as on the screen. */
+  function b6ScreenTags(params){
+    function screenTag(id, allowed){
+      var el = document.getElementById(id), t = el && el.style.display !== 'none' ? el.textContent.trim() : '';
+      return allowed.indexOf(t) >= 0 ? t : '';
+    }
+    return {
+      tax: screenTag('client-tax-badge', ['EST', 'ACTUAL']),
+      ins: screenTag('client-ins-badge', ['EST', 'ACTUAL']),
+      mi: CS.loanType === 'CONV' && params.pmi !== 'None' ? (screenTag('cbr-pmi-badge', ['EST', 'QUOTED']) || 'EST') : '',
+    };
+  }
+  /* What the email service gets (Dec 6, 2026): the page's fields plus the tags, read at the tap like the PDF's.
+     The service turns them into the new email's tags; the current email design ignores them. */
+  function b6EmailParams(params){
+    var out = {}, k, t = b6ScreenTags(params);
+    for (k in params) if (Object.prototype.hasOwnProperty.call(params, k)) out[k] = params[k];
+    out.tax_tag = t.tax; out.ins_tag = t.ins; out.mi_tag = t.mi;
+    return out;
+  }
   function triggerClientPrint(result, params){
     if(typeof window.jspdf === 'undefined' && typeof jsPDF === 'undefined'){
       /* jsPDF not loaded — fallback to print */
@@ -150,15 +172,7 @@
       ? 'Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'
       : 'Property tax is an estimate. Depending on when the home last sold, a new owner’s second-year bill can be quite different.')
       + ' Ask ' + first + ' about it.';
-    /* The EST / ACTUAL tags (Dec 6, 2026) are read from the screen's own tags, so the PDF can never disagree
-       with the screen. Mortgage insurance is tagged for conventional PMI only: QUOTED when it is the lender's
-       quote (the screen's word), EST otherwise. FHA, VA and USDA carry no tag, as on the screen. */
-    function screenTag(id, allowed){
-      var el = document.getElementById(id), t = el && el.style.display !== 'none' ? el.textContent.trim() : '';
-      return allowed.indexOf(t) >= 0 ? t : '';
-    }
-    var taxTag = screenTag('client-tax-badge', ['EST', 'ACTUAL']), insTag = screenTag('client-ins-badge', ['EST', 'ACTUAL']);
-    var miTag = CS.loanType === 'CONV' && params.pmi !== 'None' ? (screenTag('cbr-pmi-badge', ['EST', 'QUOTED']) || 'EST') : '';
+    var screenTags = b6ScreenTags(params), taxTag = screenTags.tax, insTag = screenTags.ins, miTag = screenTags.mi;
     function columns(){
       y += 8 * sc;
       var top = y;

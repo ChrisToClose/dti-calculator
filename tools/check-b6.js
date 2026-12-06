@@ -35,6 +35,8 @@
       EST / ACTUAL tags beside tax, insurance and conventional mortgage insurance, the same as the screen's.
       "Link works for up to 90 days" under the QR words, with the link service's own number.
       A small file: the QR code is drawn as exact shapes (no picture, no seams) and the file is packed.
+  13. Save Scenario tells the email service it came from the test page and sends the screen's EST / ACTUAL /
+      QUOTED tags (for the new email design). A stand-in human check and email service answer: nothing is sent.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -798,6 +800,74 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (texts(L).some((o) => !/helvetica/.test(o.font))) problems.push('without the fonts, every word should use the built-in font');
         if (usual.log.saved && rowsOf(L).length !== rowsOf(usual.log).length) problems.push('the layout changed without the fonts');
       });
+    }
+
+    // 13. What Save Scenario sends the email service (Dec 6, 2026): page 'b6' and the screen's EST / ACTUAL / QUOTED
+    //     tags, for the new email design. A stand-in human check and a stand-in email service answer here:
+    //     nothing is ever sent.
+    {
+      const workerHost = new URL(new Function('return ({' + html.match(/workerUrl:\s*'([^']+)'/)[0] + '})')().workerUrl).host;
+      const sendRun = async (query) => {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+        let sent = null;
+        await ctx.route('**/*', (route) => {
+          const req = route.request(), u = new URL(req.url());
+          if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+          if (u.host === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body:
+            "window.turnstile={render:function(s,o){this.cb=o.callback;return 'w1';},reset:function(){},execute:function(){var cb=this.cb;setTimeout(function(){cb('stand-in-token');},10);}};if(window.onTurnstileLoad)window.onTurnstileLoad();" });
+          if (u.host === workerHost && u.pathname === '/send-scenario') {
+            const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+            if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+            sent = JSON.parse(req.postData() || '{}');
+            return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{"ok":true}' });
+          }
+          return route.abort();
+        });
+        const p = await ctx.newPage();
+        const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+        p.on('dialog', (d) => d.dismiss().catch(() => {}));
+        const q = new URLSearchParams(client.slice(1));
+        for (const [k, v] of new URLSearchParams(query)) q.set(k, v);
+        await p.goto('http://localhost/b6/?' + q.toString());
+        await p.waitForTimeout(1200);
+        const screen = await p.evaluate(async () => {
+          const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+          const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
+          // stand-ins for the PDF and QR libraries (the PDF itself is check 12's job)
+          const doc = new Proxy({}, { get: (t, k) => k === 'then' ? undefined : k === 'GState' ? function () {} : k === 'getTextWidth' ? () => 10
+            : k === 'getFontSize' ? () => 10 : k === 'splitTextToSize' ? (x) => [String(x)] : () => doc });
+          window.jspdf = { jsPDF: function () { return doc; } };
+          window.qrcode = () => ({ addData() {}, make() {}, getModuleCount: () => 21, isDark: () => false });
+          document.getElementById('save-email').value = 'a@example.com';
+          document.getElementById('save-label').value = 'Test scenario';
+          document.getElementById('save-address').value = '123 Test St, St. Petersburg';
+          const read = (id) => ((document.getElementById(id) || {}).textContent || '').trim();
+          const shown = { tax: read('client-tax-badge'), ins: read('client-ins-badge'),
+            pmi: (document.getElementById('cbr-pmi-badge') || { style: { display: 'none' } }).style.display === 'none' ? '' : read('cbr-pmi-badge') };
+          document.getElementById('btn-save-scenario').click();
+          for (let i = 0; i < 30; i++) { await wait(100); const c = document.getElementById('save-confirm') || document.querySelector('[id*="confirm"]'); if (c && c.style.display === 'block') break; }
+          return shown;
+        });
+        await ctx.close();
+        return { sent, screen, errors };
+      };
+      for (const [what, query, want] of [
+        ['usual (estimates)', '', { tax: 'EST', ins: 'EST', mi: 'EST' }],
+        ['actual tax and insurance, quoted PMI', 'tax=450&ins=210&pmi=95', { tax: 'ACTUAL', ins: 'ACTUAL', mi: 'QUOTED' }],
+        ['an FHA loan', 'lt=FHA&dp=3.5', { tax: 'EST', ins: 'EST', mi: '' }],
+      ]) {
+        const r = await sendRun(query), problems = [];
+        const sp = (r.sent && r.sent.params) || {};
+        if (!r.sent) problems.push('Save did not reach the (stand-in) email service');
+        else {
+          if (r.sent.page !== 'b6') problems.push(`the Save should say it came from the test page (page: 'b6'), got ${JSON.stringify(r.sent.page)}`);
+          const got = { tax: sp.tax_tag, ins: sp.ins_tag, mi: sp.mi_tag };
+          if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`tags sent ${JSON.stringify(got)}, expected ${JSON.stringify(want)} (screen shows ${JSON.stringify(r.screen)})`);
+          if (sp.scenario_label !== 'Test scenario' || !sp.back_dti || !/^[A-Za-z0-9]{10}$/.test(r.sent.linkId || '')) problems.push('the usual Save fields or the PDF\'s link are missing');
+        }
+        if (r.errors.length) problems.push('page error: ' + r.errors[0]);
+        report(!problems.length, 'Save sends the email service the test page and the screen\'s tags: ' + what, problems.join('\n          '));
+      }
     }
   } finally { await browser.close(); }
 
