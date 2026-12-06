@@ -7205,7 +7205,7 @@ function initClientView(p) {
      Property tax, insurance and conventional mortgage insurance carry the screen's EST / ACTUAL tags.
 
      Tappable: the QR code and the words beside it open the scenario; the header's phone number,
-     email and website call, write and visit.
+     email and website call, write and visit. Under those words: how long the link works.
 
      White label: the lender's name, title, company, NMLS, phone, email and website are read from
      CONFIG.lender; the brand line and the photo come from the page's own header.
@@ -7559,9 +7559,14 @@ function initClientView(p) {
         var scanW = doc.getTextWidth(scanWords);
         doc.link(margin, y, 19, 19, { url: String(reopenUrl) });
         tap(margin + 22, y + 6.5, scanW, reopenUrl);
+        /* How long the link lasts. LINK_DAYS mirrors the link service's own setting (ttlDays in tax-worker.js);
+           a link made from the lender's link ends when that one does, so "up to". */
+        var LINK_DAYS = 90;
+        bodyFont(false); doc.setFontSize(7); color(faint);
+        doc.text('Link works for up to ' + LINK_DAYS + ' days', margin + 22, y + 10.6);
         bodyFont(false, site); doc.setFontSize(8); color(blue);
-        doc.text(site, margin + 22, y + 11);
-        tap(margin + 22, y + 11, doc.getTextWidth(site), L.website);
+        doc.text(site, margin + 22, y + 15.4);
+        tap(margin + 22, y + 15.4, doc.getTextWidth(site), L.website);
         textX = Math.max(margin + 75, margin + 22 + scanW + 7);
       }
     } catch(e) {

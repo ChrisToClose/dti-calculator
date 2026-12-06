@@ -33,6 +33,7 @@
       Tappable: the QR code and the words beside it open the scenario; the header's phone, email and website work.
       Under the breakdown, the property tax note in Chris's words (and no "estimate" for an actual tax figure).
       EST / ACTUAL tags beside tax, insurance and conventional mortgage insurance, the same as the screen's.
+      "Link works for up to 90 days" under the QR words, with the link service's own number.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -589,6 +590,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       const texts = (L) => L.ops.filter((o) => o.k === 'text');
       const has = (L, s) => texts(L).some((o) => o.s === s);
       const span = (o) => { const x0 = o.align === 'right' ? o.x - o.w : o.align === 'center' ? o.x - o.w / 2 : o.x; return [x0, x0 + o.w]; };
+      const disclaimerOf = (L) => texts(L).filter((o) => o.size === 7 && o.y > FOOT && o.x > MARGIN + 60).map((o) => o.s).join(' ');   // the small print right of the QR block
       const rowsOf = (L) => L.ops.filter((o) => o.k === 'rect' && o.fill && Math.abs(o.w - COL) < 0.1);
       // one page, nothing cut off, nothing run together
       const fit = (L) => {
@@ -664,6 +666,15 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (pills.some((o) => !['255,255,255', '19,33,63'].includes(o.fill))) problems.push('a tag uses a color other than white or navy (green, yellow and red belong to the DTI bar)');
         if (pills.length !== ['tax', 'ins', 'mi'].filter((k) => want[k]).length) problems.push(`expected ${['tax', 'ins', 'mi'].filter((k) => want[k]).length} tag pills, found ${pills.length}`);
       };
+      // "Link works for up to 90 days": the number is the link service's own setting, so the two cannot drift apart.
+      const linkDays = (fs.readFileSync(path.join(ROOT, 'tax-worker.js'), 'utf8').match(/ttlDays:\s*(\d+)/) || [])[1];
+      const linkNote = (r, problems) => {
+        const T = texts(r.log), want = `Link works for up to ${linkDays} days`;
+        const note = T.find((o) => /^Link works/.test(o.s)), words = T.find((o) => o.s === 'Scan or tap to reopen your scenario');
+        if (!linkDays) problems.push('could not read the link service\'s ttlDays setting (tax-worker.js)');
+        else if (!note || note.s !== want) problems.push(`the PDF should say "${want}" under the QR words, got "${note ? note.s : ''}"`);
+        else if (!words || note.y < words.y + 2 || note.y > words.y + 6 || Math.abs(note.x - words.x) > 0.1) problems.push('the link note should sit right under the words beside the QR code');
+      };
       const pdfCheck = async (what, opts, more) => {
         const r = await pdfRun(opts), problems = [];
         if (!r.log.saved || !/\.pdf$/.test(r.log.saved)) problems.push('Save did not make a PDF');
@@ -696,11 +707,12 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (!left || !right || Math.abs(left.y - right.y) > 0.1 || left.x > MARGIN + 1 || right.x < PAGE_W / 2) problems.push('the payment breakdown and the loan details are not side by side');
         // the disclaimer is the email's, word for word
         const email = (html.match(/disclaimer:\s*'([^']+)'/) || [])[1] || '';
-        const said = T.filter((o) => o.size === 7).map((o) => o.s).join(' ');
+        const said = disclaimerOf(L);
         if (!email || !said.startsWith(email)) problems.push('the PDF\'s disclaimer is not the email\'s');
         taps(r, problems);
         noteCheck(r, problems);
         tagCheck(r, problems, { tax: 'EST', ins: 'EST', mi: 'EST' });
+        linkNote(r, problems);
       });
 
       await pdfCheck('yellow zone', { query: 'inc=9000' }, (r, problems) => { if (!has(r.log, 'DTI is approaching the limit')) problems.push('the status is not in the color key\'s words'); });
@@ -710,7 +722,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         for (const s of ['Pat Example  •  Loan Officer', 'Example Home Loans  •  NMLS# 1234567', '555.010.0199  •  pat@example.com  •  example.com', 'DTI is over the limit. Give Pat a call.'])
           if (!has(L, s)) problems.push(`missing from the PDF: "${s}"`);
         if (!T.some((o) => /Prepared by Pat Example/.test(o.s))) problems.push('"Prepared by" does not name the lender from the settings');
-        if (!T.filter((o) => o.size === 7).map((o) => o.s).join(' ').includes('Contact Pat for current pricing')) problems.push('the disclaimer does not name the lender from the settings');
+        if (!disclaimerOf(L).includes('Contact Pat for current pricing')) problems.push('the disclaimer does not name the lender from the settings');
         // (the brand line, read from the page's header, is not a typed name: it is left out here)
         const typed = T.filter((o) => !(o.y < 12 && o.size === 11) && /\bChris\b/.test(o.s));
         if (typed.length) problems.push('the PDF still says "Chris" with the lender renamed: ' + typed.slice(0, 3).map((o) => o.s.slice(0, 40)).join(' | '));
