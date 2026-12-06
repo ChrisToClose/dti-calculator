@@ -9,7 +9,8 @@
 
    1. email/scenario-email-b6.html is exactly what tools/make-email.js would build right now.
    2. Every blank is one the page or the email service fills in, and every "only when" / "unless" block closes.
-   3. Filled in with test values (never a real client), it reads right: rows with nothing in them are left
+   3. Filled in by the REAL email service (tax-worker.js, run here with nothing sent) from test values
+      (never a real client), it reads right: rows with nothing in them are left
       out, the EST / ACTUAL / QUOTED tags and the tax note follow the numbers, the "Reopen your scenario"
       button shows only with a saved link, "For:" only with names, and the status words follow the DTI.
    4. White label: with the lender renamed, nothing of Chris's shows anywhere (name, phone, NMLS #, email,
@@ -31,7 +32,9 @@
    ============================================================ */
 const { spawnSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const ROOT = path.resolve(__dirname, '..');
 const { PAGE_BLANKS, SERVICE_BLANKS } = require('./make-email.js');
 const EMAIL_FILE = process.env.EMAIL_FILE || path.join(ROOT, 'email', 'scenario-email-b6.html');
@@ -75,72 +78,94 @@ const BASE = {
   county: 'Pinellas', mill_rate: '17.43', homestead: 'Yes', monthly_pi: '$2,528', monthly_tax: '$508', monthly_ins: '$167',
   flood: 'None', hoa: 'None', cdd: 'None', pmi: '$184', rental_active: 'No', gross_rent: 'N/A', rental_shortfall: 'None',
   housing_payment: '$3,387', other_debts: '$800', total_obligations: '$4,187', front_dti: '30.790%', back_dti: '38.062%',
-  dti_status: 'Looks Good', prepared_date: 'December 6, 2026',
-  bar_ok: '78.2', bar_warn: '12.7', bar_over: '9.1', bar_pos: '69.2', dti_warn: '43', dti_max: '50',
+  dti_status: 'Looks Good', prepared_date: 'December 6, 2026', tax_tag: 'EST', ins_tag: 'EST', mi_tag: 'EST',
+  bar_ok: 78.2, bar_warn: 12.7, bar_over: 9.1, bar_pos: 69.2, dti_warn: 43, dti_max: 50,
 };
 // The lender, read from the test page's own settings (nothing of Chris's is typed here).
 const pageHtml = fs.readFileSync(path.join(ROOT, 'b6', 'index.html'), 'utf8');
 const L = new Function('return ({' + pageHtml.match(/lender:\s*\{([\s\S]*?)\},\s*\/\*/)[1] + '})')();
 const brandBits = pageHtml.match(/class="b6-brand"[^>]*>([\s\S]*?)<\/div>/)[1].split(/<span class="b6-to">|<\/span>/);
-const CHRIS = {
-  lender_name: L.name, lender_first: L.name.split(' ')[0], lender_title: L.title, lender_company: L.company,
-  lender_nmls: L.nmls, lender_phone: L.phone, lender_phone_display: L.phoneDisplay, lender_email: L.emailParts.join('@'),
-  lender_site: L.website.replace(/^https?:\/\//, '').replace(/\/$/, ''), lender_site_url: L.website,
-  lender_tagline: 'Proud to be Employee Owned', brand_start: brandBits[0], brand_mid: brandBits[1], brand_end: brandBits[2],
-};
-const PAT = {
-  lender_name: 'Pat Example', lender_first: 'Pat', lender_title: 'Loan Advisor', lender_company: 'Example Home Loans',
-  lender_nmls: '1234567', lender_phone: '5550100199', lender_phone_display: '555.010.0199', lender_email: 'pat@example.com',
-  lender_site: 'example.com', lender_site_url: 'https://example.com', lender_tagline: '',
-  brand_start: 'Pat', brand_mid: 'Home', brand_end: "'s",
-};
 const PHOTO = 'data:image/png;base64,' + fs.readFileSync(PHOTO_FILE).toString('base64');
-// What the email service adds (step 2 builds this into tax-worker.js; these are its planned values).
-function service(page, lender, extra) {
-  const first = lender.lender_first;
-  const status = { 'Looks Good': ['Ratios look good!', '#E8F7EE', '#17803F'],
-    'Approaching Limit': ['DTI is approaching the limit', '#FEF6E2', '#9A6200'],
-    'OVER LIMIT': ['DTI is over the limit. Give ' + first + ' a call.', '#FDF0F0', '#C0392B'] }[page.dti_status];
-  const on = (x) => (x ? '1' : '');
-  return Object.assign({}, page, lender, {
-    photo_url: PHOTO, status_words: status[0], status_bg: status[1], status_ink: status[2],
-    hide_flood: on(page.flood === 'None'), hide_hoa: on(page.hoa === 'None'), hide_cdd: on(page.cdd === 'None'),
-    hide_pmi: on(page.pmi === 'None'), hide_shortfall: on(page.rental_shortfall === 'None'), hide_rate: on(page.rate === 'Not disclosed'),
-    show_rental: on(page.rental_active === 'Yes'),
-    tax_est: '1', tax_actual: '', ins_est: '1', ins_actual: '', mi_est: on(page.loan_type === 'CONV'), mi_quoted: '',
-    reopen_url: 'https://calc.christoclose.com/b6/?s=AbCdEfGhJk', link_until: 'March 6, 2027',
-  }, extra || {});
+
+// ---- The rest of the fields come from the REAL email service (tax-worker.js), so the design and the service
+// are checked together. It runs here with stand-ins for EmailJS, the human check and storage: nothing is sent.
+// "Pat Example" is the same service with its lender block swapped, to check white label end to end.
+const WORKER_SRC = fs.readFileSync(path.join(ROOT, 'tax-worker.js'), 'utf8');
+const PAT_LENDER = `const LENDER = {
+  name: 'Pat Example', title: 'Loan Advisor', company: 'Example Home Loans', nmls: '1234567',
+  phone: '5550100199', phoneDisplay: '555.010.0199', website: 'https://example.com', tagline: '',
+  brand: ['Pat', 'Home', "'s"], photoUrl: 'https://calc.example.com/email/headshot-b6.png', calcUrl: 'https://calc.example.com/',
+};`;
+async function loadWorker(name, src) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ce-')), name + '.mjs');
+  fs.writeFileSync(file, src);
+  return (await import(pathToFileURL(file).href)).default;
 }
+async function serviceParams(cases) {
+  const chris = await loadWorker('chris', WORKER_SRC);
+  const patSrc = WORKER_SRC.replace(/const LENDER = \{[\s\S]*?\n\};/, PAT_LENDER).replace(/lenderEmail: '[^']*'/, "lenderEmail: 'pat@example.com'");
+  if (patSrc === WORKER_SRC || !/name: 'Pat Example'/.test(patSrc)) throw new Error('could not swap the email service\'s lender block');
+  const pat = await loadWorker('pat', patSrc);
+  const realFetch = globalThis.fetch;
+  let captured = null;
+  globalThis.fetch = async (url, opts) => {
+    url = String(url);
+    if (url.includes('api.emailjs.com')) { captured = JSON.parse(opts.body).template_params; return new Response('OK', { status: 200 }); }
+    if (url.includes('turnstile/v0/siteverify')) return new Response(JSON.stringify({ success: true, hostname: 'calc.christoclose.com' }), { status: 200 });
+    throw new Error('unexpected outside call: ' + url);
+  };
+  const kv = () => { const m = new Map(); return { async get(k, t) { const v = m.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } }; };
+  const out = [];
+  try {
+    for (const c of cases) {
+      const env = { EMAILJS_PRIVATE_KEY: 'x', TURNSTILE_SECRET: 's', EMAIL_LIMITS_KV: kv(), LOOKUP_KV: kv(), EMAIL_LIMITER: { limit: async () => ({ success: true }) } };
+      await env.LOOKUP_KV.put('link:LenderLnk1', JSON.stringify({ p: { pp: '400000', inc: '11000', rt: '7' }, by: 'lender', created: Date.now() }));
+      const body = { params: Object.assign({ to_email: 'test@example.com' }, c.page), turnstileToken: 'tok', from: 'LenderLnk1', page: 'b6' };
+      if (c.link !== false) Object.assign(body, { linkId: 'AbCdEfGhJk', linkParams: { pp: '400000', inc: '11000', rt: '7' } });
+      captured = null;
+      const r = await (c.lender === 'pat' ? pat : chris).fetch(new Request('https://w.example/send-scenario', { method: 'POST',
+        headers: { Origin: 'https://calc.christoclose.com', 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' }, body: JSON.stringify(body) }), env, {});
+      if (r.status !== 200 || !captured) throw new Error('the email service did not send "' + c.name + '": ' + r.status + ' ' + (await r.text()));
+      // The photo is shown from this folder (this check has no internet); its web address is checked by the service's own tests.
+      out.push(Object.assign({}, captured, { photo_url: PHOTO }));
+    }
+  } finally { globalThis.fetch = realFetch; }
+  return out;
+}
+const UNTIL = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(Date.now() + 90 * 86400000));
+const CHRIS_FIRST = L.name.split(' ')[0];
 const CASES = [
-  { name: 'usual', data: service(BASE, CHRIS),
-    has: ['For: Sarah', 'Reopen your scenario', 'Link works until March 6, 2027', 'Ratios look good!', 'Property tax is an estimate.',
-      'Ask ' + CHRIS.lender_first + ' about it.', 'Mortgage Insurance', 'Equal Housing Opportunity', 'Prepared by ' + L.name],
+  { name: 'usual', page: BASE,
+    has: ['For: Sarah', 'Reopen your scenario', 'Link works until ' + UNTIL, 'Ratios look good!', 'Property tax is an estimate.',
+      'Ask ' + CHRIS_FIRST + ' about it.', 'Mortgage Insurance', 'Equal Housing Opportunity', 'Prepared by ' + L.name, 'You: 38.062%'],
     not: ['Flood Insurance', 'HOA', 'Community Fee', 'Interest Rate', 'Rental Property Shortfall', 'Current home', 'ACTUAL', 'QUOTED', '{{', '}}'],
-    tags: { EST: 3 } },
-  { name: 'red zone', data: service(Object.assign({}, BASE, { dti_status: 'OVER LIMIT', back_dti: '52.336%', front_dti: '42.336%', bar_pos: '95.2' }), CHRIS),
-    has: ['DTI is over the limit. Give ' + CHRIS.lender_first + ' a call.', '52.336%'], not: ['Ratios look good!'] },
-  { name: 'yellow zone', data: service(Object.assign({}, BASE, { dti_status: 'Approaching Limit', back_dti: '45.100%', bar_pos: '82.0' }), CHRIS),
+    tags: { EST: 3 }, link: 'https://calc.christoclose.com/b6/?s=AbCdEfGhJk' },
+  { name: 'red zone', page: Object.assign({}, BASE, { dti_status: 'OVER LIMIT', back_dti: '52.336%', front_dti: '42.336%', bar_pos: 95.2 }),
+    has: ['DTI is over the limit. Give ' + CHRIS_FIRST + ' a call.', '52.336%'], not: ['Ratios look good!'] },
+  { name: 'yellow zone', page: Object.assign({}, BASE, { dti_status: 'Approaching Limit', back_dti: '45.100%', bar_pos: 82.0 }),
     has: ['DTI is approaching the limit'], not: ['Ratios look good!'] },
-  { name: 'longest', data: service(Object.assign({}, BASE, { client_names: 'Sarah & Mike', rate: '7.000%', flood: '$150/mo', hoa: '$350/mo',
+  { name: 'longest', page: Object.assign({}, BASE, { client_names: 'Sarah & Mike', rate: '7.000%', flood: '$150/mo', hoa: '$350/mo',
       cdd: '$1,800/yr ($150/mo)', rental_active: 'Yes', gross_rent: '$2,200', rental_shortfall: '$950', housing_payment: '$4,037',
-      total_obligations: '$5,787', back_dti: '41.335%', bar_pos: '75.2' }), CHRIS),
+      total_obligations: '$5,787', back_dti: '41.335%', bar_pos: 75.2 }),
     has: ['For: Sarah & Mike', 'Flood Insurance', 'HOA', 'Community Fee (CDD)', 'Interest Rate', '7.000%', 'Rental Property Shortfall',
       'Current home (becoming a rental)', 'Gross Monthly Rent', '$2,200'] },
-  { name: 'own numbers', data: service(Object.assign({}, BASE, { monthly_tax: '$450', monthly_ins: '$210', pmi: '$95' }), CHRIS,
-      { tax_est: '', tax_actual: '1', ins_est: '', ins_actual: '1', mi_est: '', mi_quoted: '1' }),
+  { name: 'own numbers', page: Object.assign({}, BASE, { monthly_tax: '$450', monthly_ins: '$210', pmi: '$95', tax_tag: 'ACTUAL', ins_tag: 'ACTUAL', mi_tag: 'QUOTED' }),
     has: ['Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'],
     not: ['Property tax is an estimate', 'EST'], tags: { ACTUAL: 2, QUOTED: 1 } },
-  { name: 'FHA', data: service(Object.assign({}, BASE, { loan_type: 'FHA', down_payment: '3.5% ($14,000)' }), CHRIS),
+  { name: 'FHA', page: Object.assign({}, BASE, { loan_type: 'FHA', down_payment: '3.5% ($14,000)', mi_tag: '' }),
     has: ['Mortgage Insurance', 'FHA back-end DTI limits'], not: ['QUOTED'], tags: { EST: 2 } },
-  { name: 'no saved link', data: service(BASE, CHRIS, { reopen_url: '', link_until: '' }), not: ['Reopen your scenario', 'Link works until'] },
-  { name: 'no names', data: service(Object.assign({}, BASE, { client_names: '' }), CHRIS), not: ['For:'] },
-  { name: 'lender renamed', data: service(BASE, PAT, { reopen_url: 'https://calc.example.com/?s=AbCdEfGhJk' }), white: true,
+  { name: 'no saved link', page: BASE, link: false, not: ['Reopen your scenario', 'Link works until'] },
+  { name: 'no names', page: Object.assign({}, BASE, { client_names: '' }), not: ['For:'] },
+  { name: 'no DTI', page: (() => { const p = Object.assign({}, BASE, { dti_status: 'N/A', back_dti: 'N/A', front_dti: 'N/A' });
+      for (const k of ['bar_ok', 'bar_warn', 'bar_over', 'bar_pos', 'dti_warn', 'dti_max']) delete p[k]; return p; })(),
+    has: ['N/A'], not: ['You:', 'back-end DTI limits', 'Ratios look good!'] },
+  { name: 'lender renamed', page: BASE, lender: 'pat', white: true,
     has: ['Prepared by Pat Example', 'Ask Pat about it.', 'Questions? Call Pat: 555.010.0199', 'Contact Pat for current pricing',
       'Loan Advisor', 'Example Home Loans', 'NMLS# 1234567', 'Equal Housing Opportunity', 'PatHome\'s'] },
 ];
 // Everything of Chris's, from the page's own settings, that must never show for another lender.
 const CHRIS_BITS = [L.name, L.name.split(' ')[0], L.name.split(' ').slice(-1)[0], L.nmls, L.phone, L.phoneDisplay,
-  L.emailParts.join('@'), L.emailParts[1], CHRIS.lender_site, L.company, L.title, brandBits.join(''), 'Employee Owned'];
+  L.emailParts.join('@'), L.emailParts[1], L.website.replace(/^https?:\/\//, '').replace(/\/$/, ''), L.company, L.title, brandBits.join(''), 'Employee Owned'];
 
 // ---- A rough model of the Gmail iPhone app in dark mode: every plain color is flipped (dark to light,
 // light to dark); one-color gradients and pictures are left alone. Gmail's own wrapper is added the way
@@ -186,8 +211,11 @@ const NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb(
   const browser = await chromium.launch();
   try {
     // 3, 4, 5. Each test case, on a computer and on a phone
+    const filled = await serviceParams(CASES);
+    CASES.forEach((c, i) => { c.data = filled[i]; });
     for (const c of CASES) {
       const html = render(tpl, c.data);
+      if (c.link) report(c.data.reopen_url === c.link, c.name + ': the Reopen button goes to the saved link', c.data.reopen_url);
       for (const width of [700, 375]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
         await page.setContent(html, { waitUntil: 'load' });

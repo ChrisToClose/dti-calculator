@@ -68,6 +68,11 @@ real calculator. Doing it on the test page first would mean doing it twice.
   from its lender settings. "Equal Housing Opportunity" is typed in because every lender needs it.
   `tools/check-email.js` renames the lender and fails if anything of Chris's still shows.
 - Its round photo, `email/headshot-b6.png`, is a file per lender: `python3 tools/make-email-photo.py their-photo.jpg`
+- The email service fills those blanks from one lender block, `LENDER` in `tax-worker.js` (Dec 6, 2026): name,
+  title, company, NMLS #, phone, website, tagline, brand line, photo address and the calculator's address (where
+  the email's "Reopen your scenario" button goes). The lender's email is `EMAILJS_SETTINGS.lenderEmail`.
+  `tests/worker.test.mjs` fails if the block ever says something different from the page's `CONFIG.lender`.
+  Still typed in the service: "Chris" in its error messages.
 
 **Share message and link preview**
 - "Chris set this up for us", "ChrisToClose's Housing Payment Calculator"

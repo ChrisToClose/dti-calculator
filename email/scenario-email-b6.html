@@ -63,7 +63,7 @@ u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
           <div style="font-size:20px;line-height:1.5;font-weight:bold;color:#13213F;">{{front_dti}}</div>
         </td>
       </tr></table>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>
+      {{^hide_bar}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>
         <td width="{{bar_pos}}%" style="font-size:1px;line-height:1px;">&nbsp;</td>
         <td style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:14px;font-weight:bold;color:#13213F;white-space:nowrap;">&#9660; You: {{back_dti}}</td>
       </tr></table>
@@ -72,7 +72,7 @@ u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
         <td width="{{bar_warn}}%" height="10" bgcolor="#F5B041" style="background-color:#F5B041;background-image:linear-gradient(#F5B041,#F5B041);font-size:1px;line-height:1px;">&nbsp;</td>
         <td width="{{bar_over}}%" height="10" bgcolor="#E74C3C" style="background-color:#E74C3C;background-image:linear-gradient(#E74C3C,#E74C3C);border-radius:0 5px 5px 0;font-size:1px;line-height:1px;">&nbsp;</td>
       </tr></table>
-      <div style="font-size:11px;line-height:1.5;color:#5B6780;padding-top:7px;">{{loan_type}} back-end DTI limits: approaching at {{dti_warn}}%, maximum {{dti_max}}%</div>
+      <div style="font-size:11px;line-height:1.5;color:#5B6780;padding-top:7px;">{{loan_type}} back-end DTI limits: approaching at {{dti_warn}}%, maximum {{dti_max}}%</div>{{/hide_bar}}
       <div style="margin-top:12px;background-color:{{status_bg}};color:{{status_ink}};font-size:14px;line-height:1.3;font-weight:bold;text-align:center;padding:10px 12px;border-radius:999px;">{{status_words}}</div>
     </td></tr></table>
   </td></tr>

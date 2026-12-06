@@ -12,6 +12,7 @@ on:
       - "tools/**"
       - "b6/**"
       - "email/**"
+      - "tax-worker.js"
       - ".github/workflows/b6-check.yml"
   workflow_dispatch:
 

@@ -59,6 +59,8 @@ const SERVICE_BLANKS = [
   'lender_tagline', 'brand_start', 'brand_mid', 'brand_end', 'photo_url',
   // the status, chosen by the service from the status the page sent
   'status_words', 'status_bg', 'status_ink',
+  // switch: "1" hides the DTI bar (no DTI could be worked out, so there is nothing to mark)
+  'hide_bar',
   // switches: "1" hides a row that has nothing in it
   'hide_flood', 'hide_hoa', 'hide_cdd', 'hide_pmi', 'hide_shortfall', 'hide_rate',
   // switch: "1" shows the "Current home (becoming a rental)" part
@@ -207,7 +209,7 @@ u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
           <div style="font-size:20px;line-height:1.5;font-weight:bold;color:${INK};">${blank('front_dti')}</div>
         </td>
       </tr></table>
-      <table ${TABLE} style="margin-top:12px;"><tr>
+      ${unless('hide_bar', `<table ${TABLE} style="margin-top:12px;"><tr>
         <td width="${blank('bar_pos')}%" style="font-size:1px;line-height:1px;">&nbsp;</td>
         <td style="font-family:${FONT};font-size:11px;line-height:14px;font-weight:bold;color:${INK};white-space:nowrap;">&#9660; You: ${blank('back_dti')}</td>
       </tr></table>
@@ -216,7 +218,7 @@ u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
         <td width="${blank('bar_warn')}%" height="10" bgcolor="${ZONE_WARN}" style="${lock(ZONE_WARN)}font-size:1px;line-height:1px;">&nbsp;</td>
         <td width="${blank('bar_over')}%" height="10" bgcolor="${ZONE_OVER}" style="${lock(ZONE_OVER)}border-radius:0 5px 5px 0;font-size:1px;line-height:1px;">&nbsp;</td>
       </tr></table>
-      <div style="font-size:11px;line-height:1.5;color:${FAINT};padding-top:7px;">${blank('loan_type')} back-end DTI limits: approaching at ${blank('dti_warn')}%, maximum ${blank('dti_max')}%</div>
+      <div style="font-size:11px;line-height:1.5;color:${FAINT};padding-top:7px;">${blank('loan_type')} back-end DTI limits: approaching at ${blank('dti_warn')}%, maximum ${blank('dti_max')}%</div>`)}
       <div style="margin-top:12px;background-color:${blank('status_bg')};color:${blank('status_ink')};font-size:14px;line-height:1.3;font-weight:bold;text-align:center;padding:10px 12px;border-radius:999px;">${blank('status_words')}</div>
     </td></tr></table>
   </td></tr>
