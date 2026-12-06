@@ -464,9 +464,25 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       { title: 'Term & rate',
         parts: function(){ return [stepCard(3)]; },
         text: 'Term and your quoted rate. The client can switch the term; the rate stays yours. Turn on “Show rate to client” if you want them to see it.' },
-      { title: 'Only when they apply',
-        parts: function(){ return [stepCard(4), stepCard(5)]; },
-        text: '<b>Departing property</b>, for a client keeping their home as a rental. <b>PMI</b>, where you pick the FICO tier or enter your quote.' },
+      { title: 'Departing property',
+        parts: function(){ return [stepCard(4)]; },
+        text: 'For a client keeping their current home as a rental. Switch it on to enter the rent and expenses.' },
+      /* Mortgage insurance (Dec 6, 2026): its own stop, so the tall FICO grid isn't lit with step 4. Conventional
+         lights the step name and the FICO tiers; the other loan types are short, so the whole step. The calculator
+         hides this step for conventional with 20%+ down, and then the tour skips it. The words follow the loan type. */
+      { title: 'Mortgage insurance',
+        parts: function(){
+          var c = stepCard(5), conv = byId('conv-pmi');
+          if (!c) return [];
+          return shown(conv) ? [c.querySelector('.card-title'), conv.querySelector('.field')] : [c];
+        },
+        text: function(){
+          return ({
+            FHA: 'FHA’s monthly MIP, worked out from the loan amount. The upfront MIP isn’t in the monthly payment.',
+            VA: 'No monthly mortgage insurance on VA. The funding fee isn’t in the monthly payment.',
+            USDA: 'USDA’s annual guarantee fee, worked out monthly from the loan amount.'
+          })[S.loanType] || 'Conventional under 20% down. Pick the client’s FICO tier, or enter your quote when you have one.';
+        } },
       { title: 'Property location',
         parts: function(){ return [stepCard(6)]; },
         text: 'Know the house? Load its address to pull its tax record, and the client’s link opens with it. Otherwise enter the ZIP or county, which unlocks price and down payment.' },
@@ -612,7 +628,7 @@ out = out.replace('</body>', () => `<script id="b6-boot">
       var s = list[at], last = at === list.length - 1;
       el('b6-tour-count').textContent = (at + 1) + ' of ' + list.length;
       el('b6-tour-title').textContent = s.title;
-      el('b6-tour-text').innerHTML = s.text;
+      el('b6-tour-text').innerHTML = typeof s.text === 'function' ? s.text() : s.text;
       el('b6-tour-back').hidden = at === 0;
       el('b6-tour-skip').hidden = last;
       el('b6-tour-next').textContent = last ? (lenderTour ? 'Done' : 'Start exploring') : 'Next';

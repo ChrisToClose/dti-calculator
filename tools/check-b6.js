@@ -19,6 +19,13 @@
    7. The client "i" tips (Dec 5, 2026): none says "try", "pencil" or where something sits; each one opens
       fully on a phone screen;
       the tax tip mentions homestead only when "Primary Residence" is on.
+   8. White label: with the lender renamed, the welcome card, tour and tips never say "Chris".
+   9. The lender "i" tips: each opens fully on a phone screen; the tax tip is one page; the DTI limits match the settings.
+  10. The lender steps are in the new order (Part 1: The Borrower, Part 2: The House).
+  11. The lender tour (Dec 6, 2026): the "?" on the lender screen starts the tour (11 stops; Departing property
+      and Mortgage insurance are separate stops, so the tall FICO grid isn't lit with step 4); every stop's step
+      starts on screen and clear of the tour's words, and "Done" closes it. The mortgage insurance words follow
+      the loan type, and the stop is skipped when the calculator hides that step (conventional, 20%+ down).
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -426,9 +433,9 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       await p.waitForTimeout(400);
       const problems = [];
       const count = await p.evaluate(() => { const t = document.getElementById('b6-tour'); return t && !t.hidden ? t.querySelector('.b6-tour-count').textContent : ''; });
-      if (count !== '1 of 10') problems.push('the "?" did not start the 10-stop lender tour (' + (count || 'nothing opened') + ')');
+      if (count !== '1 of 11') problems.push('the "?" did not start the 11-stop lender tour (' + (count || 'nothing opened') + ')');
       else {
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 11; i++) {
           await p.waitForTimeout(300);
           const m = await p.evaluate(() => {
             const t = document.getElementById('b6-tour'), H = t.querySelector('.b6-tour-hole').getBoundingClientRect(), C = t.querySelector('.b6-tour-card').getBoundingClientRect();
@@ -438,13 +445,44 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           if (!(m.H[3] <= m.C[1] || m.C[3] <= m.H[1] || m.H[2] <= m.C[0] || m.C[2] <= m.H[0])) problems.push(where + ': the words cover the step');
           if (m.H[1] < 0 || m.H[1] > m.vh - 60 || m.C[1] < 0 || m.C[3] > m.vh || m.C[0] < 0 || m.C[2] > m.vw) problems.push(where + ': not on screen');
           if (/Chris|\btry\b/i.test(m.words)) problems.push(where + ': says "Chris" or "try"');
-          if (i === 9 && m.next !== 'Done') problems.push('the last button says "' + m.next + '"');
+          if (i === 10 && m.next !== 'Done') problems.push('the last button says "' + m.next + '"');
+          if (i === 5 && m.title !== 'Departing property') problems.push('stop 6 is "' + m.title + '", not "Departing property"');
+          if (i === 6) {
+            if (m.title !== 'Mortgage insurance') problems.push('stop 7 is "' + m.title + '", not "Mortgage insurance"');
+            if (!/FICO tier/.test(m.words)) problems.push('stop 7 (conventional) does not mention the FICO tier');
+            const dep = await p.evaluate(() => [...document.querySelectorAll('#setup-page .card-step')].find((x) => x.textContent.trim() === '4').closest('.card').getBoundingClientRect().bottom);
+            if (m.H[1] < dep) problems.push('stop 7 lights the Departing Property step too');
+            if (m.H[3] - m.H[1] > m.vh * 0.55) problems.push('stop 7 lights ' + Math.round(m.H[3] - m.H[1]) + 'px, more than half the screen');
+          }
           await p.click('#b6-tour .b6-tour-next');
         }
         await p.waitForTimeout(200);
         if (!(await p.evaluate(() => document.getElementById('b6-tour').hidden))) problems.push('"Done" did not close the tour');
         const sticky = await p.evaluate(() => getComputedStyle(document.getElementById('lender-thermo-wrap')).position);
         if (w < 1000 && sticky !== 'sticky') problems.push('the lender DTI bar did not go back to sticking after the tour (' + sticky + ')');
+        if (w === 390) {
+          /* the mortgage insurance words follow the loan type; conventional with 20%+ down skips the stop */
+          for (const [lt, dp, want, count] of [['FHA', 5, /MIP/, '11'], ['VA', 5, /No monthly mortgage insurance/, '11'], ['USDA', 5, /guarantee fee/, '11'], ['CONV', 20, null, '10']]) {
+            const r = await p.evaluate(async ([lt, dp]) => {
+              S.loanType = lt; S.downPct = dp; refreshAll();
+              await new Promise((ok) => setTimeout(ok, 200));
+              document.getElementById('help-btn').click();
+              await new Promise((ok) => setTimeout(ok, 300));
+              const t = document.getElementById('b6-tour');
+              const total = t.hidden ? '' : t.querySelector('.b6-tour-count').textContent.split(' of ')[1];
+              let words = null;
+              for (let i = 0; i < 12 && !t.hidden; i++) {
+                if (t.querySelector('.b6-tour-title').textContent === 'Mortgage insurance') words = t.querySelector('.b6-tour-text').textContent;
+                t.querySelector('.b6-tour-next').click();
+                await new Promise((ok) => setTimeout(ok, 120));
+              }
+              return { total, words };
+            }, [lt, dp]);
+            if (r.total !== count) problems.push(`${lt} ${dp}% down: the tour has ${r.total} stops, not ${count}`);
+            if (want && !(r.words && want.test(r.words) && !/FICO/.test(r.words))) problems.push(`${lt}: the mortgage insurance stop says "${r.words}"`);
+            if (!want && r.words) problems.push('conventional 20% down: the tour still shows the mortgage insurance stop');
+          }
+        }
       }
       if (errors.length) problems.push('page error: ' + errors[0]);
       report(!problems.length, `lender tour at ${w}x${h}`, problems.join('\n          '));
