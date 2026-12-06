@@ -250,6 +250,19 @@ function swap(from, to) { once(out, from); out = out.replace(from, () => to); }
        '<div class="lender-part-title">Part 2: The House</div>\n        <div class="lender-part-sub">About the home they’re looking at; change it for each house. Price is required, even if it’s a best guess.</div>');
 }
 
+// Front-end and Back-end "i" on the lender DTI bar (Chris, Dec 6, 2026). Their tips lived in the old gauge
+// panel, which the lender screen hides, so they never showed. The two tips move next to the labels on the
+// bar, each with its own "i" (written into the page, so the page's own tip code opens them like any other).
+{
+  const frontTip = cut('<div class="tooltip-popup" id="tip-front">');
+  const backTip = cut('<div class="tooltip-popup" id="tip-back">');
+  const btn = (id, what) => '<span class="tip-anchor b6-dti-tip"><button class="info-btn" data-tip="' + id + '" aria-label="What is ' + what + '?">i</button>';
+  swap('<div class="lender-thermo-dti-label">Front</div>',
+       '<div class="lender-thermo-dti-label">Front ' + btn('tip-front', 'front-end DTI') + frontTip + '</span></div>');
+  swap('<div class="lender-thermo-dti-label">Back-End DTI</div>',
+       '<div class="lender-thermo-dti-label">Back-End DTI ' + btn('tip-back', 'back-end DTI') + backTip + '</span></div>');
+}
+
 // The line under the homestead box, in the same plain words as the homestead tip (Chris, Dec 5, 2026).
 {
   const oldHs = 'The Save Our Homes cap <strong>resets at sale</strong> — your taxes will reflect full market value, likely higher than the current bill.';

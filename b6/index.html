@@ -1671,6 +1671,10 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .b6-nowrap { white-space: nowrap; }
 /* the tax tip's homestead words, only when the lender left "Primary Residence" on */
 html.b6-no-homestead .b6-hs-only { display: none; }
+/* the Front-end / Back-end "i" on the lender DTI bar (Dec 6, 2026): small, and its tip reads in normal case */
+#lender-thermo-wrap .b6-dti-tip { display: inline-flex; vertical-align: middle; margin-left: 4px; text-transform: none; letter-spacing: normal; }
+#lender-thermo-wrap .b6-dti-tip .info-btn { width: 18px; height: 18px; font-size: 11px; }
+#lender-thermo-wrap .b6-dti-tip .tooltip-popup { text-align: left; font-weight: 500; }
 /* the lender tax tip is one short page now (Dec 5, 2026) */
 #tip-tax-p2, #tip-tax-p3, #tip-tax-p4, #tip-tax-nav { display: none !important; }
 #tip-tax-p1 { display: block !important; }
@@ -1938,12 +1942,14 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
   <div id="lender-thermo-wrap">
     <div class="lender-thermo-dti-row">
       <div class="b6-dti-front lender-thermo-dti-box">
-        <div class="lender-thermo-dti-label">Front</div>
+        <div class="lender-thermo-dti-label">Front <span class="tip-anchor b6-dti-tip"><button class="info-btn" data-tip="tip-front" aria-label="What is front-end DTI?">i</button><div class="tooltip-popup" id="tip-front">
+                  <button class="tooltip-close" data-close="tip-front">&times;</button>Housing payment ÷ gross monthly income: P&amp;I, taxes, insurance, HOA, flood, CDD and PMI/MIP. Warns at: <span class="b6-limits-front">CONV 28%, FHA 31%, USDA 29%; VA none</span>.</div></span></div>
         <div class="lender-thermo-front" id="lender-front-dti">&mdash;</div>
       </div>
       <div id="lender-status-badge"></div>
       <div class="b6-dti-back lender-thermo-dti-box">
-        <div class="lender-thermo-dti-label">Back-End DTI</div>
+        <div class="lender-thermo-dti-label">Back-End DTI <span class="tip-anchor b6-dti-tip"><button class="info-btn" data-tip="tip-back" aria-label="What is back-end DTI?">i</button><div class="tooltip-popup" id="tip-back">
+                  <button class="tooltip-close" data-close="tip-back">&times;</button>(Housing + all monthly debts + any rental shortfall) ÷ gross monthly income. The number underwriting watches most. Warns / max: <span class="b6-limits-back">CONV 43/50, FHA 43/57, VA 41/50, USDA 41/46</span>.</div></span></div>
         <div class="lender-thermo-back" id="lender-back-dti">&mdash;</div>
       </div>
     </div>
@@ -2576,8 +2582,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               Front-End
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-front" style="width:14px;height:14px;font-size:9px;">i</button>
-                <div class="tooltip-popup" id="tip-front">
-                  <button class="tooltip-close" data-close="tip-front">&times;</button>Housing payment ÷ gross monthly income: P&amp;I, taxes, insurance, HOA, flood, CDD and PMI/MIP. Warns at: <span class="b6-limits-front">CONV 28%, FHA 31%, USDA 29%; VA none</span>.</div>
+                
               </span>
             </div>
             <div class="dti-readout-val awaiting" id="front-dti-val">&mdash;</div>
@@ -2587,8 +2592,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               Back-End
               <span class="tip-anchor">
                 <button class="info-btn" data-tip="tip-back" style="width:14px;height:14px;font-size:9px;">i</button>
-                <div class="tooltip-popup" id="tip-back">
-                  <button class="tooltip-close" data-close="tip-back">&times;</button>(Housing + all monthly debts + any rental shortfall) ÷ gross monthly income. The number underwriting watches most. Warns / max: <span class="b6-limits-back">CONV 43/50, FHA 43/57, VA 41/50, USDA 41/46</span>.</div>
+                
               </span>
             </div>
             <div class="dti-readout-val awaiting" id="back-dti-val">&mdash;</div>

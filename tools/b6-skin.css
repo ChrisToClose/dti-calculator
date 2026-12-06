@@ -396,6 +396,10 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .b6-nowrap { white-space: nowrap; }
 /* the tax tip's homestead words, only when the lender left "Primary Residence" on */
 html.b6-no-homestead .b6-hs-only { display: none; }
+/* the Front-end / Back-end "i" on the lender DTI bar (Dec 6, 2026): small, and its tip reads in normal case */
+#lender-thermo-wrap .b6-dti-tip { display: inline-flex; vertical-align: middle; margin-left: 4px; text-transform: none; letter-spacing: normal; }
+#lender-thermo-wrap .b6-dti-tip .info-btn { width: 18px; height: 18px; font-size: 11px; }
+#lender-thermo-wrap .b6-dti-tip .tooltip-popup { text-align: left; font-weight: 500; }
 /* the lender tax tip is one short page now (Dec 5, 2026) */
 #tip-tax-p2, #tip-tax-p3, #tip-tax-p4, #tip-tax-nav { display: none !important; }
 #tip-tax-p1 { display: block !important; }

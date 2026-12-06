@@ -344,12 +344,14 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         Object.keys(th).forEach((t) => { const x = th[t]; if (x.frontWarn == null) none.push(t); else f.push(t + ' ' + x.frontWarn + '%'); b.push(t + ' ' + x.backWarn + '/' + x.backMax); });
         return { front: f.join(', ') + (none.length ? '; ' + none.join(', ') + ' none' : ''), back: b.join(', ') };
       });
-      const ids = await p.evaluate(() => Array.from(document.querySelectorAll('#setup-page .info-btn')).filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.dataset.tip));
+      // the visible "i" buttons on the lender screen and its DTI bar (Front-end / Back-end live on the bar since Dec 6)
+      const ids = await p.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll('#setup-page .info-btn, #lender-thermo-wrap .info-btn')).filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.dataset.tip))));
       const seen = [];
       for (const id of ids) {
-        await p.evaluate((id) => document.querySelector('#setup-page .info-btn[data-tip="' + id + '"]').scrollIntoView({ block: 'center' }), id);
+        const visibleBtn = (id) => Array.from(document.querySelectorAll('.info-btn[data-tip="' + id + '"]')).find((b) => b.getBoundingClientRect().width > 0);
+        await p.evaluate(`(${visibleBtn})(${JSON.stringify(id)}).scrollIntoView({ block: 'center' })`);
         await p.waitForTimeout(200);
-        await p.evaluate((id) => document.querySelector('#setup-page .info-btn[data-tip="' + id + '"]').click(), id);
+        await p.evaluate(`(${visibleBtn})(${JSON.stringify(id)}).click()`);
         await p.waitForTimeout(250);
         const r = await p.evaluate((id) => { const t = document.getElementById(id), b = t.getBoundingClientRect(); const nav = t.querySelector('.tip-page-nav');
           return { text: t.innerText.replace(/\s+/g, ' '), L: b.left, R: b.right, vw: innerWidth, shown: b.width > 0, nav: !!nav && nav.getBoundingClientRect().height > 0 }; }, id);
@@ -364,9 +366,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await p.evaluate((id) => { const c = document.querySelector('[data-close="' + id + '"]'); if (c) c.click(); }, id);
         await p.waitForTimeout(150);
       }
-      for (const need of ['tip-price', 'tip-down', 'tip-term', 'tip-tax']) if (!seen.includes(need)) problems.push(need + ' is not on the lender screen');
-      // Front-end / Back-end sit in the old gauge panel, which the lender screen no longer shows; their words
-      // still have to carry the calculator's own limits for when they come back.
+      for (const need of ['tip-price', 'tip-down', 'tip-term', 'tip-tax', 'tip-front', 'tip-back']) if (!seen.includes(need)) problems.push(need + ' is not on the lender screen');
       const fb = await p.evaluate(() => ({ front: (document.getElementById('tip-front') || {}).textContent || '', back: (document.getElementById('tip-back') || {}).textContent || '' }));
       if (!fb.front.includes(want.front)) problems.push('Front-end limits do not match the settings (' + want.front + ')');
       if (!fb.back.includes(want.back)) problems.push('Back-end limits do not match the settings (' + want.back + ')');
