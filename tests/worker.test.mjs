@@ -280,14 +280,28 @@ async function post(env, path, body) {
   r = await post(env2, '/address-suggest', { input: '4900 Britt' });
   check('no Google key → no suggestions, no call', r.body.suggestions.length === 0 && googleCalls === 0);
 }
-/* 10. Missing token: allowed only while TURNSTILE_REQUIRED is false */
+/* 10. Save without the human check (Chris, Dec 7, 2026): switched off for Save so iPhones can send;
+   a bad check is still refused, and Share still always needs it */
 {
-  const required = /const TURNSTILE_REQUIRED = true;/.test(src);
+  check('human check: switched off for Save (Dec 7, 2026)', /const TURNSTILE_REQUIRED = false;/.test(src));
   const env = baseEnv(); emailsSent = 0;
   const r = await send(env, params('k@example.com'));
-  if (required) check('no token refused (TURNSTILE_REQUIRED on)', r.status === 403 && emailsSent === 0, JSON.stringify(r));
-  else check('no token accepted while TURNSTILE_REQUIRED is off (limits still apply)', r.status === 200, JSON.stringify(r));
-  console.log('Turnstile required: ' + (required ? 'YES' : 'NO (transition — turn on after the page is published)'));
+  check('human check: a Save with no check goes out', r.status === 200 && emailsSent === 1, JSON.stringify(r));
+  const env2 = baseEnv(); delete env2.TURNSTILE_SECRET; emailsSent = 0;
+  const r2 = await send(env2, params('k2@example.com'));
+  check('human check: a Save with no check doesn\'t need the check\'s secret key', r2.status === 200 && emailsSent === 1, JSON.stringify(r2));
+  turnstileAnswer = { success: false, 'error-codes': ['invalid-input-response'] }; emailsSent = 0;
+  const r3 = await send(baseEnv(), params('k3@example.com'), 'bad');
+  turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
+  check('human check: a Save with a bad check is still refused', r3.status === 403 && emailsSent === 0, JSON.stringify(r3));
+  const r4 = await send(baseEnv(), params('k4@example.com'), undefined, null);
+  check('human check: a Save still needs one of Chris\'s links', r4.status === 403 && emailsSent === 0, JSON.stringify(r4));
+  const env5 = baseEnv(); env5.LOOKUP_KV = fakeKV(); seedLender(env5);
+  const share = await worker.fetch(new Request('https://w.example/link-create', { method: 'POST',
+    headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
+    body: JSON.stringify({ params: { pp: '400000', inc: '11000', rt: '7' }, from: LENDER_LINK }) }), env5, {});
+  const shareBody = await share.json().catch(() => ({}));
+  check('human check: Share with no check is still refused', share.status === 403 && /robot/.test(shareBody.error || ''), share.status + ' ' + JSON.stringify(shareBody));
 }
 
 /* 15. Short client links (S5): lender PIN or human check, 90-day storage, refusals */
@@ -703,4 +717,4 @@ if (failures.length) {
   failures.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
 }
-console.log('\nWORKER TESTS PASSED — Save Scenario: human check, 5/hour + 15/day per recipient, 5 addresses/day per link, 20/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
+console.log('\nWORKER TESTS PASSED — Save Scenario: no human check needed (a bad one refused; Share still needs it), 5/hour + 15/day per recipient, 5 addresses/day per link, 20/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');

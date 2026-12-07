@@ -50,10 +50,15 @@ const EMAIL_LIMITS = {
   // like to themselves, a spouse or an agent; someone with a copied link can't email strangers with it.
   addressesPerLinkPerDay: 5,
 };
-// Turnstile ("I'm human" check). While false, a request WITHOUT a token is still
-// accepted (so the live page keeps working until the new page is published);
-// a request WITH a bad token is always refused. Set true once the page sends tokens.
-const TURNSTILE_REQUIRED = true;   // switched on Nov 9, 2026 after v8.30.8 went live
+// Turnstile ("I'm human" check) for SAVE SCENARIO only. While false, a Save WITHOUT a token is
+// accepted; a Save WITH a bad token is always refused. Share (link-create) always needs the check,
+// whatever this says.
+// History: switched on Nov 9, 2026 (v8.30.8). Switched OFF Dec 7, 2026 (Chris): on iPhones the
+// automatic PDF took over the page (Safari) or interrupted the check (Chrome, code 300030) while
+// Save waited for it, so the email never went out. Save is protected instead by: a link Chris made
+// (LINK_REQUIRED), 5 addresses a day per link, 20 a day site-wide, the per-recipient and per-device
+// limits, the duplicate block, and a copy of every Save to Chris. Emergency: set back to true.
+const TURNSTILE_REQUIRED = false;
 const TURNSTILE_HOSTNAMES = ['christoclose.github.io', 'calc.christoclose.com'];
 
 // Only these template fields are accepted from the browser (anything else is dropped).
