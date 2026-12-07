@@ -957,7 +957,8 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         let jumps = [], gaps = [], switches = [], was = sec.classList.contains('is-sticky');
         for (const y of steps) {
           window.scrollTo(0, y);
-          await wait(16);
+          // let the page handle the scroll first (the browser runs scroll handlers before it draws the next frame)
+          await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
           const now = sec.classList.contains('is-sticky');
           if (Math.abs(window.scrollY - y) > 1 && window.scrollY < document.documentElement.scrollHeight - innerHeight - 1) jumps.push(y + '->' + Math.round(window.scrollY));
           if (now !== was) { switches.push((now ? 'pin@' : 'unpin@') + y); was = now; }
