@@ -2776,7 +2776,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
       </div>
     </div>
     <!-- SPACER — holds space when thermo section goes position:fixed -->
-    <div id="client-thermo-spacer" style="height:0;transition:height 0.1s;"></div>
+    <div id="client-thermo-spacer" style="height:0;"></div>
 
     <!-- SCENARIO BASIS + CHIPS -->
     <div class="b6-basis" style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
@@ -6742,22 +6742,27 @@ function initClientView(p) {
     if (!thermoSection || !thermoSpacer) return;
 
     var isSticky = false;
+    /* B6 (Chris, Dec 7, 2026, punch #2): the big DTI card is much taller than the pinned bar, so the card pins only
+       once it has scrolled up into the bar's own space: no blank gap under the bar. barH is the pinned bar's height
+       (a close guess until it has pinned once). CUSHION: it pins a little later than it unpins (the bar briefly
+       covers the top of what comes next, never a gap), so stopping right at the switch point can't flip it. */
+    var barH = 160, CUSHION = 24;
 
     function update() {
       if (!isSticky) {
         /* Read the live element (not yet fixed) */
         var rect = thermoSection.getBoundingClientRect();
-        if (rect.top <= 0) {
+        if (rect.bottom <= barH - CUSHION) {
           var h = thermoSection.offsetHeight;
+          thermoSpacer.style.height = h + 'px';   /* at once (no animation): nothing below moves */
           thermoSection.classList.add('is-sticky');
-          thermoSpacer.style.height = h + 'px';
           isSticky = true;
+          barH = thermoSection.offsetHeight || barH;
         }
       } else {
-        /* When sticky, read the SPACER's position — the spacer is still in flow
-           and its top tells us when to unfreeze without a feedback loop */
+        /* When sticky, read the SPACER: it keeps the card's spot in the page */
         var spacerRect = thermoSpacer.getBoundingClientRect();
-        if (spacerRect.top > 0) {
+        if (spacerRect.bottom > barH) {
           thermoSection.classList.remove('is-sticky');
           thermoSpacer.style.height = '0';
           isSticky = false;

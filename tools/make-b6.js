@@ -396,6 +396,69 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
   swap(before, after);
 }
 
+// 2g. Phones: the DTI section pins to the top without a jerk, a blank gap or flip-flopping (Chris, Dec 7, 2026, punch #2).
+//     Measured on a phone-size screen: (1) the place-holder that keeps the card's spot grew in with a 0.1 s animation,
+//     so the spot was empty for a moment when the card pinned and the page jerked (Chrome jumped ~350 px); (2) here the
+//     full card is ~437 px tall but the pinned bar only ~161 px, and it pinned as soon as the card's TOP reached the
+//     top of the screen, leaving up to ~276 px of blank space under the bar. Now: the place-holder appears at once,
+//     the card pins only when it has scrolled up into the pinned bar's own space (no gap), and it pins a little later
+//     than it unpins, so stopping right at that point can't make it flip back and forth. Test page only.
+{
+  swap('<div id="client-thermo-spacer" style="height:0;transition:height 0.1s;"></div>', '<div id="client-thermo-spacer" style="height:0;"></div>');
+  swap(`    var isSticky = false;
+
+    function update() {
+      if (!isSticky) {
+        /* Read the live element (not yet fixed) */
+        var rect = thermoSection.getBoundingClientRect();
+        if (rect.top <= 0) {
+          var h = thermoSection.offsetHeight;
+          thermoSection.classList.add('is-sticky');
+          thermoSpacer.style.height = h + 'px';
+          isSticky = true;
+        }
+      } else {
+        /* When sticky, read the SPACER's position — the spacer is still in flow
+           and its top tells us when to unfreeze without a feedback loop */
+        var spacerRect = thermoSpacer.getBoundingClientRect();
+        if (spacerRect.top > 0) {
+          thermoSection.classList.remove('is-sticky');
+          thermoSpacer.style.height = '0';
+          isSticky = false;
+        }
+      }
+    }
+`, `    var isSticky = false;
+    /* B6 (Chris, Dec 7, 2026, punch #2): the big DTI card is much taller than the pinned bar, so the card pins only
+       once it has scrolled up into the bar's own space: no blank gap under the bar. barH is the pinned bar's height
+       (a close guess until it has pinned once). CUSHION: it pins a little later than it unpins (the bar briefly
+       covers the top of what comes next, never a gap), so stopping right at the switch point can't flip it. */
+    var barH = 160, CUSHION = 24;
+
+    function update() {
+      if (!isSticky) {
+        /* Read the live element (not yet fixed) */
+        var rect = thermoSection.getBoundingClientRect();
+        if (rect.bottom <= barH - CUSHION) {
+          var h = thermoSection.offsetHeight;
+          thermoSpacer.style.height = h + 'px';   /* at once (no animation): nothing below moves */
+          thermoSection.classList.add('is-sticky');
+          isSticky = true;
+          barH = thermoSection.offsetHeight || barH;
+        }
+      } else {
+        /* When sticky, read the SPACER: it keeps the card's spot in the page */
+        var spacerRect = thermoSpacer.getBoundingClientRect();
+        if (spacerRect.bottom > barH) {
+          thermoSection.classList.remove('is-sticky');
+          thermoSpacer.style.height = '0';
+          isSticky = false;
+        }
+      }
+    }
+`);
+}
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;

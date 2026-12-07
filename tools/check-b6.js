@@ -41,6 +41,9 @@
       marked keepalive and sent as plain text, so a PDF that takes over the page can't stop it.
   14. Save still goes out when the human check would fail (Dec 7, 2026), and Share still uses the human check:
       when that fails, Share shows the check's own error code.
+  15. Phones: the DTI section pins to the top with no jerk, no blank gap under the pinned bar and no flip-flopping
+      (Dec 7, 2026, punch #2): scrolled down and back up a few pixels at a time, the page never jumps, nothing blank
+      shows under the bar, it pins and unpins once each way, and unpinning happens a little above the pin point.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -926,6 +929,52 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         if (sh.errors.length) p2.push('page error: ' + sh.errors[0]);
         report(!p2.length, 'Share still uses the human check and shows its error code when it fails', p2.join('\n          '));
       }
+    }
+
+    // 15. Punch #2 (Chris, Dec 7, 2026): on a phone the DTI section pins to the top with no jerk, no blank gap under the
+    //     pinned bar and no flip-flopping. Scrolls down and back up 4 px at a time on an iPhone-size screen.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'no-preference' });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+        return route.abort();
+      });
+      const p = await ctx.newPage();
+      const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto('http://localhost/b6/' + client);
+      await p.waitForTimeout(1200);
+      const res = await p.evaluate(async () => {
+        const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        const sec = document.getElementById('client-thermo-section'), sp = document.getElementById('client-thermo-spacer');
+        const anim = getComputedStyle(sp).transitionDuration;
+        const steps = []; for (let y = 0; y <= 1400; y += 4) steps.push(y); for (let y = 1400; y >= 0; y -= 4) steps.push(y);
+        let jumps = [], gaps = [], switches = [], was = sec.classList.contains('is-sticky');
+        for (const y of steps) {
+          window.scrollTo(0, y);
+          await wait(16);
+          const now = sec.classList.contains('is-sticky');
+          if (Math.abs(window.scrollY - y) > 1 && window.scrollY < document.documentElement.scrollHeight - innerHeight - 1) jumps.push(y + '->' + Math.round(window.scrollY));
+          if (now !== was) { switches.push((now ? 'pin@' : 'unpin@') + y); was = now; }
+          if (now) {
+            let next = sp.nextElementSibling; while (next && next.offsetHeight === 0) next = next.nextElementSibling;
+            const gap = next ? Math.round(next.getBoundingClientRect().top - sec.getBoundingClientRect().bottom) : 0;
+            if (gap > 2) gaps.push(y + ':' + gap + 'px');
+          }
+        }
+        return { anim, jumps, gaps, switches };
+      });
+      await ctx.close();
+      const problems = [];
+      if (res.anim && res.anim.split(',').some((d) => parseFloat(d) > 0)) problems.push('the place-holder under the pinned bar still animates (' + res.anim + '), which makes the page jerk');
+      if (res.jumps.length) problems.push('the page jumped while scrolling: ' + res.jumps.slice(0, 5).join(', '));
+      if (res.gaps.length) problems.push('blank space under the pinned bar: ' + res.gaps.slice(0, 5).join(', ') + (res.gaps.length > 5 ? ' (' + res.gaps.length + ' spots)' : ''));
+      const pins = res.switches.filter((x) => x.startsWith('pin@')), unpins = res.switches.filter((x) => x.startsWith('unpin@'));
+      if (pins.length !== 1 || unpins.length !== 1) problems.push('it should pin once going down and unpin once going back up; it did: ' + res.switches.join(', '));
+      else if (parseInt(pins[0].split('@')[1], 10) - parseInt(unpins[0].split('@')[1], 10) < 16) problems.push('no cushion between where it pins and unpins (' + res.switches.join(', ') + '), so stopping there can flip it back and forth');
+      if (errors.length) problems.push('page error: ' + errors[0]);
+      report(!problems.length, 'phone: the DTI section pins with no jerk, no blank gap and no flip-flopping', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 
