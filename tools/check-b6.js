@@ -44,6 +44,10 @@
   15. Phones: the DTI section pins to the top with no jerk, no blank gap under the pinned bar and no flip-flopping
       (Dec 7, 2026, punch #2): scrolled down and back up a few pixels at a time, the page never jumps, nothing blank
       shows under the bar, it pins and unpins once each way, and unpinning happens a little above the pin point.
+  16. Tiny EST tags (Dec 7, 2026): estimated property tax, homeowner's insurance and conventional mortgage insurance
+      say EST in the pinned bar and on the tiles; a real figure (actual bill, quote, Chris's exact PMI quote) and FHA
+      mortgage insurance say nothing; the page's own QUOTED tag is not shown; the tags agree with the PDF's rule and
+      update when a number changes; rows stay level; on the tiles the tag never covers the name or the amount.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -975,6 +979,83 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       else if (parseInt(pins[0].split('@')[1], 10) - parseInt(unpins[0].split('@')[1], 10) < 16) problems.push('no cushion between where it pins and unpins (' + res.switches.join(', ') + '), so stopping there can flip it back and forth');
       if (errors.length) problems.push('page error: ' + errors[0]);
       report(!problems.length, 'phone: the DTI section pins with no jerk, no blank gap and no flip-flopping', problems.join('\n          '));
+    }
+
+    // 16. Tiny EST tags (Chris, Dec 7, 2026; his mock OK'd).
+    {
+      const open = async (extra, vw, vh) => {
+        const ctx = await browser.newContext({ viewport: { width: vw || 390, height: vh || 664 }, isMobile: (vw || 390) < 500, hasTouch: (vw || 390) < 500, deviceScaleFactor: 2 });
+        await ctx.route('**/*', (route) => {
+          const u = new URL(route.request().url());
+          if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+          return route.abort();
+        });
+        const p = await ctx.newPage();
+        const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+        await p.goto('http://localhost/b6/' + client + extra);
+        await p.waitForTimeout(1200);
+        await p.evaluate(() => { const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none'; });
+        return { ctx, p, errors };
+      };
+      const tagsOn = (p) => p.evaluate(() => [...document.querySelectorAll('#client-compact-grid .b6-est')]
+        .filter((t) => getComputedStyle(t).display !== 'none' && t.offsetParent).map((t) => t.parentElement.querySelector('span').textContent.trim()).sort());
+      const problems = [];
+      for (const [what, extra, want] of [
+        ['estimates', '', ['Homeowner\'s Ins.', 'Mortgage Ins.', 'Property Taxes']],
+        ['actual tax and insurance, Chris\'s PMI quote', '&tax=450&ins=210&pmi=95', []],
+        ['an FHA loan', '&lt=FHA&dp=3.5', ['Homeowner\'s Ins.', 'Property Taxes']],
+      ]) {
+        const { ctx, p, errors } = await open(extra);
+        const got = await tagsOn(p);
+        if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${what}: EST on ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+        const quotedShown = await p.evaluate(() => { const b = document.getElementById('cbr-pmi-badge'); return !!(b && getComputedStyle(b).display !== 'none'); });
+        if (quotedShown) problems.push(`${what}: the page's own QUOTED / EST tag for PMI is still showing`);
+        if (errors.length) problems.push(`${what}: page error: ` + errors[0]);
+        // tiles: the tag sits inside its tile and covers neither the name nor the amount
+        const overlap = await p.evaluate(() => {
+          const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          return [...document.querySelectorAll('#client-compact-grid .b6-est')].filter((t) => getComputedStyle(t).display !== 'none').map((t) => {
+            const row = t.parentElement, r = t.getBoundingClientRect(), box = row.getBoundingClientRect();
+            const name = row.children[0].getBoundingClientRect(), amt = row.lastElementChild.getBoundingClientRect();
+            const inside = r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
+            return (!inside || hit(r, name) || hit(r, amt)) ? row.children[0].textContent.trim() : '';
+          }).filter(Boolean);
+        });
+        if (overlap.length) problems.push(`${what}: on the tiles the tag is outside its tile or covers the name or amount: ${overlap.join(', ')}`);
+        await ctx.close();
+      }
+      // The PMI quote, then a new price: the quote is adjusted, so mortgage insurance turns EST (the PDF's rule)
+      {
+        const { ctx, p } = await open('&pmi=95');
+        const before = await tagsOn(p);
+        await p.evaluate(() => { const s = document.getElementById('client-price'); s.value = String(Number(s.value) + 20000); s.dispatchEvent(new Event('input', { bubbles: true })); });
+        await p.waitForTimeout(300);
+        const after = await tagsOn(p);
+        if (before.includes('Mortgage Ins.') || !after.includes('Mortgage Ins.')) problems.push(`PMI quote then a new price: mortgage insurance EST should go from off to on, got ${JSON.stringify(before)} then ${JSON.stringify(after)}`);
+        // pinned: rows stay level with and without a tag
+        for (let y = 0; y <= 1200; y += 20) { await p.evaluate((y) => window.scrollTo(0, y), y); await p.waitForTimeout(5); }
+        await p.waitForTimeout(200);
+        const pin = await p.evaluate(() => {
+          const sec = document.getElementById('client-thermo-section');
+          const rows = [...document.querySelectorAll('#client-compact-grid > div')].filter((d) => d.offsetHeight).slice(0, 4);
+          return { pinned: sec.classList.contains('is-sticky'), heights: rows.map((d) => Math.round(d.getBoundingClientRect().height * 10) / 10),
+            tags: [...document.querySelectorAll('#client-compact-grid .b6-est')].filter((t) => getComputedStyle(t).display !== 'none').length };
+        });
+        if (!pin.pinned) problems.push('test setup: the DTI section did not pin');
+        else {
+          if (new Set(pin.heights).size !== 1) problems.push('pinned bar: rows with a tag are not level with the others: ' + JSON.stringify(pin.heights));
+          if (pin.tags !== 3) problems.push('pinned bar: expected 3 EST tags, saw ' + pin.tags);
+        }
+        await ctx.close();
+      }
+      // Wide screens (two columns, and short laptops) show the tags on the tiles too
+      for (const [vw, vh] of [[1280, 800], [1280, 700]]) {
+        const { ctx, p } = await open('', vw, vh);
+        const got = await tagsOn(p);
+        if (got.length !== 3) problems.push(`${vw}x${vh}: expected 3 EST tags on the tiles, saw ${JSON.stringify(got)}`);
+        await ctx.close();
+      }
+      report(!problems.length, 'tiny EST tags: estimates only, same rule as the PDF, level and clear on every screen', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 

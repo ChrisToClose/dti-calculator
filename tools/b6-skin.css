@@ -267,6 +267,20 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #client-thermo-section:not(.is-sticky) #cbr-ufmip-note,
 #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 12px !important; padding: 0 6px !important; }
 
+/* ── Tiny EST tags (Chris, Dec 7, 2026; his mock OK'd): an estimated property tax, homeowner's insurance or mortgage
+   insurance says so, in the pinned bar and on the tiles alike. A real figure (actual tax bill, insurance quote, his PMI
+   quote) shows nothing, so the page's own QUOTED / EST tag for PMI is not shown here. The rule for EST is the PDF's and
+   the email's (b6ScreenTags), so all three always agree. Pinned bar: right after the name. Tiles: beside the amount
+   (a long name like "Homeowner's Ins." has no room for it). ── */
+#cbr-pmi-badge { display: none !important; }
+.b6-est { display: none; flex: none; align-self: center; font-family: var(--b6-body); font-size: 7px; font-weight: 800; letter-spacing: 0.06em;
+  line-height: 1; padding: 1px 3px; border-radius: 3px; border: 1px solid var(--b6-line); background: var(--b6-panel-2); color: var(--b6-muted); }
+.b6-est.on { display: inline-block; }
+#client-compact-grid > div.b6-has-est > span:first-child { flex: 0 1 auto !important; }
+#client-compact-grid > div.b6-has-est > .b6-est { margin: 0 auto 0 5px; }
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div.b6-has-est { position: relative; }
+#client-thermo-section:not(.is-sticky) #client-compact-grid > div > .b6-est { position: absolute; right: 14px; bottom: 17px; margin: 0; font-size: 9px; padding: 3px 5px 2px; }
+
 /* ── Everything below: each control is its own card; buttons are pills ── */
 #client-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn),
 .client-house-btns button { border-radius: 999px !important; }
@@ -377,6 +391,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 30px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row):not(#cbr-rental-detail-row):not(#cbr-ufmip-note):not(#cbr-no-pmi-row) { padding: 8px 14px !important; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid > div:not(#client-housing-total-row) > span:last-child:not(:first-child) { font-size: 18px; }
+  #client-thermo-section:not(.is-sticky) #client-compact-grid > div > .b6-est { bottom: 11px; }   /* level with the smaller amount */
 }
 
 /* ── WELCOME (first visit each day): one white card that leads into the tour (Chris, Dec 3, 2026) ── */

@@ -459,6 +459,41 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
 `);
 }
 
+// 2h. Tiny EST tags beside estimated figures, in the pinned bar and on the tiles (Chris, Dec 7, 2026; his mock OK'd).
+//     Property tax, homeowner's insurance and conventional mortgage insurance get "EST" while they are estimates; a
+//     real figure (actual tax bill, insurance quote, his exact PMI quote) shows nothing. Decided by the same rule as the
+//     PDF's and the email's tags (b6ScreenTags), after every redraw of the client numbers. The look is in b6-skin.css.
+swap(`    updateClientTaxDisplay(result);
+    renderThermometer(result);
+    paintSliders();
+  }
+`, `    updateClientTaxDisplay(result);
+    renderThermometer(result);
+    paintSliders();
+    b6BarTags(result);
+  }
+
+  /* B6 (Chris, Dec 7, 2026): tiny EST tags in the DTI section's payment rows. Same rule as the PDF and email. */
+  function b6BarTags(result){
+    try {
+      var t = b6ScreenTags({ pmi: result && !result.error && result.monthlyMI > 0 ? 'yes' : 'None' });
+      [['tax', 'cbr-tax'], ['ins', 'cbr-ins'], ['mi', 'cbr-mi']].forEach(function(pair){
+        var val = document.getElementById(pair[1]), row = val && val.parentElement;
+        if (!row) return;
+        var tag = row.querySelector('.b6-est');
+        if (!tag) {
+          tag = document.createElement('span');
+          tag.className = 'b6-est'; tag.textContent = 'EST'; tag.title = 'Estimate';
+          row.insertBefore(tag, row.children[1]);   /* right after the name */
+        }
+        var on = t[pair[0]] === 'EST';
+        tag.classList.toggle('on', on);
+        row.classList.toggle('b6-has-est', on);
+      });
+    } catch (e) { if (window.console && console.warn) console.warn('B6 look: the EST tags did not update.', e); }
+  }
+`);
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;
