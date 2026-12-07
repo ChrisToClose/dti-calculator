@@ -37,7 +37,10 @@
       A small file: the QR code is drawn as exact shapes (no picture, no seams) and the file is packed.
   13. Save Scenario tells the email service it came from the test page and sends the screen's EST / ACTUAL /
       QUOTED tags (for the new email design). A stand-in human check and email service answer: nothing is sent.
-  14. When the human check fails, its own error code is added to the "didn't work" message, and nothing is sent.
+      Since Dec 7, 2026 (punch #1): Save asks for no human check, the email starts before the PDF, and it is
+      marked keepalive and sent as plain text, so a PDF that takes over the page can't stop it.
+  14. Save still goes out when the human check would fail (Dec 7, 2026), and Share still uses the human check:
+      when that fails, Share shows the check's own error code.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -59,7 +62,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
-    const html = fs.readFileSync(path.join(ROOT, 'b6', 'index.html'), 'utf8');
+    const html = fs.readFileSync(process.env.B6_FILE || path.join(ROOT, 'b6', 'index.html'), 'utf8');
     const marker = '<script id="b6-boot">';
     if (!html.includes(marker)) throw new Error('the B6 startup script is missing from b6/index.html');
     const broken = html.replace(marker, '<script>applyMode = function(){ throw new Error("broken on purpose by check-b6"); };</script>\n' + marker);
@@ -808,14 +811,14 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
     //     nothing is ever sent.
     {
       const workerHost = new URL(new Function('return ({' + html.match(/workerUrl:\s*'([^']+)'/)[0] + '})')().workerUrl).host;
-      const sendRun = async (query, failCode) => {
+      const sendRun = async (query, failCode, action) => {
         const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
         let sent = null;
         await ctx.route('**/*', (route) => {
           const req = route.request(), u = new URL(req.url());
           if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
           if (u.host === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body:
-            "window.turnstile={render:function(s,o){this.cb=o.callback;this.err=o['error-callback'];return 'w1';},reset:function(){},execute:function(){var t=this;setTimeout(function(){" +
+            "window.turnstile={render:function(s,o){this.cb=o.callback;this.err=o['error-callback'];return 'w1';},reset:function(){},execute:function(){window.b6Asked=(window.b6Asked||0)+1;var t=this;setTimeout(function(){" +
             (failCode ? "t.err('" + failCode + "');" : "t.cb('stand-in-token');") + "},10);}};if(window.onTurnstileLoad)window.onTurnstileLoad();" });
           if (u.host === workerHost && u.pathname === '/send-scenario') {
             const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -827,18 +830,29 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         });
         const p = await ctx.newPage();
         const errors = []; p.on('pageerror', (e) => errors.push(e.message));
-        p.on('dialog', (d) => d.dismiss().catch(() => {}));
+        const dialogs = []; p.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
         const q = new URLSearchParams(client.slice(1));
         for (const [k, v] of new URLSearchParams(query)) q.set(k, v);
         await p.goto('http://localhost/b6/?' + q.toString());
         await p.waitForTimeout(1200);
-        const screen = await p.evaluate(async () => {
+        const screen = await p.evaluate(async (action) => {
           const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
           const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
           // stand-ins for the PDF and QR libraries (the PDF itself is check 12's job)
+          const order = [];   // what happened first: the email ('send') or the PDF ('pdf')
           const doc = new Proxy({}, { get: (t, k) => k === 'then' ? undefined : k === 'GState' ? function () {} : k === 'getTextWidth' ? () => 10
-            : k === 'getFontSize' ? () => 10 : k === 'splitTextToSize' ? (x) => [String(x)] : () => doc });
+            : k === 'getFontSize' ? () => 10 : k === 'splitTextToSize' ? (x) => [String(x)] : k === 'save' ? () => { order.push('pdf'); return doc; } : () => doc });
           window.jspdf = { jsPDF: function () { return doc; } };
+          let how = null;   // how the email was sent: kept alive? as what kind of text?
+          const realFetch = window.fetch;
+          window.fetch = function (u, init) {
+            if (/\/send-scenario$/.test(String(u))) {
+              order.push('send');
+              const h = (init && init.headers) || {};
+              how = { keepalive: !!(init && init.keepalive), type: String(h['Content-Type'] || h['content-type'] || '') };
+            }
+            return realFetch.apply(this, arguments);
+          };
           window.qrcode = () => ({ addData() {}, make() {}, getModuleCount: () => 21, isDark: () => false });
           document.getElementById('save-email').value = 'a@example.com';
           document.getElementById('save-label').value = 'Test scenario';
@@ -846,16 +860,24 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           const read = (id) => ((document.getElementById(id) || {}).textContent || '').trim();
           const shown = { tax: read('client-tax-badge'), ins: read('client-ins-badge'),
             pmi: (document.getElementById('cbr-pmi-badge') || { style: { display: 'none' } }).style.display === 'none' ? '' : read('cbr-pmi-badge') };
+          window.b6Asked = 0;
+          if (action === 'share') {
+            window.FORCE_SHORT_LINKS = true;   // on localhost the page would skip the link service (and its check) otherwise
+            document.getElementById('btn-share-scenario').click();
+            await wait(1500);
+            return { shown, err: '', asked: window.b6Asked, order, how, confirmed: false };
+          }
           document.getElementById('btn-save-scenario').click();
           for (let i = 0; i < 30; i++) {
             await wait(100);
             const c = document.getElementById('save-confirm'), e = document.getElementById('save-error');
             if ((c && c.style.display === 'block') || (e && e.style.display === 'block' && e.textContent.trim())) break;
           }
-          return { shown, err: read('save-error') };
-        });
+          const c = document.getElementById('save-confirm');
+          return { shown, err: read('save-error'), asked: window.b6Asked, order, how, confirmed: !!(c && c.style.display === 'block') };
+        }, action || 'save');
         await ctx.close();
-        return { sent, screen: screen.shown, err: screen.err, errors };
+        return { sent, screen: screen.shown, err: screen.err, errors, asked: screen.asked, order: screen.order, how: screen.how, confirmed: screen.confirmed, dialogs };
       };
       for (const [what, query, want] of [
         ['usual (estimates)', '', { tax: 'EST', ins: 'EST', mi: 'EST' }],
@@ -875,14 +897,34 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         report(!problems.length, 'Save sends the email service the test page and the screen\'s tags: ' + what, problems.join('\n          '));
       }
 
-      // 14. When the human check fails, its own error code shows in the message (Dec 6, 2026), and nothing is sent.
+      // 13b. Punch #1 (Chris, Dec 7, 2026): Save asks for no human check, starts the email BEFORE the PDF, and sends it
+      //      kept alive, as plain text, so a PDF that takes over the page (iPhone Safari) can't stop it.
+      {
+        const r = await sendRun(''), problems = [];
+        if (!r.sent) problems.push('Save did not reach the (stand-in) email service');
+        if (r.asked) problems.push(`Save asked for the human check (${r.asked} time(s)); it shouldn't since Dec 7`);
+        if (r.sent && 'turnstileToken' in r.sent) problems.push('Save still sends a human-check token');
+        if (JSON.stringify(r.order) !== JSON.stringify(['send', 'pdf'])) problems.push(`the email must start before the PDF; what happened: ${JSON.stringify(r.order)}`);
+        if (!r.how || !r.how.keepalive) problems.push('the email is not marked keepalive (a PDF taking over the page could stop it)');
+        if (!r.how || !/^text\/plain/.test(r.how.type)) problems.push(`the email should go as plain text, went as ${JSON.stringify(r.how && r.how.type)}`);
+        if (!r.confirmed) problems.push('"Check your email" was not shown after the service said OK');
+        if (r.errors.length) problems.push('page error: ' + r.errors[0]);
+        report(!problems.length, 'Save sends first (no human check, kept alive, plain text), then the PDF', problems.join('\n          '));
+      }
+
+      // 14. Save still goes out when the human check would fail (Dec 7, 2026); Share still uses the check, and when it
+      //     fails Share shows the check's own error code (Dec 6, 2026).
       {
         const r = await sendRun('', '300030'), problems = [];
-        if (r.sent) problems.push('something was sent although the human check failed');
-        if (!/security check didn.t work/.test(r.err)) problems.push('the usual "didn\'t work" message is missing: ' + JSON.stringify(r.err));
-        if (!/\(check code 300030\)/.test(r.err)) problems.push('the check\'s error code is not in the message: ' + JSON.stringify(r.err));
+        if (!r.sent) problems.push('Save did not go out although it no longer needs the human check');
+        if (r.err) problems.push('Save showed an error: ' + JSON.stringify(r.err));
         if (r.errors.length) problems.push('page error: ' + r.errors[0]);
-        report(!problems.length, 'a failed human check shows its error code', problems.join('\n          '));
+        report(!problems.length, 'Save goes out even when the human check would fail', problems.join('\n          '));
+        const sh = await sendRun('', '300030', 'share'), p2 = [];
+        if (sh.asked !== 1) p2.push(`Share should ask for the human check once, asked ${sh.asked}`);
+        if (!sh.dialogs.some((m) => /security check didn.t work/.test(m) && /\(check code 300030\)/.test(m))) p2.push('Share\'s message with the check\'s error code is missing: ' + JSON.stringify(sh.dialogs));
+        if (sh.errors.length) p2.push('page error: ' + sh.errors[0]);
+        report(!p2.length, 'Share still uses the human check and shows its error code when it fails', p2.join('\n          '));
       }
     }
   } finally { await browser.close(); }

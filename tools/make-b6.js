@@ -353,6 +353,49 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
   out = out.replace(ex, (m, msg) => `catch (e) { tsPending = null; reject(new Error(${msg} + ' (start: ' + String((e && e.message) || e).slice(0, 80) + ')')); return; }`);
 }
 
+// 2f. Save sends the email FIRST, the instant it is tapped, with no human check (Chris, Dec 7, 2026, punch #1).
+//     Since Nov 9 Save waited 1–3 seconds for the human check before sending, and on iPhones the automatic PDF
+//     used that time to take over the page (Safari reloads it) or to interrupt the check (Chrome, code 300030), so
+//     the email never went out. The email service stopped requiring the check for Save on Dec 7 (Share keeps it).
+//     The send is started before the PDF and marked keepalive, so it finishes even if the PDF replaces the page.
+//     It goes as plain text so the browser sends it straight away, with no extra "may I?" request first (that
+//     extra step is what a page being replaced can cut off); the service reads it the same way.
+//     Then the PDF opens on its own, as before Nov 9. Share and its human check are not touched.
+{
+  const before = `    var b6Email = b6EmailParams(templateParams);
+    triggerClientPrint(result, templateParams);
+
+    /* Email goes through the tax Worker, which holds the EmailJS private key,
+       only accepts this site, checks the Turnstile "I'm human" token and the
+       send limits (Q7). Success is shown only after the Worker confirms
+       EmailJS accepted the email. */
+    getHumanToken()
+      .then(function(token){
+        return fetch(CONFIG.workerUrl + '/send-scenario', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ params: b6Email, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })
+        });
+      })
+      .then(function(r){`;
+  const after = `    var b6Email = b6EmailParams(templateParams);
+
+    /* B6 (Chris, Dec 7, 2026): the email starts FIRST, the instant Save is tapped, with no human check. keepalive:
+       it finishes even if the PDF then takes over the page (iPhone Safari). Plain text: sent straight away, with no
+       extra "may I?" request first. The email service still checks the link, the limits and the duplicate block.
+       Success is shown only after the service confirms EmailJS accepted the email (when the page is still there). */
+    var b6Send = fetch(CONFIG.workerUrl + '/send-scenario', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ params: b6Email, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })
+    });
+    triggerClientPrint(result, templateParams);
+    b6Send
+      .then(function(r){`;
+  swap(before, after);
+}
+
 // 3. The pinned DTI section used to turn the status message white (for the navy bar). On a white panel it must keep its own color.
 const stickyBadge = `#client-thermo-section.is-sticky #client-status-badge {
   background: rgba(255,255,255,0.12) !important;

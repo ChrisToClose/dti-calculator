@@ -7089,20 +7089,19 @@ function initClientView(p) {
     /* Open print window immediately on user tap — before async send,
        so mobile browsers don't block it as a popup */
     var b6Email = b6EmailParams(templateParams);
-    triggerClientPrint(result, templateParams);
 
-    /* Email goes through the tax Worker, which holds the EmailJS private key,
-       only accepts this site, checks the Turnstile "I'm human" token and the
-       send limits (Q7). Success is shown only after the Worker confirms
-       EmailJS accepted the email. */
-    getHumanToken()
-      .then(function(token){
-        return fetch(CONFIG.workerUrl + '/send-scenario', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ params: b6Email, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })
-        });
-      })
+    /* B6 (Chris, Dec 7, 2026): the email starts FIRST, the instant Save is tapped, with no human check. keepalive:
+       it finishes even if the PDF then takes over the page (iPhone Safari). Plain text: sent straight away, with no
+       extra "may I?" request first. The email service still checks the link, the limits and the duplicate block.
+       Success is shown only after the service confirms EmailJS accepted the email (when the page is still there). */
+    var b6Send = fetch(CONFIG.workerUrl + '/send-scenario', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ params: b6Email, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })
+    });
+    triggerClientPrint(result, templateParams);
+    b6Send
       .then(function(r){
         return r.json().catch(function(){ return {}; }).then(function(d){
           if (!r.ok || !d.ok) throw new Error(d.error || 'Send failed. Please try again or contact Chris directly.');
