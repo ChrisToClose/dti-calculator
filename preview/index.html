@@ -2635,7 +2635,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.0',
+  version: '8.57.1',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3208,8 +3208,12 @@ async function lookupRealieAddress() {
         newConstrWarn.style.display = 'block';
         var reasonsEl = document.getElementById('realie-new-const-reasons');
         if (reasonsEl && data.new_construction_reasons && data.new_construction_reasons.length) {
-          reasonsEl.innerHTML = "Signals from this property's tax record:<br>" +
-            data.new_construction_reasons.map(function(r){ return '&bull; ' + r; }).join('<br>');
+          // Tax-record text goes in as plain text, never as page code.
+          reasonsEl.textContent = "Signals from this property's tax record:";
+          data.new_construction_reasons.forEach(function(r){
+            reasonsEl.appendChild(document.createElement('br'));
+            reasonsEl.appendChild(document.createTextNode('• ' + r));
+          });
         }
       }
 
