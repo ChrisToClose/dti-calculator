@@ -331,31 +331,52 @@ async function readScreen(page, pattern) {
   await client.goto(BASE);
   if (await client.evaluate(() => !!document.getElementById('link-problem'))) failures.push('Q1: a normal link showed the "link problem" screen');
 
-  /* K. Q7: Save Scenario sends the human-check token; if the check can't load, nothing is sent */
+  /* K. SAVE-FIRST (v8.57.2, Chris Dec 7, 2026; replaces the Nov 9 Q7 rule): Save Scenario sends the email the instant
+        it is tapped, BEFORE the PDF, with no human check (on iPhones the PDF took over the page or interrupted the check,
+        so no email went out). The send is kept alive (finishes if the PDF replaces the page) and goes as plain text (no
+        extra "may I?" request first). Share still needs the human check: if it can't load, Share sends nothing. */
   await client.goto(BASE);
   const k = await client.evaluate(async () => {
-    const sent = [];
-    window.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ ok: true }) }; };
-    window.open = () => ({ document: document.implementation.createHTMLDocument('x'), print: () => {} });
-    const fill = () => {
-      document.getElementById('save-email').value = 'a@example.com';
-      document.getElementById('save-label').value = 'x';
-      document.getElementById('save-address').value = '1 Main St';
-      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
-      b.click();
+    const sent = [], order = [];
+    window.fetch = async (u, o) => {
+      if (/send-scenario/.test(String(u))) order.push('send');
+      sent.push({ url: String(u), keepalive: !!(o && o.keepalive), type: String(((o && o.headers) || {})['Content-Type'] || ''), body: JSON.parse(o.body) });
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
     };
-    const wait = () => new Promise((r) => setTimeout(r, 300));
+    window.open = () => { order.push('pdf'); return { document: document.implementation.createHTMLDocument('x'), print: () => {} }; };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms || 300));
     CONFIG.turnstileSiteKey = 'test-site-key';
-    tsLoadFailed = true;                       // check failed to load
-    fill(); await wait();
-    const blocked = { sent: sent.length, msg: document.getElementById('save-error').textContent };
-    tsLoadFailed = false; tsWidgetId = 1;       // check works
-    window.turnstile = { reset() {}, execute() { setTimeout(() => { const p = tsPending; tsPending = null; p.resolve('TOKEN123'); }, 10); } };
-    fill(); await wait();
-    return { blocked, token: sent.length ? sent[sent.length - 1].turnstileToken : null, total: sent.length };
+    tsLoadFailed = true;                       // the human check failed to load: Save must still go out
+    let asked = 0;
+    window.turnstile = { reset() {}, execute() { asked++; } };
+    document.getElementById('save-email').value = 'a@example.com';
+    document.getElementById('save-label').value = 'x';
+    document.getElementById('save-address').value = '1 Main St';
+    const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
+    b.click(); await wait();
+    const save = sent.filter((x) => /send-scenario/.test(x.url));
+    const out = { saves: save.length, order: order.slice(), asked, keepalive: save[0] && save[0].keepalive, type: save[0] && save[0].type,
+      token: save[0] ? ('turnstileToken' in save[0].body) : null, err: document.getElementById('save-error').style.display === 'block' ? document.getElementById('save-error').textContent : '',
+      confirmed: document.getElementById('save-confirm').style.display === 'block' };
+    // Share still needs the human check
+    let alerted = ''; window.alert = (m) => { alerted = String(m); };
+    const before = sent.length;
+    window.FORCE_SHORT_LINKS = true;   // on the test server Share would skip the link service (and its check) otherwise
+    document.getElementById('btn-share-scenario').click(); await wait();
+    window.FORCE_SHORT_LINKS = false;
+    out.shareSent = sent.length - before; out.shareMsg = alerted;
+    return out;
   });
-  if (k.blocked.sent !== 0 || !/security check/.test(k.blocked.msg)) failures.push(`Q7: when the human check can't load, Save Scenario must not send (sent ${k.blocked.sent}, message "${k.blocked.msg}")`);
-  if (k.token !== 'TOKEN123' || k.total !== 1) failures.push(`Q7: Save Scenario did not pass the human-check token to the Worker (${JSON.stringify(k)})`);
+  if (k.saves !== 1) failures.push(`SAVE-FIRST: Save Scenario must send even when the human check can't load (sent ${k.saves})`);
+  else {
+    if (JSON.stringify(k.order) !== JSON.stringify(['send', 'pdf'])) failures.push(`SAVE-FIRST: the email must start before the PDF (got ${JSON.stringify(k.order)})`);
+    if (k.asked) failures.push(`SAVE-FIRST: Save asked for the human check (${k.asked} time(s))`);
+    if (k.token) failures.push('SAVE-FIRST: Save still sends a human-check token');
+    if (!k.keepalive) failures.push('SAVE-FIRST: the Save request must be kept alive (keepalive), so a PDF that replaces the page can\'t stop it');
+    if (!/^text\/plain/.test(k.type || '')) failures.push(`SAVE-FIRST: the Save request should go as plain text, went as "${k.type}"`);
+    if (k.err || !k.confirmed) failures.push(`SAVE-FIRST: after the service said OK, "Check your email" should show and no error (${JSON.stringify({ err: k.err, confirmed: k.confirmed })})`);
+  }
+  if (k.shareSent !== 0 || !/security check/.test(k.shareMsg)) failures.push(`Share must still need the human check: when it can't load, nothing is sent and it says so (sent ${k.shareSent}, message "${k.shareMsg}")`);
 
   /* L. Realie fallback (C6): owner's bill is guidance only; "use it" needs a confirm; county lookups unchanged */
   await client.goto(BASE);

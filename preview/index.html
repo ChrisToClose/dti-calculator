@@ -2635,7 +2635,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.1',
+  version: '8.57.2',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -6512,22 +6512,25 @@ function initClientView(p) {
     var saveLinkParams = buildClientShareParams();
     saveQrUrl = LOCAL_TEST && !window.FORCE_SHORT_LINKS ? buildClientShareUrl() : shortLinkUrl(saveLinkId);
 
-    /* Open print window immediately on user tap — before async send,
-       so mobile browsers don't block it as a popup */
+    /* SAVE-FIRST (Chris, Dec 7, 2026; punch #1): the email starts FIRST, the instant Save is tapped, then the PDF.
+       Since Nov 9, 2026 Save waited 1-3 seconds for the "I'm human" check before sending, and on iPhones the
+       PDF used that time to take over the page (Safari reloads it) or to interrupt the check (Chrome, code 300030),
+       so the email never went out. The email service stopped requiring the check for Save on Dec 7 (Share keeps
+       it); it still checks the link, the send limits and the duplicate block, and holds the EmailJS private key.
+       keepalive: the send finishes even if the PDF then replaces the page. Plain text: the browser sends it straight
+       away, with no extra "may I?" request first (the service reads it the same way). Success is shown only after
+       the service confirms EmailJS accepted the email (when the page is still there to show it). */
+    var saveSend = fetch(CONFIG.workerUrl + '/send-scenario', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ params: templateParams, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams })
+    });
+
+    /* Then the PDF, still inside the tap, so mobile browsers don't block it as a popup */
     triggerClientPrint(result, templateParams);
 
-    /* Email goes through the tax Worker, which holds the EmailJS private key,
-       only accepts this site, checks the Turnstile "I'm human" token and the
-       send limits (Q7). Success is shown only after the Worker confirms
-       EmailJS accepted the email. */
-    getHumanToken()
-      .then(function(token){
-        return fetch(CONFIG.workerUrl + '/send-scenario', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ params: templateParams, turnstileToken: token, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams })
-        });
-      })
+    saveSend
       .then(function(r){
         return r.json().catch(function(){ return {}; }).then(function(d){
           if (!r.ok || !d.ok) throw new Error(d.error || 'Send failed. Please try again or contact Chris directly.');
