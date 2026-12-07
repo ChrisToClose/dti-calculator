@@ -143,15 +143,18 @@ const baseEnv = () => ({ GOOGLE_PLACES_KEY: 'gk', REALIE_API_KEY: 'rk', LOOKUP_K
   const r2 = await send(env, params('g@example.com'), 'tok');
   check('15th in 24 hours allowed', r2.status === 200, JSON.stringify(r2));
 }
-/* 7. 50 per day site-wide */
+/* 7. 20 per day site-wide (Chris, Dec 7, 2026: lowered from 50) */
 {
+  check('site cap: set to 20 emails a day', /sitePerDay: 20,/.test(src));
   const env = baseEnv(); emailsSent = 0;
   await send(env, params('h@example.com'), 'tok');
   const siteKey = [...env.EMAIL_LIMITS_KV.m.keys()].find((k) => k.startsWith('site:'));
-  env.EMAIL_LIMITS_KV.m.set(siteKey, '50');
+  env.EMAIL_LIMITS_KV.m.set(siteKey, '19');
   emailsSent = 0;
-  const r = await send(env, params('i@example.com'), 'tok');
-  check('51st email of the day site-wide refused', r.status === 429 && emailsSent === 0, JSON.stringify(r));
+  const r1 = await send(env, params('i@example.com'), 'tok');
+  check('20th email of the day site-wide goes out', r1.status === 200 && emailsSent === 1, JSON.stringify(r1));
+  const r = await send(env, params('i2@example.com'), 'tok');
+  check('21st email of the day site-wide refused', r.status === 429 && emailsSent === 1 && /daily limit/.test(r.body.error || ''), JSON.stringify(r));
 }
 /* 8. Exact duplicate within a minute is ignored (reported OK, sent once) */
 {
@@ -700,4 +703,4 @@ if (failures.length) {
   failures.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
 }
-console.log('\nWORKER TESTS PASSED — Save Scenario: human check, 5/hour + 15/day per recipient, 5 addresses/day per link, 50/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
+console.log('\nWORKER TESTS PASSED — Save Scenario: human check, 5/hour + 15/day per recipient, 5 addresses/day per link, 20/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');

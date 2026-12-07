@@ -43,7 +43,7 @@ const EMAILJS_SETTINGS = {
 const EMAIL_LIMITS = {
   perRecipientPerHour: 5,   // same recipient address, rolling 60 minutes
   perRecipientPerDay: 15,   // same recipient address, rolling 24 hours
-  sitePerDay: 50,           // whole site, per calendar day (Eastern time)
+  sitePerDay: 20,           // whole site, per calendar day (Eastern time). Chris, Dec 7, 2026: lowered from 50
   duplicateWindowSec: 60,   // the exact same email again within this window is ignored
   // Chris, Dec 6, 2026: each of his client links (with every link made from it) can email at most this
   // many DIFFERENT addresses per calendar day (Eastern time). A client can save as many scenarios as they
