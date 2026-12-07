@@ -45,6 +45,10 @@ const EMAIL_LIMITS = {
   perRecipientPerDay: 15,   // same recipient address, rolling 24 hours
   sitePerDay: 50,           // whole site, per calendar day (Eastern time)
   duplicateWindowSec: 60,   // the exact same email again within this window is ignored
+  // Chris, Dec 6, 2026: each of his client links (with every link made from it) can email at most this
+  // many DIFFERENT addresses per calendar day (Eastern time). A client can save as many scenarios as they
+  // like to themselves, a spouse or an agent; someone with a copied link can't email strangers with it.
+  addressesPerLinkPerDay: 5,
 };
 // Turnstile ("I'm human" check). While false, a request WITHOUT a token is still
 // accepted (so the live page keeps working until the new page is published);
@@ -430,12 +434,21 @@ async function handleSendScenario(request, env, json) {
     return json({ error: 'Email is not available right now. Please contact Chris directly.' }, 503);
   }
   const now = Date.now();
-  const rcptKey = 'rcpt:' + (await sha256Hex(params.to_email.toLowerCase())).slice(0, 32);
+  const rcptHash = (await sha256Hex(params.to_email.toLowerCase())).slice(0, 32);
+  const rcptKey = 'rcpt:' + rcptHash;
   const dayKey = 'site:' + easternDate(now);
   const dupKey = 'dup:' + (await sha256Hex(JSON.stringify(params))).slice(0, 32);
-  let sends, siteCount, dup;
+  // Per-link address cap: counted on the lender's link the send traces back to (its "root"), so links a
+  // client makes from it share the same allowance. Only scrambled addresses are kept. No root (only while
+  // LINK_REQUIRED is switched off) = no per-link count; the other limits still apply.
+  const linkKey = linkCheck.trust
+    ? 'linkto:' + (await sha256Hex('linkto:' + linkCheck.trust.rootId)).slice(0, 32) + ':' + easternDate(now)
+    : null;
+  const rcptTag = rcptHash.slice(0, 16);
+  let sends, siteCount, dup, linkAddrs;
   try {
-    [sends, siteCount, dup] = await Promise.all([kv.get(rcptKey, 'json'), kv.get(dayKey), kv.get(dupKey)]);
+    [sends, siteCount, dup, linkAddrs] = await Promise.all([kv.get(rcptKey, 'json'), kv.get(dayKey), kv.get(dupKey),
+      linkKey ? kv.get(linkKey, 'json') : null]);
   } catch (e) {
     console.error('Limit storage read failed:', e && e.message);
     return json({ error: 'Email is not available right now. Please contact Chris directly.' }, 503);
@@ -448,6 +461,13 @@ async function handleSendScenario(request, env, json) {
   }
   if (sends.length >= EMAIL_LIMITS.perRecipientPerDay) {
     return json({ error: 'This email address has received ' + EMAIL_LIMITS.perRecipientPerDay + ' saved scenarios today. Please try again tomorrow, or contact Chris directly.' }, 429);
+  }
+  linkAddrs = (Array.isArray(linkAddrs) ? linkAddrs : []).filter((x) => typeof x === 'string');
+  const newLinkAddress = !!linkKey && !linkAddrs.includes(rcptTag);
+  if (newLinkAddress && linkAddrs.length >= EMAIL_LIMITS.addressesPerLinkPerDay) {
+    console.warn('Per-link daily address cap reached');
+    return json({ error: 'Saved scenarios from this link have already gone to ' + EMAIL_LIMITS.addressesPerLinkPerDay +
+      ' different email addresses today. Please try again tomorrow, or contact ' + LENDER.name.split(' ')[0] + ' directly.' }, 429);
   }
   if (siteCount >= EMAIL_LIMITS.sitePerDay) {
     console.warn('Site-wide daily email cap reached:', siteCount);
@@ -493,6 +513,7 @@ async function handleSendScenario(request, env, json) {
       kv.put(rcptKey, JSON.stringify(sends.concat(now)), { expirationTtl: 90000 }),
       kv.put(dayKey, String(siteCount + 1), { expirationTtl: 172800 }),
       kv.put(dupKey, '1', { expirationTtl: Math.max(60, EMAIL_LIMITS.duplicateWindowSec) }),
+      newLinkAddress ? kv.put(linkKey, JSON.stringify(linkAddrs.concat(rcptTag)), { expirationTtl: 172800 }) : null,
     ]);
   } catch (e) {
     console.error('Limit storage write failed (email was sent):', e && e.message);

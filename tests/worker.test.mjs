@@ -93,7 +93,7 @@ const baseEnv = () => ({ GOOGLE_PLACES_KEY: 'gk', REALIE_API_KEY: 'rk', LOOKUP_K
   const r = await send(env, params('a@example.com'), 'tok');
   check('valid send accepted', r.status === 200 && r.body.ok, JSON.stringify(r));
   check('valid send reaches EmailJS', emailsSent === 1);
-  check('send is counted', env.EMAIL_LIMITS_KV.m.size === 3, 'keys: ' + [...env.EMAIL_LIMITS_KV.m.keys()].join(','));
+  check('send is counted (recipient, site, duplicate, link)', env.EMAIL_LIMITS_KV.m.size === 4, 'keys: ' + [...env.EMAIL_LIMITS_KV.m.keys()].join(','));
   check('recipient address is not stored in plain text', ![...env.EMAIL_LIMITS_KV.m.keys(), ...env.EMAIL_LIMITS_KV.m.values()].some((x) => String(x).includes('a@example.com')));
 }
 /* 2. A bad Turnstile token is refused, nothing sent */
@@ -651,9 +651,53 @@ async function post(env, path, body) {
   check('email: test design only for the test page', b6Id === 'template_test01' && liveId === normal && prevId === normal && noneId === normal, JSON.stringify([b6Id, liveId, prevId, noneId]));
 }
 
+/* 21. Per-link address cap (Chris, Dec 6, 2026): each of his links, with every link made from it, can email
+   at most 5 DIFFERENT addresses a day. Saving more scenarios to the same people is fine. */
+{
+  const CAP = 5;   // Chris's number (Dec 6, 2026)
+  check('link cap: set to ' + CAP + ' different addresses a day', new RegExp('addressesPerLinkPerDay: ' + CAP + ',').test(src));
+  const env = baseEnv(); seedLender(env); emailsSent = 0; emailjsStatus = 200;
+  const lk = env.LOOKUP_KV;
+  const r = [];
+  for (let i = 1; i <= CAP; i++) r.push(await send(env, params('p' + i + '@example.com'), 'tok'));
+  check('link cap: ' + CAP + ' different addresses from one link all go out', r.every((x) => x.status === 200) && emailsSent === CAP, JSON.stringify(r));
+  const over = await send(env, params('p' + (CAP + 1) + '@example.com'), 'tok');
+  check('link cap: one more different address that day is refused, nothing sent',
+    over.status === 429 && emailsSent === CAP && new RegExp(CAP + ' different email addresses today').test(over.body.error || ''), JSON.stringify(over));
+  check('link cap: the message names the lender, not a typed name', /contact Chris directly/.test(over.body.error || '') && /LENDER\.name\.split/.test(src));
+  const again = await send(env, params('P2@Example.com'), 'tok');
+  check('link cap: more scenarios to an address already used still go out (any capitals)', again.status === 200 && emailsSent === CAP + 1, JSON.stringify(again));
+
+  // A link a client made from Chris's link (Share) shares his link's allowance
+  lk.m.set('link:ClientLk01', JSON.stringify({ p: { pp: '400000' }, by: 'client', root: LENDER_LINK, created: Date.now() }));
+  const viaClient = await send(env, params('pz@example.com'), 'tok', 'ClientLk01');
+  check('link cap: a link made from his link counts toward the same allowance', viaClient.status === 429 && emailsSent === CAP + 1, JSON.stringify(viaClient));
+
+  // Another of Chris's links has its own allowance
+  seedLender(env, 'ChrisLnk02');
+  const other = await send(env, params('pz@example.com'), 'tok', 'ChrisLnk02');
+  check('link cap: another of his links is not blocked', other.status === 200 && emailsSent === CAP + 2, JSON.stringify(other));
+
+  // Kept scrambled, per day, cleaned up after 2 days
+  const keys = [...env.EMAIL_LIMITS_KV.m.keys()].filter((k) => k.startsWith('linkto:'));
+  check('link cap: one count per link per day', keys.length === 2 && keys.every((k) => /^linkto:[0-9a-f]{32}:\d{4}-\d{2}-\d{2}$/.test(k)), keys.join(','));
+  check('link cap: no link code or address kept in plain text', keys.every((k) => !k.includes(LENDER_LINK) && !k.includes('ChrisLnk02'))
+    && keys.every((k) => !String(env.EMAIL_LIMITS_KV.m.get(k)).includes('@')));
+  check('link cap: count is cleaned up after 2 days', keys.every((k) => env.EMAIL_LIMITS_KV.ttl.get(k) === 172800));
+
+  // A send that fails does not use up one of the addresses
+  const env2 = baseEnv(); seedLender(env2); emailsSent = 0;
+  for (let i = 1; i < CAP; i++) await send(env2, params('q' + i + '@example.com'), 'tok');
+  emailjsStatus = 500;
+  const failed = await send(env2, params('qfail@example.com'), 'tok');
+  emailjsStatus = 200;
+  const retry = await send(env2, params('qlast@example.com'), 'tok');
+  check('link cap: a failed send does not use up an address', failed.status === 502 && retry.status === 200 && emailsSent === CAP, JSON.stringify([failed.status, retry.status, emailsSent]));
+}
+
 if (failures.length) {
   console.log(`\nWORKER TESTS FAILED — ${failures.length}:`);
   failures.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
 }
-console.log('\nWORKER TESTS PASSED — Save Scenario: human check, 5/hour + 15/day per recipient, 50/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
+console.log('\nWORKER TESTS PASSED — Save Scenario: human check, 5/hour + 15/day per recipient, 5 addresses/day per link, 50/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
