@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Save timing test</title>
+<!-- Diagnostic page (Dec 8, 2026, punch #1 follow-up). Sends NO email and uses no client data: every test asks the
+     email service for a made-up link that does not exist (/link-get, read-only, answers "expired"). It times when the
+     answer reaches the page with a normal send and a "keep alive" send, with and without a PDF download at the same
+     moment. Results are kept on this phone (localStorage) so a PDF that takes over the page can't lose them.
+     Delete this file once the Save fix is chosen. -->
+<style>
+  body { font-family: -apple-system, system-ui, Arial, sans-serif; margin: 0; padding: 18px; background: #F4F6FA; color: #13213F; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.note { font-size: 13px; color: #4F5A73; margin: 0 0 14px; }
+  button { display: block; width: 100%; margin: 0 0 10px; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 12px; border: 0; background: #13213F; color: #fff; text-align: left; }
+  button small { display: block; font-weight: 400; font-size: 12px; opacity: 0.8; margin-top: 3px; }
+  button.light { background: #E6EBF3; color: #13213F; text-align: center; }
+  #log { background: #fff; border: 1px solid #C3CEDD; border-radius: 12px; padding: 12px; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; min-height: 80px; }
+  #who { font-size: 12px; color: #4F5A73; margin: 10px 0; word-break: break-word; }
+</style>
+</head>
+<body>
+<h1>Save timing test</h1>
+<p class="note">No email is sent. Tap each button once, wait about 20 seconds, then screenshot the results box. If a PDF opens, come back to this page.</p>
+<button id="t1">1. Normal send<small>Does the answer come back, and how fast?</small></button>
+<button id="t2">2. Keep-alive send<small>Same, marked "finish even if the page changes"</small></button>
+<button id="t3">3. Like preview now<small>Keep-alive send + PDF at the same moment</small></button>
+<button id="t4">4. Proposed fix<small>Normal send, wait for the answer, then the PDF</small></button>
+<button class="light" id="clear">Clear results</button>
+<div id="who"></div>
+<div id="log"></div>
+<script>
+(function () {
+  var WORKER = 'https://christoclose-tax.christoclose.workers.dev';
+  var PDF_B64 = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzMDAgMTIwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NyA+PgpzdHJlYW0KQlQgL0YxIDE0IFRmIDIwIDYwIFRkIChUZXN0IFBERiAtIG5vdGhpbmcgd2FzIHNlbnQpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ4IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE4CiUlRU9GCg==';
+  var KEY = 'save-test-log';
+  var logEl = document.getElementById('log');
+  var ua = navigator.userAgent;
+  var browser = /CriOS/.test(ua) ? 'Chrome (iPhone)' : /FxiOS/.test(ua) ? 'Firefox (iPhone)' : /iPhone|iPad/.test(ua) ? 'Safari (iPhone)' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'other';
+  document.getElementById('who').textContent = 'Browser: ' + browser;
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function show() { var l = load(); logEl.textContent = l.length ? l.join('\n') : '(no results yet)'; }
+  function add(line) {
+    var l = load(); l.push(new Date().toLocaleTimeString() + '  ' + line);
+    try { localStorage.setItem(KEY, JSON.stringify(l.slice(-60))); } catch (e) {}
+    show();
+  }
+  function secs(t0) { return ((Date.now() - t0) / 1000).toFixed(1) + ' s'; }
+  function send(name, keepalive) {
+    var t0 = Date.now(), answered = false;
+    add(name + ': sent (' + (keepalive ? 'keep-alive' : 'normal') + ')');
+    [5, 15, 60].forEach(function (s) {
+      setTimeout(function () { if (!answered) add(name + ': still no answer after ' + s + ' s'); }, s * 1000);
+    });
+    return fetch(WORKER + '/link-get', {
+      method: 'POST', keepalive: !!keepalive,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ id: 'DiagTest01' })
+    }).then(function (r) {
+      answered = true;
+      add(name + ': answer came back after ' + secs(t0) + ' (status ' + r.status + ')');
+      return r.json().then(function (d) {
+        add(name + ': answer read after ' + secs(t0) + ' (' + (d && d.error ? 'service said: ' + d.error : 'ok') + ')');
+      }, function (e) { add(name + ': answer could not be read: ' + (e && e.message || e)); });
+    }, function (e) {
+      answered = true;
+      add(name + ': FAILED after ' + secs(t0) + ': ' + (e && e.message || e));
+    });
+  }
+  function pdf(name) {
+    add(name + ': PDF started');
+    var bin = atob(PDF_B64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'Save-Test.pdf'; a.rel = 'noopener';
+    setTimeout(function () { a.click(); }, 0);   /* the same way the calculator starts its PDF */
+    setTimeout(function () { URL.revokeObjectURL(url); }, 40000);
+  }
+  document.getElementById('t1').onclick = function () { send('Test 1', false); };
+  document.getElementById('t2').onclick = function () { send('Test 2', true); };
+  document.getElementById('t3').onclick = function () { send('Test 3', true); pdf('Test 3'); };
+  document.getElementById('t4').onclick = function () { send('Test 4', false).then(function () { pdf('Test 4'); }); };
+  document.getElementById('clear').onclick = function () { try { localStorage.removeItem(KEY); } catch (e) {} show(); };
+  window.addEventListener('pageshow', function (e) { if (e.persisted) add('(page came back from the PDF)'); show(); });
+  add('page opened in ' + browser);
+})();
+</script>
+</body>
+</html>
