@@ -1,0 +1,18 @@
+# calc.christoclose.com - the Housing Payment Calculator
+# Client links (anything after "?") are private to each client, and the preview / test copies and
+# project files are not meant for search results. Only the main page is listed.
+User-agent: *
+Allow: /$
+Disallow: /?
+Disallow: /preview/
+Disallow: /b6/
+Disallow: /email/
+Disallow: /docs/
+Disallow: /tests/
+Disallow: /tools/
+Disallow: /*.js$
+Disallow: /*.json$
+Disallow: /*.jsonc$
+Disallow: /*.md$
+
+Sitemap: https://calc.christoclose.com/sitemap.xml
