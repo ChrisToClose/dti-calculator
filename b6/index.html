@@ -3223,7 +3223,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.2',
+  version: '8.57.3',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3240,6 +3240,9 @@ var CONFIG = {
   /* Cloudflare Turnstile "I'm human" check on Save Scenario (Q7). This SITE key is
      public by design; the matching SECRET key lives only in the Worker. */
   turnstileSiteKey: '0x4AAAAAAF6edJyM4UBZ8Dgm',
+  /* Save Scenario: how long to wait for the email service's answer before telling the client it's taking long
+     (Dec 11, 2026). The real email answers in 1-3 seconds. */
+  saveWaitMs: 20000,
   /* ── DTI THRESHOLDS — update when guidelines change ──────── */
   dtiThresholds: {
     CONV: { frontWarn:28, backWarn:43, backMax:50 },
@@ -7127,37 +7130,51 @@ function initClientView(p) {
     var saveLinkParams = buildClientShareParams();
     saveQrUrl = LOCAL_TEST && !window.FORCE_SHORT_LINKS ? buildClientShareUrl() : shortLinkUrl(saveLinkId);
 
-    /* SAVE-FIRST (Chris, Dec 7, 2026; punch #1): the email starts FIRST, the instant Save is tapped, then the PDF.
-       Since Nov 9, 2026 Save waited 1-3 seconds for the "I'm human" check before sending, and on iPhones the
-       PDF used that time to take over the page (Safari reloads it) or to interrupt the check (Chrome, code 300030),
-       so the email never went out. The email service stopped requiring the check for Save on Dec 7 (Share keeps
-       it); it still checks the link, the send limits and the duplicate block, and holds the EmailJS private key.
-       keepalive: the send finishes even if the PDF then replaces the page. Plain text: the browser sends it straight
-       away, with no extra "may I?" request first (the service reads it the same way). Success is shown only after
-       the service confirms EmailJS accepted the email (when the page is still there to show it). */
+    /* SEND, THEN THE PDF (Chris, Dec 11, 2026; punch #1). Save sends the email the normal way, waits for the email
+       service's answer, shows "Check your email", and only then opens the PDF on its own.
+       Why: since Nov 9, 2026 Save waited for the "I'm human" check, and on iPhones the PDF took over the page (Safari)
+       or interrupted the check (Chrome, code 300030), so no email went out. The email service stopped requiring the
+       check for Save on Dec 7 (Share keeps it). The Dec 7 try sent the email "kept alive" with the PDF at
+       the same moment; Chris's iPhone tests (Dec 8, b6/save-test.html) proved Chrome on iPhone then never gets the
+       answer (stuck on "Sending..." though the email goes out), while a normal send followed by the PDF works in Safari
+       and Chrome, and a PDF started 2 or 6 seconds after the answer still opens in both (Dec 11).
+       If the email fails, the email service's own message shows (limits, old link...) and no PDF is made. No answer
+       within CONFIG.saveWaitMs: say so, no PDF (a late answer changes nothing). Plain text: the browser sends it
+       straight away, with no extra "may I?" request first (the service reads it the same way). */
     var b6Email = b6EmailParams(templateParams);
-    var saveSend = fetch(CONFIG.workerUrl + '/send-scenario', {
+    var NO_CONNECTION_MSG = 'We couldn’t reach the email service. Please check your internet connection and try again.';
+    var saveSettled = false;
+    var saveTimer = setTimeout(function(){
+      if (saveSettled) return;
+      saveSettled = true;
+      errEl.textContent = 'Taking longer than usual. Check your email in a minute; if nothing arrives, tap Save again.';
+      errEl.style.display='block'; btn.textContent='Save Scenario 💾'; btn.disabled=false;
+    }, CONFIG.saveWaitMs || 20000);
+    fetch(CONFIG.workerUrl + '/send-scenario', {
       method: 'POST',
-      keepalive: true,
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({ params: b6Email, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams, page: 'b6' })
-    });
-
-    /* Then the PDF, still inside the tap, so mobile browsers don't block it as a popup */
-    triggerClientPrint(result, templateParams);
-
-    saveSend
+    })
       .then(function(r){
         return r.json().catch(function(){ return {}; }).then(function(d){
           if (!r.ok || !d.ok) throw new Error(d.error || 'Send failed. Please try again or contact Chris directly.');
         });
+      }, function(){
+        /* The phone couldn't reach the email service at all (no signal, offline). Browsers word this their own way
+           ("Load failed" on iPhones, "Failed to fetch" in Chrome), so say it in plain words. */
+        throw new Error(NO_CONNECTION_MSG);
       })
       .then(function(){
+        if (saveSettled) return;
+        saveSettled = true; clearTimeout(saveTimer);
         confirmEl.style.display='block'; btn.style.display='none';
+        /* The PDF a moment later, so the client sees "Check your email" first (iPhone Safari opens the PDF over the page) */
+        setTimeout(function(){ triggerClientPrint(result, templateParams); }, 1000);
       })
       .catch(function(err){
-        errEl.textContent = (err && err.message && err.message !== 'Failed to fetch')
-          ? err.message : 'Send failed. Please try again or contact Chris directly.';
+        if (saveSettled) return;
+        saveSettled = true; clearTimeout(saveTimer);
+        errEl.textContent = (err && err.message) || 'Send failed. Please try again or contact Chris directly.';
         errEl.style.display='block'; btn.textContent='Save Scenario 💾'; btn.disabled=false;
         console.error('Scenario email error:', err);
       });

@@ -37,8 +37,8 @@
       A small file: the QR code is drawn as exact shapes (no picture, no seams) and the file is packed.
   13. Save Scenario tells the email service it came from the test page and sends the screen's EST / ACTUAL /
       QUOTED tags (for the new email design). A stand-in human check and email service answer: nothing is sent.
-      Since Dec 7, 2026 (punch #1): Save asks for no human check, the email starts before the PDF, and it is
-      marked keepalive and sent as plain text, so a PDF that takes over the page can't stop it.
+      Since Dec 11, 2026 (punch #1): Save asks for no human check, sends the email the normal way (not kept alive)
+      as plain text, waits for the answer, shows "Check your email", and only then makes the PDF.
   14. Save still goes out when the human check would fail (Dec 7, 2026), and Share still uses the human check:
       when that fails, Share shows the check's own error code.
   15. Phones: the DTI section pins to the top with no jerk, no blank gap under the pinned bar and no flip-flopping
@@ -516,6 +516,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
     //     with the look's real fonts, so "does it fit" gets a true answer. Nothing is ever sent.
     {
       const PAGE_W = 215.9, PAGE_H = 279.4, MARGIN = 16, FOOT = PAGE_H - 36, COL = (PAGE_W - MARGIN * 2 - 8) / 2;
+      const pdfWorkerHost = new URL(new Function('return ({' + html.match(/workerUrl:\s*'([^']+)'/)[0] + '})')().workerUrl).host;
       const pdfRun = async ({ query = '', label = 'Test scenario', address = '123 Test St, St. Petersburg', noTtf = false, rename = false } = {}) => {
         const body = rename ? html.replace("name:'Chris Greenidge'", "name:'Pat Example'") : html;
         const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
@@ -524,6 +525,12 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body });
           const font = u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
           if (font && noTtf && font.endsWith('.ttf')) return route.fulfill({ status: 404, body: '' });
+          // a stand-in email service that says OK: since Dec 11, 2026 the PDF is made only after the email went out
+          if (u.pathname === '/send-scenario' && u.host === pdfWorkerHost) {
+            const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+            return route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers: cors, body: '' }
+              : { status: 200, headers: cors, contentType: 'application/json', body: '{"ok":true}' });
+          }
           return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
         });
         const p = await ctx.newPage();
@@ -591,7 +598,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           document.getElementById('save-label').value = label;
           document.getElementById('save-address').value = address;
           document.getElementById('btn-save-scenario').click();
-          await wait(400);
+          for (let i = 0; i < 40 && !log.saved; i++) await wait(100);   // the PDF comes ~1 s after the email service's OK
           const read = (id) => (document.getElementById(id) || {}).textContent || '';
           return { log, fontsEarly, gotFonts: !!window.b6PdfFonts, lender: JSON.parse(JSON.stringify(CONFIG.lender)),
             brand: ((document.querySelector('.client-banner-wrap > .b6-brand') || {}).textContent || '').trim(),
@@ -848,7 +855,9 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           // stand-ins for the PDF and QR libraries (the PDF itself is check 12's job)
           const order = [];   // what happened first: the email ('send') or the PDF ('pdf')
           const doc = new Proxy({}, { get: (t, k) => k === 'then' ? undefined : k === 'GState' ? function () {} : k === 'getTextWidth' ? () => 10
-            : k === 'getFontSize' ? () => 10 : k === 'splitTextToSize' ? (x) => [String(x)] : k === 'save' ? () => { order.push('pdf'); return doc; } : () => doc });
+            : k === 'getFontSize' ? () => 10 : k === 'splitTextToSize' ? (x) => [String(x)] : k === 'save' ? () => {
+              const c = document.getElementById('save-confirm');
+              order.push(c && c.style.display === 'block' ? 'pdf' : 'pdf-before-confirm'); return doc; } : () => doc });
           window.jspdf = { jsPDF: function () { return doc; } };
           let how = null;   // how the email was sent: kept alive? as what kind of text?
           const realFetch = window.fetch;
@@ -880,6 +889,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
             const c = document.getElementById('save-confirm'), e = document.getElementById('save-error');
             if ((c && c.style.display === 'block') || (e && e.style.display === 'block' && e.textContent.trim())) break;
           }
+          await wait(1600);   // since Dec 11, 2026 the PDF starts about 1 second after the email service's answer
           const c = document.getElementById('save-confirm');
           return { shown, err: read('save-error'), asked: window.b6Asked, order, how, confirmed: !!(c && c.style.display === 'block') };
         }, action || 'save');
@@ -904,19 +914,20 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         report(!problems.length, 'Save sends the email service the test page and the screen\'s tags: ' + what, problems.join('\n          '));
       }
 
-      // 13b. Punch #1 (Chris, Dec 7, 2026): Save asks for no human check, starts the email BEFORE the PDF, and sends it
-      //      kept alive, as plain text, so a PDF that takes over the page (iPhone Safari) can't stop it.
+      // 13b. Punch #1 (Chris, Dec 11, 2026; was Dec 7): Save asks for no human check, sends the email the normal way
+      //      (NOT kept alive: on iPhone Chrome a kept-alive send with the PDF at the same moment never got its answer),
+      //      as plain text, and makes the PDF only after the service said OK and "Check your email" shows.
       {
         const r = await sendRun(''), problems = [];
         if (!r.sent) problems.push('Save did not reach the (stand-in) email service');
         if (r.asked) problems.push(`Save asked for the human check (${r.asked} time(s)); it shouldn't since Dec 7`);
         if (r.sent && 'turnstileToken' in r.sent) problems.push('Save still sends a human-check token');
-        if (JSON.stringify(r.order) !== JSON.stringify(['send', 'pdf'])) problems.push(`the email must start before the PDF; what happened: ${JSON.stringify(r.order)}`);
-        if (!r.how || !r.how.keepalive) problems.push('the email is not marked keepalive (a PDF taking over the page could stop it)');
+        if (JSON.stringify(r.order) !== JSON.stringify(['send', 'pdf'])) problems.push(`the PDF must come after the email service's answer and "Check your email"; what happened: ${JSON.stringify(r.order)}`);
+        if (!r.how || r.how.keepalive) problems.push('the email must NOT be marked keepalive (iPhone Chrome loses the answer)');
         if (!r.how || !/^text\/plain/.test(r.how.type)) problems.push(`the email should go as plain text, went as ${JSON.stringify(r.how && r.how.type)}`);
         if (!r.confirmed) problems.push('"Check your email" was not shown after the service said OK');
         if (r.errors.length) problems.push('page error: ' + r.errors[0]);
-        report(!problems.length, 'Save sends first (no human check, kept alive, plain text), then the PDF', problems.join('\n          '));
+        report(!problems.length, 'Save sends (no human check, normal send, plain text), waits for the answer, then the PDF', problems.join('\n          '));
       }
 
       // 14. Save still goes out when the human check would fail (Dec 7, 2026); Share still uses the check, and when it

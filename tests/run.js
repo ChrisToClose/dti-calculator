@@ -21,8 +21,10 @@
      H. no-PDF fallback shows plain text (Q4)   I. outside scripts have SRI (Q8)
      J. client links (Q1): impossible values show the "link problem"
         screen (no payment), and real zeros stay zero
-     K. Save Scenario (Q7) sends the Turnstile token, and sends nothing
-        when the check can't load. Worker side: tests/worker.test.mjs
+     K. Save Scenario (v8.57.3): sends the email (normal send, no human check),
+        waits for the answer, shows "Check your email", then the PDF; a refusal,
+        no connection or no answer shows a message and makes no PDF. Share
+        still needs the human check. Worker side: tests/worker.test.mjs
      L. Realie fallback (C6): a public-record bill is guidance only; one tap
         uses it, one tap switches back; the 4 county lookups still auto-fill
      M. Q5: a county record that isn't an exact match asks "Is this the right
@@ -284,7 +286,7 @@ async function readScreen(page, pattern) {
     document.getElementById('save-label').value = 'x';
     document.getElementById('save-address').value = '1 Main St';
     document.getElementById('btn-save-scenario').click();
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 1600));   // since v8.57.3 the PDF starts about 1 s after the email service's answer
     return { opened: !!d, injected: !!(d && d.getElementById('inj')), hasText: !!(d && /Pinellas<b/.test(d.body.textContent)) };
   });
   if (!fb.opened || fb.injected || !fb.hasText) failures.push(`PDF fallback: ${JSON.stringify(fb)} (expected plain text, no HTML element)`);
@@ -331,52 +333,109 @@ async function readScreen(page, pattern) {
   await client.goto(BASE);
   if (await client.evaluate(() => !!document.getElementById('link-problem'))) failures.push('Q1: a normal link showed the "link problem" screen');
 
-  /* K. SAVE-FIRST (v8.57.2, Chris Dec 7, 2026; replaces the Nov 9 Q7 rule): Save Scenario sends the email the instant
-        it is tapped, BEFORE the PDF, with no human check (on iPhones the PDF took over the page or interrupted the check,
-        so no email went out). The send is kept alive (finishes if the PDF replaces the page) and goes as plain text (no
-        extra "may I?" request first). Share still needs the human check: if it can't load, Share sends nothing. */
-  await client.goto(BASE);
-  const k = await client.evaluate(async () => {
-    const sent = [], order = [];
-    window.fetch = async (u, o) => {
-      if (/send-scenario/.test(String(u))) order.push('send');
-      sent.push({ url: String(u), keepalive: !!(o && o.keepalive), type: String(((o && o.headers) || {})['Content-Type'] || ''), body: JSON.parse(o.body) });
-      return { ok: true, status: 200, json: async () => ({ ok: true }) };
-    };
-    window.open = () => { order.push('pdf'); return { document: document.implementation.createHTMLDocument('x'), print: () => {} }; };
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms || 300));
-    CONFIG.turnstileSiteKey = 'test-site-key';
-    tsLoadFailed = true;                       // the human check failed to load: Save must still go out
-    let asked = 0;
-    window.turnstile = { reset() {}, execute() { asked++; } };
-    document.getElementById('save-email').value = 'a@example.com';
-    document.getElementById('save-label').value = 'x';
-    document.getElementById('save-address').value = '1 Main St';
-    const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
-    b.click(); await wait();
-    const save = sent.filter((x) => /send-scenario/.test(x.url));
-    const out = { saves: save.length, order: order.slice(), asked, keepalive: save[0] && save[0].keepalive, type: save[0] && save[0].type,
-      token: save[0] ? ('turnstileToken' in save[0].body) : null, err: document.getElementById('save-error').style.display === 'block' ? document.getElementById('save-error').textContent : '',
-      confirmed: document.getElementById('save-confirm').style.display === 'block' };
-    // Share still needs the human check
-    let alerted = ''; window.alert = (m) => { alerted = String(m); };
-    const before = sent.length;
-    window.FORCE_SHORT_LINKS = true;   // on the test server Share would skip the link service (and its check) otherwise
-    document.getElementById('btn-share-scenario').click(); await wait();
-    window.FORCE_SHORT_LINKS = false;
-    out.shareSent = sent.length - before; out.shareMsg = alerted;
-    return out;
-  });
-  if (k.saves !== 1) failures.push(`SAVE-FIRST: Save Scenario must send even when the human check can't load (sent ${k.saves})`);
-  else {
-    if (JSON.stringify(k.order) !== JSON.stringify(['send', 'pdf'])) failures.push(`SAVE-FIRST: the email must start before the PDF (got ${JSON.stringify(k.order)})`);
-    if (k.asked) failures.push(`SAVE-FIRST: Save asked for the human check (${k.asked} time(s))`);
-    if (k.token) failures.push('SAVE-FIRST: Save still sends a human-check token');
-    if (!k.keepalive) failures.push('SAVE-FIRST: the Save request must be kept alive (keepalive), so a PDF that replaces the page can\'t stop it');
-    if (!/^text\/plain/.test(k.type || '')) failures.push(`SAVE-FIRST: the Save request should go as plain text, went as "${k.type}"`);
-    if (k.err || !k.confirmed) failures.push(`SAVE-FIRST: after the service said OK, "Check your email" should show and no error (${JSON.stringify({ err: k.err, confirmed: k.confirmed })})`);
+  /* K. SEND, THEN THE PDF (v8.57.3, Chris Dec 11, 2026; punch #1; replaces SAVE-FIRST v8.57.2 and the Nov 9 Q7 rule).
+        Save sends the email the normal way (NOT kept alive: on iPhone Chrome a kept-alive send with the PDF at the same
+        moment never got its answer), with no human check, as plain text. The PDF starts only AFTER the email service
+        said OK and "Check your email" shows (Chris's iPhone tests: a PDF 2-6 s after the answer opens in Safari and
+        Chrome). Email refused -> the service's own message, no PDF. Phone offline -> a plain-words message (not the
+        browser's "Load failed"), no PDF. No answer in time -> "Taking longer than usual", no PDF, and a late answer
+        changes nothing. Share still needs the human check. */
+  const NO_CONNECTION = 'We couldn’t reach the email service. Please check your internet connection and try again.';
+  const LIMIT_MSG = 'Save Scenario has reached its daily limit. Please try again tomorrow, or contact Chris directly.';
+  const saveCase = async (mode) => {
+    await client.goto(BASE);
+    return client.evaluate(async ({ mode, LIMIT_MSG }) => {
+      const sent = [], order = [];
+      let release = null, tAnswer = null, tPdf = null;
+      const answer = (res) => { order.push('answer'); tAnswer = Date.now(); return res; };
+      window.fetch = (u, o) => {
+        if (!/send-scenario/.test(String(u))) return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+        order.push('send');
+        sent.push({ keepalive: !!(o && o.keepalive), type: String(((o && o.headers) || {})['Content-Type'] || ''), body: JSON.parse(o.body) });
+        if (mode === 'offline') return new Promise((_, no) => setTimeout(() => { answer(); no(new TypeError('Load failed')); }, 200));
+        if (mode === 'slow') return new Promise((ok) => { release = () => ok(answer({ ok: true, status: 200, json: async () => ({ ok: true }) })); });
+        return new Promise((ok) => setTimeout(() => ok(answer(mode === 'refused'
+          ? { ok: false, status: 429, json: async () => ({ error: LIMIT_MSG }) }
+          : { ok: true, status: 200, json: async () => ({ ok: true }) })), 300));
+      };
+      // the PDF: with the PDF library absent the page opens its plain-text fallback, which marks when the PDF started
+      window.jspdf = undefined; window.jsPDF = undefined;
+      window.open = () => {
+        order.push(document.getElementById('save-confirm').style.display === 'block' ? 'pdf' : 'pdf-before-confirm');
+        tPdf = Date.now();
+        return { document: document.implementation.createHTMLDocument('x'), print: () => {} };
+      };
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      CONFIG.turnstileSiteKey = 'test-site-key';
+      tsLoadFailed = true;                       // the human check failed to load: Save must still go out
+      let asked = 0;
+      window.turnstile = { reset() {}, execute() { asked++; } };
+      if (mode === 'slow') CONFIG.saveWaitMs = 600;
+      document.getElementById('save-email').value = 'a@example.com';
+      document.getElementById('save-label').value = 'x';
+      document.getElementById('save-address').value = '1 Main St';
+      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
+      const snap = () => ({
+        err: document.getElementById('save-error').style.display === 'block' ? document.getElementById('save-error').textContent : '',
+        confirmed: document.getElementById('save-confirm').style.display === 'block',
+        btnReady: !b.disabled && b.style.display !== 'none' && /Save Scenario/.test(b.textContent),
+        order: order.slice(),
+      });
+      b.click();
+      await wait(mode === 'slow' ? 1000 : 2200);
+      const out = Object.assign({ mode, saves: sent.length, asked, keepalive: sent[0] && sent[0].keepalive, type: sent[0] && sent[0].type,
+        token: sent[0] ? ('turnstileToken' in sent[0].body) : null, pdfAfterAnswerMs: tPdf && tAnswer ? tPdf - tAnswer : null }, snap());
+      if (mode === 'slow') { if (release) release(); await wait(2000); out.late = snap(); }
+      return out;
+    }, { mode, LIMIT_MSG });
+  };
+  const K = (m) => failures.push('SAVE: ' + m);
+  {
+    const r = await saveCase('ok');
+    if (r.saves !== 1) K(`Save Scenario must send once, even when the human check can't load (sent ${r.saves})`);
+    else {
+      if (JSON.stringify(r.order) !== JSON.stringify(['send', 'answer', 'pdf'])) K(`the PDF must start only after the email service answered and "Check your email" shows; what happened: ${JSON.stringify(r.order)}`);
+      else if (r.pdfAfterAnswerMs < 500 || r.pdfAfterAnswerMs > 3000) K(`the PDF should start about 1 second after the answer, started after ${r.pdfAfterAnswerMs} ms`);
+      if (r.asked) K(`Save asked for the human check (${r.asked} time(s))`);
+      if (r.token) K('Save still sends a human-check token');
+      if (r.keepalive) K('the Save request must NOT be kept alive (keepalive): on iPhone Chrome its answer never arrives when the PDF starts');
+      if (!/^text\/plain/.test(r.type || '')) K(`the Save request should go as plain text, went as "${r.type}"`);
+      if (r.err || !r.confirmed) K(`after the service said OK, "Check your email" should show and no error (${JSON.stringify({ err: r.err, confirmed: r.confirmed })})`);
+    }
   }
-  if (k.shareSent !== 0 || !/security check/.test(k.shareMsg)) failures.push(`Share must still need the human check: when it can't load, nothing is sent and it says so (sent ${k.shareSent}, message "${k.shareMsg}")`);
+  {
+    const r = await saveCase('refused');
+    if (r.order.some((x) => /pdf/.test(x))) K(`the email service refused the email (daily limit): no PDF should be made; what happened: ${JSON.stringify(r.order)}`);
+    if (r.err !== LIMIT_MSG) K(`the email service's own message must show when it refuses: showed ${JSON.stringify(r.err)}`);
+    if (r.confirmed || !r.btnReady) K(`after a refusal: no "Check your email", and the Save button ready again (${JSON.stringify({ confirmed: r.confirmed, btnReady: r.btnReady })})`);
+  }
+  {
+    const r = await saveCase('offline');
+    if (r.order.some((x) => /pdf/.test(x))) K(`the phone couldn't reach the email service: no PDF should be made; what happened: ${JSON.stringify(r.order)}`);
+    if (r.err !== NO_CONNECTION) K(`offline, the client should read "${NO_CONNECTION}", read ${JSON.stringify(r.err)} (iPhones' own wording is "Load failed")`);
+    if (r.confirmed || !r.btnReady) K(`offline: no "Check your email", and the Save button ready again (${JSON.stringify({ confirmed: r.confirmed, btnReady: r.btnReady })})`);
+  }
+  {
+    const r = await saveCase('slow');
+    if (!/^Taking longer than usual\. Check your email in a minute; if nothing arrives, tap Save again\.$/.test(r.err)) K(`no answer in time: the client should be told it's taking longer than usual, read ${JSON.stringify(r.err)}`);
+    if (r.order.some((x) => /pdf/.test(x)) || r.confirmed || !r.btnReady) K(`no answer in time: no PDF, no "Check your email", Save button ready again (${JSON.stringify(r)})`);
+    if (!r.late || r.late.order.some((x) => /pdf/.test(x)) || r.late.confirmed || r.late.err !== r.err) K(`an answer that comes after the wait must change nothing (no PDF): ${JSON.stringify(r.late)}`);
+  }
+  // Share still needs the human check
+  await client.goto(BASE);
+  const kShare = await client.evaluate(async () => {
+    const sent = [];
+    window.fetch = async (u, o) => { sent.push(String(u)); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+    CONFIG.turnstileSiteKey = 'test-site-key';
+    tsLoadFailed = true;
+    window.turnstile = { reset() {}, execute() {} };
+    let alerted = ''; window.alert = (m) => { alerted = String(m); };
+    window.FORCE_SHORT_LINKS = true;   // on the test server Share would skip the link service (and its check) otherwise
+    document.getElementById('btn-share-scenario').click(); await new Promise((r) => setTimeout(r, 300));
+    window.FORCE_SHORT_LINKS = false;
+    return { shareSent: sent.length, shareMsg: alerted };
+  });
+  if (kShare.shareSent !== 0 || !/security check/.test(kShare.shareMsg)) failures.push(`Share must still need the human check: when it can't load, nothing is sent and it says so (sent ${kShare.shareSent}, message "${kShare.shareMsg}")`);
 
   /* L. Realie fallback (C6): owner's bill is guidance only; "use it" needs a confirm; county lookups unchanged */
   await client.goto(BASE);
@@ -1560,7 +1619,7 @@ async function readScreen(page, pattern) {
       const fakeDoc = new Proxy({}, { get: (t, k) => k === 'internal' ? { pageSize: { getWidth: () => 215.9, getHeight: () => 279.4, width: 215.9, height: 279.4 }, getNumberOfPages: () => 1 } : k === 'splitTextToSize' ? (x) => [String(x)] : (k === 'getTextWidth' || k === 'getStringUnitWidth') ? () => 10 : k === 'getNumberOfPages' ? () => 1 : k === 'then' ? undefined : () => fakeDoc });
       window.jspdf = { jsPDF: function () { return fakeDoc; } };
       document.getElementById('save-email').value = 'a@example.com'; document.getElementById('save-label').value = 'x'; document.getElementById('save-address').value = '1 Main St';
-      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = ''; b.click(); await wait(800);
+      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = ''; b.click(); await wait(1800);   // PDF ~1 s after the answer (v8.57.3)
       return { share: shared && shared.url, qr };
     });
     const before = await readScreen(pg, SCREEN);

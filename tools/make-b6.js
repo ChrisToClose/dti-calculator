@@ -329,9 +329,10 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
 
 // 2d. What Save Scenario sends the email service (Dec 6, 2026): the screen's EST / ACTUAL / QUOTED tags (read at the tap,
 //     like the PDF's) and page: 'b6', so the "Reopen your scenario" button in the email opens this test page and the
-//     service can use the test email design. (Since v8.57.2 the page itself sends first, before the PDF: see SAVE-FIRST.)
+//     service can use the test email design. (Since v8.57.3 the page sends, waits for the answer, then makes the PDF:
+//     see SEND, THEN THE PDF in the page.)
 {
-  const send = "    var saveSend = fetch(CONFIG.workerUrl + '/send-scenario', {\n";
+  const send = "    var NO_CONNECTION_MSG = ";
   once(out, send);
   out = out.replace(send, () => '    var b6Email = b6EmailParams(templateParams);\n' + send);
   const body = "body: JSON.stringify({ params: templateParams, from: window.CLIENT_LINK_ID || '', linkId: saveLinkId, linkParams: saveLinkParams })";
