@@ -93,7 +93,7 @@ const baseEnv = () => ({ GOOGLE_PLACES_KEY: 'gk', REALIE_API_KEY: 'rk', LOOKUP_K
   const r = await send(env, params('a@example.com'), 'tok');
   check('valid send accepted', r.status === 200 && r.body.ok, JSON.stringify(r));
   check('valid send reaches EmailJS', emailsSent === 1);
-  check('send is counted (recipient, site, duplicate, link)', env.EMAIL_LIMITS_KV.m.size === 4, 'keys: ' + [...env.EMAIL_LIMITS_KV.m.keys()].join(','));
+  check('send is counted (recipient, site day, site month, duplicate, link)', env.EMAIL_LIMITS_KV.m.size === 5, 'keys: ' + [...env.EMAIL_LIMITS_KV.m.keys()].join(','));
   check('recipient address is not stored in plain text', ![...env.EMAIL_LIMITS_KV.m.keys(), ...env.EMAIL_LIMITS_KV.m.values()].some((x) => String(x).includes('a@example.com')));
 }
 /* 2. A bad Turnstile token is refused, nothing sent */
@@ -119,12 +119,13 @@ const baseEnv = () => ({ GOOGLE_PLACES_KEY: 'gk', REALIE_API_KEY: 'rk', LOOKUP_K
   const r = await send(env, params('d@example.com'), 'tok');
   check('no limit storage = refuse', r.status === 503 && emailsSent === 0, JSON.stringify(r));
 }
-/* 5. 5 per hour per recipient */
+/* 5. 10 per hour per recipient (Chris, Dec 11, 2026: raised from 5) */
 {
+  check('per-recipient hourly limit: set to 10', /perRecipientPerHour: 10,/.test(src));
   const env = baseEnv(); emailsSent = 0;
   const results = [];
-  for (let i = 0; i < 6; i++) results.push((await send(env, params('e@example.com'), 'tok')).status);
-  check('5 per hour allowed, 6th refused', results.slice(0, 5).every((s) => s === 200) && results[5] === 429 && emailsSent === 5, results.join(','));
+  for (let i = 0; i < 11; i++) results.push((await send(env, params('e@example.com'), 'tok')).status);
+  check('10 per hour allowed, 11th refused', results.slice(0, 10).every((s) => s === 200) && results[10] === 429 && emailsSent === 10, results.join(','));
   const other = await send(env, params('f@example.com'), 'tok');
   check('another recipient is not blocked', other.status === 200);
 }
@@ -143,18 +144,43 @@ const baseEnv = () => ({ GOOGLE_PLACES_KEY: 'gk', REALIE_API_KEY: 'rk', LOOKUP_K
   const r2 = await send(env, params('g@example.com'), 'tok');
   check('15th in 24 hours allowed', r2.status === 200, JSON.stringify(r2));
 }
-/* 7. 20 per day site-wide (Chris, Dec 7, 2026: lowered from 50) */
+/* 7. 30 per day site-wide (Chris: 50 → 20 on Dec 7, → 30 on Dec 11, 2026) */
 {
-  check('site cap: set to 20 emails a day', /sitePerDay: 20,/.test(src));
+  check('site cap: set to 30 emails a day', /sitePerDay: 30,/.test(src));
   const env = baseEnv(); emailsSent = 0;
   await send(env, params('h@example.com'), 'tok');
   const siteKey = [...env.EMAIL_LIMITS_KV.m.keys()].find((k) => k.startsWith('site:'));
-  env.EMAIL_LIMITS_KV.m.set(siteKey, '19');
+  env.EMAIL_LIMITS_KV.m.set(siteKey, '29');
   emailsSent = 0;
   const r1 = await send(env, params('i@example.com'), 'tok');
-  check('20th email of the day site-wide goes out', r1.status === 200 && emailsSent === 1, JSON.stringify(r1));
+  check('30th email of the day site-wide goes out', r1.status === 200 && emailsSent === 1, JSON.stringify(r1));
   const r = await send(env, params('i2@example.com'), 'tok');
-  check('21st email of the day site-wide refused', r.status === 429 && emailsSent === 1 && /daily limit/.test(r.body.error || ''), JSON.stringify(r));
+  check('31st email of the day site-wide refused', r.status === 429 && emailsSent === 1 && /daily limit/.test(r.body.error || ''), JSON.stringify(r));
+}
+/* 7b. 190 per calendar month site-wide (Chris, Dec 11, 2026): EmailJS's free plan has 200 a month */
+{
+  check('monthly cap: set to 190 emails a month', /sitePerMonth: 190,/.test(src));
+  const env = baseEnv(); emailsSent = 0;
+  const month = 'month:' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).slice(0, 7);
+  await send(env, params('m0@example.com'), 'tok');
+  check('each sent email is counted for the month (Eastern calendar month)', env.EMAIL_LIMITS_KV.m.get(month) === '1', JSON.stringify([...env.EMAIL_LIMITS_KV.m.keys()]));
+  check('the month count is kept past the end of the month (40 days)', env.EMAIL_LIMITS_KV.ttl.get(month) === 3456000, 'ttl: ' + env.EMAIL_LIMITS_KV.ttl.get(month));
+  env.EMAIL_LIMITS_KV.m.set(month, '189');
+  emailsSent = 0;
+  const r1 = await send(env, params('m1@example.com'), 'tok');
+  check('190th email of the month goes out', r1.status === 200 && emailsSent === 1 && env.EMAIL_LIMITS_KV.m.get(month) === '190', JSON.stringify(r1));
+  const r = await send(env, params('m2@example.com'), 'tok');
+  check('191st email of the month refused with its own message, nothing sent, nothing counted',
+    r.status === 429 && emailsSent === 1 && /limit for this month/.test(r.body.error || '') && env.EMAIL_LIMITS_KV.m.get(month) === '190', JSON.stringify(r));
+  check('the monthly message tells the client to contact the lender directly', /contact Chris directly\.$/.test(r.body.error || ''), r.body.error);
+  // a send refused by the DAILY cap must not use up the month
+  const env2 = baseEnv(); emailsSent = 0;
+  await send(env2, params('m3@example.com'), 'tok');
+  const day2 = [...env2.EMAIL_LIMITS_KV.m.keys()].find((k) => k.startsWith('site:'));
+  env2.EMAIL_LIMITS_KV.m.set(day2, '30');
+  const before = env2.EMAIL_LIMITS_KV.m.get(month);
+  await send(env2, params('m4@example.com'), 'tok');
+  check('a send refused by the daily cap is not counted for the month', env2.EMAIL_LIMITS_KV.m.get(month) === before);
 }
 /* 8. Exact duplicate within a minute is ignored (reported OK, sent once) */
 {
@@ -717,4 +743,4 @@ if (failures.length) {
   failures.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
 }
-console.log('\nWORKER TESTS PASSED — Save Scenario: no human check needed (a bad one refused; Share still needs it), 5/hour + 15/day per recipient, 5 addresses/day per link, 20/day site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
+console.log('\nWORKER TESTS PASSED — Save Scenario: no human check needed (a bad one refused; Share still needs it), 10/hour + 15/day per recipient, 5 addresses/day per link, 30/day + 190/month site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');

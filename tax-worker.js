@@ -41,9 +41,13 @@ const EMAILJS_SETTINGS = {
 // Save Scenario abuse limits (Q7, Chris decided Nov 9, 2026 — decision D3 Option A).
 // D3 Option B ("only people with a link Chris made") is added below: see LINK_REQUIRED.
 const EMAIL_LIMITS = {
-  perRecipientPerHour: 5,   // same recipient address, rolling 60 minutes
+  perRecipientPerHour: 10,  // same recipient address, rolling 60 minutes. Chris, Dec 11, 2026: raised from 5
   perRecipientPerDay: 15,   // same recipient address, rolling 24 hours
-  sitePerDay: 20,           // whole site, per calendar day (Eastern time). Chris, Dec 7, 2026: lowered from 50
+  sitePerDay: 30,           // whole site, per calendar day (Eastern time). Chris: 50 → 20 on Dec 7, → 30 on Dec 11, 2026
+  // Chris, Dec 11, 2026: whole site, per calendar month (Eastern time). EmailJS's free plan allows 200 emails a
+  // month; stopping at 190 means the plan never runs out by surprise (and leaves room for test sends). Each Save
+  // is one EmailJS email (the copy to Chris rides on it). Raise this if the EmailJS plan is upgraded.
+  sitePerMonth: 190,
   duplicateWindowSec: 60,   // the exact same email again within this window is ignored
   // Chris, Dec 6, 2026: each of his client links (with every link made from it) can email at most this
   // many DIFFERENT addresses per calendar day (Eastern time). A client can save as many scenarios as they
@@ -56,7 +60,7 @@ const EMAIL_LIMITS = {
 // History: switched on Nov 9, 2026 (v8.30.8). Switched OFF Dec 7, 2026 (Chris): on iPhones the
 // automatic PDF took over the page (Safari) or interrupted the check (Chrome, code 300030) while
 // Save waited for it, so the email never went out. Save is protected instead by: a link Chris made
-// (LINK_REQUIRED), 5 addresses a day per link, 20 a day site-wide, the per-recipient and per-device
+// (LINK_REQUIRED), 5 addresses a day per link, 30 a day and 190 a month site-wide, the per-recipient and per-device
 // limits, the duplicate block, and a copy of every Save to Chris. Emergency: set back to true.
 const TURNSTILE_REQUIRED = false;
 const TURNSTILE_HOSTNAMES = ['christoclose.github.io', 'calc.christoclose.com'];
@@ -442,6 +446,7 @@ async function handleSendScenario(request, env, json) {
   const rcptHash = (await sha256Hex(params.to_email.toLowerCase())).slice(0, 32);
   const rcptKey = 'rcpt:' + rcptHash;
   const dayKey = 'site:' + easternDate(now);
+  const monthKey = 'month:' + easternDate(now).slice(0, 7);   // e.g. month:2026-12
   const dupKey = 'dup:' + (await sha256Hex(JSON.stringify(params))).slice(0, 32);
   // Per-link address cap: counted on the lender's link the send traces back to (its "root"), so links a
   // client makes from it share the same allowance. Only scrambled addresses are kept. No root (only while
@@ -450,10 +455,10 @@ async function handleSendScenario(request, env, json) {
     ? 'linkto:' + (await sha256Hex('linkto:' + linkCheck.trust.rootId)).slice(0, 32) + ':' + easternDate(now)
     : null;
   const rcptTag = rcptHash.slice(0, 16);
-  let sends, siteCount, dup, linkAddrs;
+  let sends, siteCount, dup, linkAddrs, monthCount;
   try {
-    [sends, siteCount, dup, linkAddrs] = await Promise.all([kv.get(rcptKey, 'json'), kv.get(dayKey), kv.get(dupKey),
-      linkKey ? kv.get(linkKey, 'json') : null]);
+    [sends, siteCount, dup, linkAddrs, monthCount] = await Promise.all([kv.get(rcptKey, 'json'), kv.get(dayKey), kv.get(dupKey),
+      linkKey ? kv.get(linkKey, 'json') : null, kv.get(monthKey)]);
   } catch (e) {
     console.error('Limit storage read failed:', e && e.message);
     return json({ error: 'Email is not available right now. Please contact Chris directly.' }, 503);
@@ -461,6 +466,7 @@ async function handleSendScenario(request, env, json) {
   if (dup) return json({ ok: true, duplicate: true }, 200);   // same email just sent — don't send twice
   sends = (Array.isArray(sends) ? sends : []).filter((t) => typeof t === 'number' && now - t < 86400000);
   siteCount = parseInt(siteCount, 10) || 0;
+  monthCount = parseInt(monthCount, 10) || 0;
   if (sends.filter((t) => now - t < 3600000).length >= EMAIL_LIMITS.perRecipientPerHour) {
     return json({ error: 'This email address has received ' + EMAIL_LIMITS.perRecipientPerHour + ' saved scenarios in the last hour. Please try again a little later, or contact Chris directly.' }, 429);
   }
@@ -477,6 +483,10 @@ async function handleSendScenario(request, env, json) {
   if (siteCount >= EMAIL_LIMITS.sitePerDay) {
     console.warn('Site-wide daily email cap reached:', siteCount);
     return json({ error: 'Save Scenario has reached its daily limit. Please try again tomorrow, or contact Chris directly.' }, 429);
+  }
+  if (monthCount >= EMAIL_LIMITS.sitePerMonth) {
+    console.warn('Site-wide monthly email cap reached:', monthCount);
+    return json({ error: 'Save Scenario has reached its limit for this month. Please contact ' + LENDER.name.split(' ')[0] + ' directly.' }, 429);
   }
 
   // Set by the Worker only — the browser can't change who gets copied
@@ -517,6 +527,7 @@ async function handleSendScenario(request, env, json) {
     await Promise.all([
       kv.put(rcptKey, JSON.stringify(sends.concat(now)), { expirationTtl: 90000 }),
       kv.put(dayKey, String(siteCount + 1), { expirationTtl: 172800 }),
+      kv.put(monthKey, String(monthCount + 1), { expirationTtl: 3456000 }),   // 40 days: outlives the month
       kv.put(dupKey, '1', { expirationTtl: Math.max(60, EMAIL_LIMITS.duplicateWindowSec) }),
       newLinkAddress ? kv.put(linkKey, JSON.stringify(linkAddrs.concat(rcptTag)), { expirationTtl: 172800 }) : null,
     ]);
