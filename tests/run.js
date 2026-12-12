@@ -1399,6 +1399,19 @@ async function readScreen(page, pattern) {
       else if (d.length > 160) failures.push(`Search: the description is ${d.length} characters; search engines cut it after about 160`);
       else if (d !== og) failures.push(`Search: the description should match the text-preview description ("${og}"), is "${d}"`);
     }
+    /* V1. Launch checklist #10 (Dec 12, 2026): every slider has a name a screen reader can read, and every help guide
+          picture says what it shows (no empty alt) */
+    {
+      const unnamed = [...html.matchAll(/<input\b[^>]*type="range"[^>]*>/g)].map((m) => m[0])
+        .filter((t) => !/aria-label="[^"]*\S[^"]*"/.test(t) && !new RegExp('for="' + ((t.match(/id="([^"]+)"/) || [])[1] || '#') + '"').test(html));
+      if (unnamed.length) failures.push(`Accessibility: ${unnamed.length} slider(s) have no name for screen readers: ${unnamed.map((t) => (t.match(/id="([^"]+)"/) || [])[1]).join(', ')}`);
+      if (/<img\b[^>]*alt=""/.test(html) || /alt=""/.test(html)) failures.push('Accessibility: a picture has an empty description (alt="")');
+      const sizes = (html.match(/var HELP_IMG_SIZE = (\{[^}]*\})/) || [])[1];
+      const alts = (html.match(/var HELP_IMG_ALT = \{([\s\S]*?)\};/) || [])[1] || '';
+      const used = [...html.matchAll(/img2?:'([^']+\.jpg)'/g)].map((m) => m[1]);
+      const noAlt = used.filter((f) => !new RegExp("'" + f.replace('.', '\\.') + "':\\s*'[^']{10,}'").test(alts));
+      if (!sizes || noAlt.length) failures.push(`Accessibility: help guide picture(s) without a description: ${noAlt.join(', ') || '(no list)'}`);
+    }
     /* V. SEC2: other sites never learn which page (and numbers) a visitor came from */
     if (!/<meta name="referrer" content="(same-origin|no-referrer)">/.test(html)) failures.push('Security: the page must tell browsers not to pass its address (with client numbers) to other sites — referrer rule missing');
     /* SEC3: every link that opens a new tab can't control or learn about this page */
