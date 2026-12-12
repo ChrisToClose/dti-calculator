@@ -1391,6 +1391,20 @@ async function readScreen(page, pattern) {
     const html = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
     const outside = html.match(/https?:\/\/[^"'\s)]*(fonts\.googleapis|fonts\.gstatic|typekit|use\.fontawesome|fonts\.bunny|fontshare|cloud\.typography|fast\.fonts)[^"'\s)]*/gi) || [];
     if (outside.length) failures.push(`Fonts: still loading from an outside server — ${[...new Set(outside)].join(', ')}`);
+    /* V00. Launch checklist #15 (Dec 12, 2026): the site's own "page not found" page exists, is kept out of search
+           results, carries the lender's NMLS / Equal Housing line, and loads nothing from other sites */
+    {
+      const nfPath = path.join(__dirname, '..', '404.html');
+      if (!fs.existsSync(nfPath)) failures.push('Page not found: 404.html is missing, so wrong addresses show GitHub\'s own error page');
+      else {
+        const nf = fs.readFileSync(nfPath, 'utf8');
+        if (!/<meta name="robots" content="noindex">/.test(nf)) failures.push('Page not found: 404.html must tell search engines not to list it (noindex)');
+        if (!/NMLS# \d+/.test(nf) || !/Equal Housing Opportunity/.test(nf)) failures.push('Page not found: 404.html must show the NMLS number and Equal Housing Opportunity');
+        const outside = [...nf.matchAll(/(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https:\/\/christoclose\.com\/?$/.test(u));
+        if (outside.length) failures.push(`Page not found: 404.html loads or links to outside addresses: ${outside.join(', ')}`);
+        if (!/tel:\d{10}/.test(nf) || !/mailto:/.test(nf)) failures.push('Page not found: 404.html must offer Call and Email buttons');
+      }
+    }
     /* V0. Launch checklist #6 (Dec 12, 2026): a search description, the same words as the text preview, at most 160 characters */
     {
       const d = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];
