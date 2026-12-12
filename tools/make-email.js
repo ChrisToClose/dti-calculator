@@ -34,6 +34,9 @@
      this way (Chris's phone showed the sky-blue brand letters turning peach, punch 5).
    - The brand line (Chris, Dec 12, 2026: "White in Gmail"): in Gmail only, light and dark, its words are
      all white. Other mail apps keep the sky-blue letters. Comes from the same style block.
+   - The "Reopen your scenario" button (Chris, Dec 12, 2026: "keep it navy", punch 6): only in Gmail, the
+     same style block paints it navy and wraps its words in the same two blend layers as the header. If the
+     block is dropped, the button gets Gmail's usual recoloring (pale, dark words) and stays readable.
 
    A blank is a name inside double curly braces. Three kinds are used, all understood by EmailJS:
      plain blank            the value, made safe for a web page
@@ -237,7 +240,7 @@ u + .body .gmail-white { color: #FFFFFF !important; }
 
   <!-- REOPEN YOUR SCENARIO (only when the link was saved) -->
   <tr><td align="center" style="padding:0 22px;font-family:${FONT};">${only('reopen_url', `
-    <div style="padding-top:18px;"><a href="${blank('reopen_url')}" style="display:inline-block;background-color:${INK};color:#FFFFFF;font-family:${FONT};font-size:15px;line-height:1.2;font-weight:bold;text-decoration:none;padding:13px 30px;border-radius:999px;">Reopen your scenario</a></div>
+    <div style="padding-top:18px;"><a class="gmail-navy" href="${blank('reopen_url')}" style="display:inline-block;background-color:${INK};color:#FFFFFF;font-family:${FONT};font-size:15px;line-height:1.2;font-weight:bold;text-decoration:none;padding:13px 30px;border-radius:999px;"><span class="gmail-screen" style="display:inline-block;"><span class="gmail-difference" style="display:inline-block;">Reopen your scenario</span></span></a></div>
     ${only('link_until', `<div style="font-size:11px;line-height:1.5;color:${FAINT};padding-top:7px;">Link works until ${blank('link_until')}</div>`)}
   `)}</td></tr>
 

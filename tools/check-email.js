@@ -26,7 +26,9 @@
       - if the small style block is dropped on the way, the header falls back to Gmail's recoloring and
         its words stay readable (the navy and the word fix come from that one block on purpose);
       - the brand line is all white in Gmail, light and dark, and keeps its sky-blue letters elsewhere
-        (punch 5, Dec 12, 2026: real Gmail turned the sky letters peach).
+        (punch 5, Dec 12, 2026: real Gmail turned the sky letters peach);
+      - the "Reopen your scenario" button stays navy with white words, and stays readable if the style
+        block is lost (punch 6, Dec 12, 2026: real Gmail turned it pale lavender).
       The real Gmail app is confirmed on Chris's phone before this design goes live (step 3).
 
    To prove a check catches a problem, point it at a broken copy:
@@ -342,6 +344,11 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
       const fb = (r) => r.label + ': ' + r.skyPx + ' sky-blue pixels, brightest letters ' + r.brandWords.join(',');
       report(light.skyPx > 20, 'other mail apps: the brand line keeps its sky-blue letters', fb(light));
       report([gLight, dark].every((r) => r.skyPx === 0 && lum(r.brandWords) > 0.75), 'Gmail, light and dark: the brand line is all white', fb(gLight) + ' | ' + fb(dark));
+      // punch 6: the Reopen button
+      const fr = (r) => r.label + ': ' + (r.reopen ? 'button ' + r.reopen.bg.join(',') + ', words ' + r.reopen.words.join(',') + ', contrast ' + r.reopen.ratio.toFixed(1) + ':1' : 'no button');
+      report(!!light.reopen && near(light.reopen.bg, NAVY, 12) && light.reopen.ratio >= 7, 'as written: the Reopen button is navy with white words', fr(light));
+      report(!!dark.reopen && near(dark.reopen.bg, NAVY, 12) && lum(dark.reopen.words) > 0.75 && dark.reopen.ratio >= 7, 'Gmail dark mode: the Reopen button stays navy with white words', fr(dark));
+      report(!!dropped.reopen && dropped.reopen.ratio >= 4.5, 'Gmail dark mode with the style block lost: the Reopen button stays readable', fr(dropped));
     }
   } finally {
     await browser.close();
