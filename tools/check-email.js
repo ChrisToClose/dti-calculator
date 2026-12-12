@@ -24,7 +24,9 @@
       - the DTI bar keeps its true green, yellow and red;
       - the header stays navy with white words (Chris chose "try to keep it navy");
       - if the small style block is dropped on the way, the header falls back to Gmail's recoloring and
-        its words stay readable (the navy and the word fix come from that one block on purpose).
+        its words stay readable (the navy and the word fix come from that one block on purpose);
+      - the brand line is all white in Gmail, light and dark, and keeps its sky-blue letters elsewhere
+        (punch 5, Dec 12, 2026: real Gmail turned the sky letters peach).
       The real Gmail app is confirmed on Chris's phone before this design goes live (step 3).
 
    To prove a check catches a problem, point it at a broken copy:
@@ -177,11 +179,13 @@ function gmailDark(html, dropStyle) {
   h = h.replace(/(background-color|background|color)\s*:\s*(#[0-9a-fA-F]{6})\b/g, (m, k, c) => k + ':' + flip(c));
   return h.replace(/bgcolor="(#[0-9a-fA-F]{6})"/g, (m, c) => 'bgcolor="' + flip(c) + '"');
 }
+// Gmail with its wrapper but no recoloring (Gmail in light mode)
+const gmailLight = (html) => html.replace(/<body class="body"([^>]*)>/, '<body><u></u><div class="body"$1>').replace('</body>', '</div></body>');
 const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const near = (a, b, tol) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= tol;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb('#F5B041')], ['red', rgb('#E74C3C')]];
+const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb('#F5B041')], ['red', rgb('#E74C3C')]];
 
 (async () => {
   const tpl = fs.readFileSync(EMAIL_FILE, 'utf8');
@@ -287,7 +291,10 @@ const NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb(
           const title = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Housing Payment Calculator');
           const head = title && title.closest('td[bgcolor]');
           const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
-          return { title: title && box(title), head: head && box(head), bar: [...document.querySelectorAll('td[height="10"]')].map(box) };
+          const brand = head && head.querySelector('div[style*="font-size:13px"]');
+          const reopen = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Reopen your scenario');
+          return { title: title && box(title), head: head && box(head), bar: [...document.querySelectorAll('td[height="10"]')].map(box),
+            brand: brand && box(brand), reopen: reopen && box(reopen) };
         });
         const shot = async (clip) => {
           const png = await page.screenshot({ clip: { x: Math.round(clip.x), y: Math.round(clip.y), width: Math.max(1, Math.round(clip.width)), height: Math.max(1, Math.round(clip.height)) } });
@@ -305,8 +312,21 @@ const NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb(
         const words = titlePx.reduce((best, p) => (contrast(p, head) > contrast(best, head) ? p : best), head);
         const bar = [];
         for (const b of boxes.bar) bar.push((await shot({ x: b.x + b.width / 2 - 1, y: b.y + b.height / 2 - 1, width: 2, height: 2 }))[0]);
+        // the brand line: how many of its pixels are sky blue, and its brightest letters
+        const brandPx = boxes.brand ? await shot(boxes.brand) : [];
+        const skyPx = brandPx.filter((p) => near(p, SKY, 40)).length;
+        const brandWords = brandPx.reduce((best, p) => (contrast(p, head) > contrast(best, head) ? p : best), head);
+        // the Reopen button: its color just inside the left end, and its words
+        let reopen = null;
+        if (boxes.reopen) {
+          const r = boxes.reopen;
+          const bg = (await shot({ x: r.x + 10, y: r.y + r.height / 2 - 1, width: 2, height: 2 }))[0];
+          const txt = await shot({ x: r.x + 30, y: r.y + 4, width: Math.max(1, r.width - 60), height: Math.max(1, r.height - 8) });
+          const w = txt.reduce((best, p) => (contrast(p, bg) > contrast(best, bg) ? p : best), bg);
+          reopen = { bg, words: w, ratio: contrast(bg, w) };
+        }
         await page.close();
-        return { label, head, words, ratio: contrast(head, words), bar };
+        return { label, head, words, ratio: contrast(head, words), bar, skyPx, brandWords, reopen };
       };
       const light = await look(html, 'as written');
       const dark = await look(gmailDark(html, false), 'Gmail dark');
@@ -317,6 +337,11 @@ const NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE60')], ['yellow', rgb(
       report(barOk(light) && barOk(dark), 'Gmail dark mode: the DTI bar keeps its true green, yellow and red', fmt(dark));
       report(near(dark.head, NAVY, 12) && dark.ratio >= 7 && lum(dark.words) > 0.75, 'Gmail dark mode: the header stays navy with white words', fmt(dark));
       report(dropped.ratio >= 4.5, 'Gmail dark mode with the style block lost: the header\'s words stay readable', fmt(dropped));
+      // punch 5: the brand line
+      const gLight = await look(gmailLight(html), 'Gmail light');
+      const fb = (r) => r.label + ': ' + r.skyPx + ' sky-blue pixels, brightest letters ' + r.brandWords.join(',');
+      report(light.skyPx > 20, 'other mail apps: the brand line keeps its sky-blue letters', fb(light));
+      report([gLight, dark].every((r) => r.skyPx === 0 && lum(r.brandWords) > 0.75), 'Gmail, light and dark: the brand line is all white', fb(gLight) + ' | ' + fb(dark));
     }
   } finally {
     await browser.close();

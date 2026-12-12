@@ -30,8 +30,10 @@
      header navy the same way and wraps its words in two blend layers that undo Gmail's recoloring of
      white words. Both come from that one style block, so if a mail app or EmailJS drops it, the header
      simply gets the same recoloring as the rest of the email and stays readable. The photo sits outside
-     the blend layers (they would recolor it). Light-blue letters may come out another tint in Gmail's dark
-     mode; white words stay white. To be confirmed on a real phone before this design goes live.
+     the blend layers (they would recolor it). White words stay white; colored words can't be protected
+     this way (Chris's phone showed the sky-blue brand letters turning peach, punch 5).
+   - The brand line (Chris, Dec 12, 2026: "White in Gmail"): in Gmail only, light and dark, its words are
+     all white. Other mail apps keep the sky-blue letters. Comes from the same style block.
 
    A blank is a name inside double curly braces. Three kinds are used, all understood by EmailJS:
      plain blank            the value, made safe for a web page
@@ -161,6 +163,8 @@ function build() {
 u + .body .gmail-navy { background-image: linear-gradient(${INK}, ${INK}); }
 u + .body .gmail-screen { background: #000000; mix-blend-mode: screen; }
 u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
+/* Gmail only: the brand line all white (Gmail turns colored words a wrong tint in dark mode). */
+u + .body .gmail-white { color: #FFFFFF !important; }
 </style>
 </head>
 <body class="body" style="margin:0;padding:0;background-color:${GROUND};">
@@ -177,7 +181,7 @@ u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
       </td>
       <td valign="middle" style="font-family:${FONT};">
         <div class="gmail-screen"><div class="gmail-difference">
-        <div style="font-size:13px;line-height:1.3;font-weight:bold;color:${SKY};">${blank('brand_start')}<span style="color:#FFFFFF;">${blank('brand_mid')}</span>${blank('brand_end')}</div>
+        <div class="gmail-white" style="font-size:13px;line-height:1.3;font-weight:bold;color:${SKY};">${blank('brand_start')}<span style="color:#FFFFFF;">${blank('brand_mid')}</span>${blank('brand_end')}</div>
         <div style="font-size:22px;line-height:1.25;font-weight:bold;color:#FFFFFF;">Housing Payment Calculator</div>
         <div style="font-size:12px;line-height:1.5;font-weight:bold;color:#FFFFFF;padding-top:4px;"><span style="white-space:nowrap;">${blank('lender_name')} &bull;</span> <span style="white-space:nowrap;">${blank('lender_title')}</span></div>
         <div style="font-size:11px;line-height:1.5;color:${PALE};"><span style="white-space:nowrap;">${blank('lender_company')} &bull;</span> <span style="white-space:nowrap;">NMLS# ${blank('lender_nmls')}</span></div>
