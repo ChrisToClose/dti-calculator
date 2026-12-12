@@ -1362,6 +1362,17 @@ async function readScreen(page, pattern) {
     });
     if (S3.step !== '5' || S3.value !== '345' || S3.shown !== '$345/mo') failures.push(`HOA slider: should move in $5 steps, so $347 lands on $345/mo (${JSON.stringify(S3)})`);
   }
+  /* S4. v8.57.9 (Chris, Dec 12, 2026): the HOA amount has a comma, like the slider's "$2,000/mo" label, both from the link and when dragged */
+  {
+    await client.goto(PAGE + '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&hoa=1250');
+    await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
+    const S4 = await client.evaluate(async () => {
+      const opened = document.getElementById('client-hoa-val').textContent;
+      const e = document.getElementById('client-hoa'); e.value = 1500; e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 40));
+      return { opened, dragged: document.getElementById('client-hoa-val').textContent };
+    });
+    if (S4.opened !== '$1,250/mo' || S4.dragged !== '$1,500/mo') failures.push(`HOA amount: should show a comma, $1,250/mo from the link and $1,500/mo after dragging (${JSON.stringify(S4)})`);
+  }
 
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {

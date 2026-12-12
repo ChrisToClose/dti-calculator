@@ -2643,7 +2643,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.8',
+  version: '8.57.9',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -5386,7 +5386,7 @@ function initClientView(p) {
   document.getElementById('client-down-pct').textContent = CS.downPct+'%';
   document.getElementById('client-down-amt').textContent = '($'+Math.round(CS.purchasePrice*(CS.downPct/100)).toLocaleString()+')';
   document.getElementById('client-hoa').value = CS.hoa;
-  document.getElementById('client-hoa-val').textContent = '$'+CS.hoa+'/mo';
+  document.getElementById('client-hoa-val').textContent = '$'+CS.hoa.toLocaleString()+'/mo';
   // client-homestead element removed; CS.homestead stays true by default
 
   /* Term buttons */
@@ -5656,7 +5656,7 @@ function initClientView(p) {
   /* HOA */
   document.getElementById('client-hoa').addEventListener('input', function(){
     CS.hoa = parseInt(this.value);
-    document.getElementById('client-hoa-val').textContent = '$'+CS.hoa+'/mo';
+    document.getElementById('client-hoa-val').textContent = '$'+CS.hoa.toLocaleString()+'/mo';
     clientRefreshAll();
   });
 
