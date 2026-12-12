@@ -1391,6 +1391,14 @@ async function readScreen(page, pattern) {
     const html = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
     const outside = html.match(/https?:\/\/[^"'\s)]*(fonts\.googleapis|fonts\.gstatic|typekit|use\.fontawesome|fonts\.bunny|fontshare|cloud\.typography|fast\.fonts)[^"'\s)]*/gi) || [];
     if (outside.length) failures.push(`Fonts: still loading from an outside server — ${[...new Set(outside)].join(', ')}`);
+    /* V0. Launch checklist #6 (Dec 12, 2026): a search description, the same words as the text preview, at most 160 characters */
+    {
+      const d = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];
+      const og = (html.match(/<meta property="og:description" content="([^"]*)">/) || [])[1];
+      if (!d || !d.trim()) failures.push('Search: the page has no description for search engines (<meta name="description">)');
+      else if (d.length > 160) failures.push(`Search: the description is ${d.length} characters; search engines cut it after about 160`);
+      else if (d !== og) failures.push(`Search: the description should match the text-preview description ("${og}"), is "${d}"`);
+    }
     /* V. SEC2: other sites never learn which page (and numbers) a visitor came from */
     if (!/<meta name="referrer" content="(same-origin|no-referrer)">/.test(html)) failures.push('Security: the page must tell browsers not to pass its address (with client numbers) to other sites — referrer rule missing');
     /* SEC3: every link that opens a new tab can't control or learn about this page */
