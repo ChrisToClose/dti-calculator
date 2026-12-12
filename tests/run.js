@@ -1416,6 +1416,9 @@ async function readScreen(page, pattern) {
       if (!/Effective [A-Z][a-z]+ \d{1,2}, \d{4}/.test(t)) failures.push(`${name}: the page must show its effective date`);
       if (!/href="\/privacy\/"/.test(t) || !/href="\/terms\/"/.test(t)) failures.push(`${name}: the page must link to both pages`);
     }
+    /* V001. The client screen's footer links to both pages (full addresses: the page is also served from /preview/) */
+    if (!/<a href="https:\/\/calc\.christoclose\.com\/privacy\/"[^>]*>Privacy Policy<\/a>/.test(html) || !/<a href="https:\/\/calc\.christoclose\.com\/terms\/"[^>]*>Terms of Use<\/a>/.test(html))
+      failures.push('Footer: the client screen must link to the Privacy Policy and Terms of Use pages');
     /* V0. Launch checklist #6 (Dec 12, 2026): a search description, the same words as the text preview, at most 160 characters */
     {
       const d = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];
