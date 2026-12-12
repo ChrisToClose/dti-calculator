@@ -1353,6 +1353,16 @@ async function readScreen(page, pattern) {
   if (!S2.shownAt0 || S2.shownAt3000) failures.push(`Rental "how the math works" line should show only while there is a shortfall (${JSON.stringify(S2)})`);
   if (!S2.noteAt3000) failures.push(`BH6: dragging the rent above the payment should show the plain-words note in How the math works (${JSON.stringify(S2)})`);
 
+  /* S3. v8.57.8 (Chris, Dec 12, 2026): the client HOA slider moves in $5 steps (was $25), so a $347 fee lands on $345, not $350 */
+  {
+    const S3 = await client.evaluate(async () => {
+      const e = document.getElementById('client-hoa');
+      e.value = 347; e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 40));
+      return { step: e.step, value: e.value, shown: document.getElementById('client-hoa-val').textContent };
+    });
+    if (S3.step !== '5' || S3.value !== '345' || S3.shown !== '$345/mo') failures.push(`HOA slider: should move in $5 steps, so $347 lands on $345/mo (${JSON.stringify(S3)})`);
+  }
+
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();
