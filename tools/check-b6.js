@@ -10,7 +10,9 @@
    2. The startup steps are independent: with the first one broken on purpose, the later ones still run.
    3. The client tour (the "?" button) works on phones and computers: every stop is in full view and
       clear of the tour's words and of the pinned DTI bar, and the last button closes it. Its words never
-      say "try" or where a part sits ("at the top", "above", "below").
+      say "try" or where a part sits ("at the top", "above", "below"). The lit-up ring sits on the part
+      the stop talks about and stays there (punch 3, Dec 12, 2026), checked with iPhone-style scrolling
+      (iPhone browsers don't hold the page still when something above changes size).
    4. The welcome card is one card: "Show me around" starts the tour, "I'll explore on my own" closes it.
    5. The Edit buttons are a pencil plus the word "Edit" (just the pencil on the smallest phones), fit inside
       their cards, and leave "Purchase price", its "i" and a seven-digit price on one line.
@@ -57,6 +59,33 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 let failed = 0;
+/* Punch 3 (Dec 12, 2026): how far the tour's ring sits from the top of the part(s) the current stop
+   talks about, in px (null when the stop isn't one of these). Runs inside the page. */
+function ringOffset() {
+  const PARTS = [
+    ['Your result', ['.b6-dti-row', '#client-status-badge'], 8],
+    ['Your monthly payment', ['#client-compact-grid'], 8],
+    ['loaded for you', ['.b6-basis'], 8],
+    ['Run the numbers on a home', ['#client-price', '#client-down'], 8, true],
+    ['Use real numbers', ['#client-hoa', '#client-ins-slider'], 8, true],
+    ['specific house', ['#tax-lookup-toggle'], 10],
+    ['Save it or share it', ['#btn-save-scenario', '#btn-share-scenario'], 8],
+    ['Questions?', ['.client-banner-wrap > .b6-cta'], 10]
+  ];
+  const tour = document.getElementById('b6-tour');
+  if (!tour || tour.hidden) return null;
+  const title = tour.querySelector('.b6-tour-title').textContent;
+  const stop = PARTS.find((x) => title.includes(x[0]));
+  if (!stop) return null;
+  const els = stop[1].map((sel) => {
+    let e = document.querySelector(sel);
+    if (stop[3]) while (e && e.parentNode && e.parentNode.id !== 'client-sliders-section') e = e.parentNode;   /* the card around it */
+    return e;
+  }).filter((e) => e && e.getBoundingClientRect().height > 0);
+  if (!els.length) return null;
+  const top = Math.min(...els.map((e) => e.getBoundingClientRect().top));
+  return Math.round(tour.querySelector('.b6-tour-hole').getBoundingClientRect().top + stop[2] - top);
+}
 function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') + what + (detail ? '\n          ' + detail : '')); if (!ok) failed++; }
 
 (async () => {
@@ -89,8 +118,11 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
     //    tour's words and (on phones) of the small pinned DTI bar, and the last button closes it.
     const client = '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah';
     for (const [w, h] of [[390, 844], [375, 667], [1440, 860], [1280, 700]]) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+      // motion on, like most phones (the old pinning slid into place, which moved the ring's part)
+      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
       await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+      // iPhone browsers have no scroll anchoring: when something above the screen changes size, the page moves
+      await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{overflow-anchor:none !important}'; document.head.appendChild(s); }); });
       await ctx.route('**/*', (route) => {
         const u = new URL(route.request().url());
         return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort();
@@ -126,6 +158,12 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
           if (m.H[1] < 0 || m.H[3] > m.vh || m.C[1] < 0 || m.C[3] > m.vh || m.C[0] < 0 || m.C[2] > m.vw) problems.push(where + ': not fully on screen');
           if (i > 1 && m.pin && m.H[1] < m.pin - 2) problems.push(where + ': partly under the pinned DTI bar');
           if (m.cramped) problems.push(where + ': the buttons do not fit');
+          // punch 3: the ring sits on the part this stop talks about, now and a moment later
+          for (const extra of [0, 500]) {
+            if (extra) await p.waitForTimeout(extra);
+            const off = await p.evaluate(ringOffset);
+            if (off !== null && Math.abs(off) > 4) { problems.push(where + ': the ring is ' + off + 'px off the part it should light up' + (extra ? ' (a moment later)' : '')); break; }
+          }
           // Chris's wording rules: no "try" for looking at homes, and no words about where a part sits
           // (it sits in different places on a phone and a computer)
           const bad = m.words.match(/\btry\b|\bat the (top|bottom)\b|\babove\b|\bbelow\b/i);
