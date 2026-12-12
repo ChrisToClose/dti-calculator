@@ -1459,7 +1459,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
             </div>
             <span class="slider-block-val" id="down-val"><span class="down-pct" id="down-pct-display">5%</span><span class="down-amt" id="down-amt-display">($20,000)</span></span>
           </div>
-          <input type="range" id="down-slider" min="3" max="50" step="0.5" value="5">
+          <input type="range" id="down-slider" aria-label="Down payment, percent of the price" min="3" max="50" step="0.5" value="5">
           <div class="slider-hint"><span id="down-min-label">3%</span><span>50%</span></div>
         </div>
 
@@ -1491,7 +1491,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
                 
                 <span class="slider-block-val" id="rate-val">7.000%</span>
               </div>
-              <input type="range" id="rate" min="2" max="12" step="0.125" value="7">
+              <input type="range" id="rate" aria-label="Interest rate" min="2" max="12" step="0.125" value="7">
             </div>
             <label class="rate-check-label">
               <input type="checkbox" id="rate-reveal"> Show rate to client
@@ -1537,7 +1537,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
               </div>
               <span class="slider-block-val" id="rent-slider-val">$0/mo</span>
             </div>
-            <input type="range" id="rent-slider" min="0" max="7500" step="100" value="0">
+            <input type="range" id="rent-slider" aria-label="Gross monthly rental income" min="0" max="7500" step="100" value="0">
             <div class="slider-hint"><span>$0</span><span>$7,500/mo</span></div>
             <span class="field-hint" style="margin-top:4px;">Enter $0 if no lease signed yet</span>
           </div>
@@ -1824,7 +1824,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
               <span class="slider-block-label">Flood Insurance</span>
               <span class="slider-block-val" id="flood-val">$100/mo</span>
             </div>
-            <input type="range" id="flood-slider" min="0" max="500" step="25" value="100">
+            <input type="range" id="flood-slider" aria-label="Flood insurance per month" min="0" max="500" step="25" value="100">
             <div class="slider-hint"><span>$0</span><span>$500/mo</span></div>
           </div>
         </div>
@@ -1891,7 +1891,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
             </div>
             <button class="override-clear" id="price-override-clear">&times; Clear</button>
           </div>
-          <input type="range" id="price-slider" min="100000" max="1500000" step="5000" value="400000">
+          <input type="range" id="price-slider" aria-label="Purchase price" min="100000" max="1500000" step="5000" value="400000">
           <div class="slider-hint"><span>$100K</span><span>$1.5M</span></div>
         </div>
 
@@ -2237,7 +2237,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
           </div>
           <button class="override-clear" id="client-price-override-clear">&times; Clear</button>
         </div>
-        <input type="range" id="client-price" min="100000" max="1500000" step="5000" value="400000" style="width:100%;accent-color:var(--teal);">
+        <input type="range" id="client-price" aria-label="Purchase price" min="100000" max="1500000" step="5000" value="400000" style="width:100%;accent-color:var(--teal);">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$100K</span><span>$1.5M</span></div>
       </div>
 
@@ -2251,7 +2251,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
           </div>
           <span style="font-size:16px;font-weight:800;"><span style="color:var(--navy);" id="client-down-pct">5%</span><span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:4px;" id="client-down-amt">($20,000)</span></span>
         </div>
-        <input type="range" id="client-down" min="3" max="50" step="0.5" value="5" style="width:100%;accent-color:var(--teal);">
+        <input type="range" id="client-down" aria-label="Down payment, percent of the price" min="3" max="50" step="0.5" value="5" style="width:100%;accent-color:var(--teal);">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span id="client-down-min-label">3%</span><span>50%</span></div>
       </div>
 
@@ -2280,7 +2280,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
           </div>
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-hoa-val">$0/mo</span>
         </div>
-        <input type="range" id="client-hoa" min="0" max="2000" step="25" value="0" style="width:100%;accent-color:var(--teal);">
+        <input type="range" id="client-hoa" aria-label="Monthly HOA fee" min="0" max="2000" step="25" value="0" style="width:100%;accent-color:var(--teal);">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$0</span><span>$2,000/mo</span></div>
       </div>
 
@@ -2298,7 +2298,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-ins-val">$167/mo</span>
           <span class="tax-ins-badge badge-est" id="client-ins-badge">EST</span>
         </div>
-        <input type="range" id="client-ins-slider" min="50" max="1500" step="25" value="167" style="width:100%;accent-color:var(--teal);">
+        <input type="range" id="client-ins-slider" aria-label="Homeowners insurance per month" min="50" max="1500" step="25" value="167" style="width:100%;accent-color:var(--teal);">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$50/mo</span><span>$1,500/mo</span></div>
         <div class="override-input-wrap" id="client-ins-override-wrap">
           <div class="prefix-wrap" style="flex:1;"><span class="prefix">$</span>
@@ -2519,7 +2519,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Flood Insurance</span>
             <span style="font-size:14px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-flood-val">$100/mo</span>
           </div>
-          <input type="range" id="client-flood-slider" min="0" max="500" step="25" value="100" style="width:100%;accent-color:var(--teal);">
+          <input type="range" id="client-flood-slider" aria-label="Flood insurance per month" min="0" max="500" step="25" value="100" style="width:100%;accent-color:var(--teal);">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$0</span><span>$500/mo</span></div>
         </div>
       </div>
@@ -2566,7 +2566,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
             <span style="font-size:14px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-rent-val">$0/mo</span>
           </div>
           <div style="font-size:12px;color:var(--teal);font-style:italic;margin-bottom:10px;line-height:1.5;">This rental estimate was provided by Chris. If you believe it would be different, or want to see how a different amount impacts your ability to purchase &mdash; adjust here.</div>
-          <input type="range" id="client-rent-slider" min="0" max="7500" step="100" value="0" style="width:100%;accent-color:var(--teal);">
+          <input type="range" id="client-rent-slider" aria-label="Monthly rent on the home you are keeping" min="0" max="7500" step="100" value="0" style="width:100%;accent-color:var(--teal);">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$0</span><span>$7,500/mo</span></div>
           <div id="client-fm0132-box" class="info-box" style="margin-top:10px;">
             <strong>How the math works:</strong><br><span id="client-fm0132-text" style="font-size:12px;"></span>
@@ -2637,7 +2637,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.4',
+  version: '8.57.5',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -6299,11 +6299,26 @@ function initClientView(p) {
   /* Screenshot with one even, rounded gold frame (drawn by the page, not baked into the picture) */
   /* UX8: picture sizes are known up front, so the space is reserved and the page doesn't jump while it loads */
   var HELP_IMG_SIZE = {"01-based-on.jpg": [836, 396], "02-payment-bar.jpg": [836, 354], "03-price.jpg": [836, 282], "04-down.jpg": [836, 276], "05-term.jpg": [836, 266], "06-hoa.jpg": [836, 276], "07-insurance.jpg": [836, 392], "09-tax.jpg": [836, 368], "10-lookup.jpg": [772, 700], "12-reset.jpg": [780, 975], "13-save.jpg": [836, 972], "14-share.jpg": [772, 164]};
+  /* Launch checklist #10 (Dec 12, 2026): what each picture shows, read aloud by screen readers */
+  var HELP_IMG_ALT = {
+    '01-based-on.jpg': 'Example: the Your Scenario Is Based On box, showing the monthly income and other monthly debts already loaded',
+    '02-payment-bar.jpg': 'Example: the payment bar, with the debt-to-income bar, the four parts of the payment and the total monthly housing payment',
+    '03-price.jpg': 'Example: the Purchase Price slider, from $100K to $1.5M',
+    '04-down.jpg': 'Example: the Down Payment slider, from 3% to 50%',
+    '05-term.jpg': 'Example: the Loan Term buttons for 30, 25, 20 and 15 years',
+    '06-hoa.jpg': 'Example: the Monthly HOA Fee slider, from $0 to $2,000 a month',
+    '07-insurance.jpg': 'Example: the Homeowners Insurance amount marked EST, with its slider and pencil button',
+    '09-tax.jpg': 'Example: the estimated Property Tax amount marked EST, with the button to look up a home\u2019s actual tax bill',
+    '10-lookup.jpg': 'Example: the Property Tax Lookup, with an address being typed, address suggestions and the Pull Tax Record button',
+    '13-save.jpg': 'Example: the Save This Scenario section, with boxes for email address, scenario label and property address, and the Save Scenario button',
+    '14-share.jpg': 'Example: the Share These Numbers button'
+  };
   function helpImg(file){
     if (!file) return '';
     var wh = HELP_IMG_SIZE[file] || [780, 300];
+    var alt = String(HELP_IMG_ALT[file] || 'Example from the calculator').replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
     return '<div style="border:3px solid #F5A623;border-radius:12px;overflow:hidden;margin:0 0 14px;background:#eef1f6;line-height:0;">'+
-      '<img src="'+HELP_IMG+file+'" alt="" loading="lazy" width="'+wh[0]+'" height="'+wh[1]+'" style="display:block;width:100%;height:auto;aspect-ratio:'+wh[0]+' / '+wh[1]+';" onerror="this.parentNode.style.display=\'none\'"></div>';
+      '<img src="'+HELP_IMG+file+'" alt="'+alt+'" loading="lazy" width="'+wh[0]+'" height="'+wh[1]+'" style="display:block;width:100%;height:auto;aspect-ratio:'+wh[0]+' / '+wh[1]+';" onerror="this.parentNode.style.display=\'none\'"></div>';
   }
   var helpCurrent = 0;
   var helpDrawer  = document.getElementById('help-drawer');
