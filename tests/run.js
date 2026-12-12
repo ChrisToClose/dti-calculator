@@ -1400,7 +1400,7 @@ async function readScreen(page, pattern) {
         const nf = fs.readFileSync(nfPath, 'utf8');
         if (!/<meta name="robots" content="noindex">/.test(nf)) failures.push('Page not found: 404.html must tell search engines not to list it (noindex)');
         if (!/NMLS# \d+/.test(nf) || !/Equal Housing Opportunity/.test(nf)) failures.push('Page not found: 404.html must show the NMLS number and Equal Housing Opportunity');
-        const outside = [...nf.matchAll(/(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https:\/\/christoclose\.com\/?$/.test(u));
+        const outside = [...nf.matchAll(/(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https:\/\/christoclose\.com\/?$/.test(u) && !/^https:\/\/calc\.christoclose\.com\//.test(u));   // the site's own files are not outside
         if (outside.length) failures.push(`Page not found: 404.html loads or links to outside addresses: ${outside.join(', ')}`);
         if (!/tel:\d{10}/.test(nf) || !/mailto:/.test(nf)) failures.push('Page not found: 404.html must offer Call and Email buttons');
       }
@@ -1419,6 +1419,15 @@ async function readScreen(page, pattern) {
     /* V001. The client screen's footer links to both pages (full addresses: the page is also served from /preview/) */
     if (!/<a href="https:\/\/calc\.christoclose\.com\/privacy\/"[^>]*>Privacy Policy<\/a>/.test(html) || !/<a href="https:\/\/calc\.christoclose\.com\/terms\/"[^>]*>Terms of Use<\/a>/.test(html))
       failures.push('Footer: the client screen must link to the Privacy Policy and Terms of Use pages');
+    /* V002. Launch checklist #8 (Dec 12, 2026): the tab / home-screen icon files exist and every page points at them */
+    {
+      const root = path.join(__dirname, '..');
+      for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) if (!fs.existsSync(path.join(root, f))) failures.push(`Icon: ${f} is missing`);
+      const need = ['rel="icon" href="https://calc.christoclose.com/favicon.ico"', 'rel="icon" href="https://calc.christoclose.com/favicon.svg"', 'rel="apple-touch-icon" href="https://calc.christoclose.com/apple-touch-icon.png"'];
+      const pages = [['the calculator', html]].concat(['404.html', 'privacy/index.html', 'terms/index.html'].filter((f) => fs.existsSync(path.join(root, f))).map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]));
+      for (const [name, t] of pages) { const miss = need.filter((n) => !t.includes(n)); if (miss.length) failures.push(`Icon: ${name} does not point at ${miss.length} of the icon files`); }
+      if (fs.existsSync(path.join(root, 'favicon.svg')) && /<text\b/.test(fs.readFileSync(path.join(root, 'favicon.svg'), 'utf8'))) failures.push('Icon: favicon.svg uses live text (it would show in a fallback font); letters must be shapes');
+    }
     /* V0. Launch checklist #6 (Dec 12, 2026): a search description, the same words as the text preview, at most 160 characters */
     {
       const d = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];

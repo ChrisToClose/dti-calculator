@@ -1,0 +1,12 @@
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => {
+  const b = await chromium.launch();
+  for (const [file, size, out] of [['icon-B.svg', 16, 'fav-16.png'], ['icon-B.svg', 32, 'fav-32.png'], ['icon-B.svg', 48, 'fav-48.png'], ['icon-B-square.svg', 180, 'apple-touch-icon.png']]) {
+    const p = await b.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
+    const svg = fs.readFileSync(file, 'utf8');
+    await p.setContent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`);
+    await p.screenshot({ path: out, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+    await p.close();
+  }
+  await b.close();
+})();
