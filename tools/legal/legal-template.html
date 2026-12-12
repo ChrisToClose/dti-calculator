@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- __TITLE__ for the Housing Payment Calculator (launch checklist #1/#2). Chris, Dec 12, 2026: "lets use it for now",
+     before APM compliance has reviewed it; the full draft with compliance's open questions is in the claude.ai doc
+     "Calculator Privacy Policy and Terms of Use (draft for APM compliance)". Facts come from the calculator's code
+     as of v8.57.5: update this page whenever what it describes changes. White-label: Chris's name, photo, NMLS,
+     phone and email below must change for another lender. Built in the new B6 look (tools/b6-skin.css colors). -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FB">
+<meta name="description" content="__DESC__">
+<meta name="referrer" content="same-origin">
+<title>__TITLE__ · ChrisToClose Housing Payment Calculator</title>
+<style>
+__CSS__</style>
+</head>
+<body>
+<main class="card">
+  <button class="back" id="back" type="button">&larr; Back to the calculator</button>
+  <div class="top">
+    <img class="face" src="data:image/jpeg;base64,__HEAD__" alt="Chris Greenidge" width="56" height="56">
+    <div><div class="brand">Chris<span>To</span>Close's</div><div class="who">Housing Payment Calculator</div></div>
+  </div>
+  <h1>__TITLE__</h1>
+  <p class="eff">Effective December 12, 2026</p>
+__BODY__
+  <div class="foot">
+    <div class="nav"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Use</a></div>
+    Chris Greenidge &bull; Senior Loan Officer &bull; NMLS# 2073018<br>
+    American Pacific Mortgage Corporation &bull; NMLS# 1850 &bull; <a href="https://www.nmlsconsumeraccess.org/" rel="noopener noreferrer" target="_blank">NMLS Consumer Access</a><br>
+    Licensed by the Florida Office of Financial Regulation, Mortgage Lender License # MLD651<br>
+    Equal Housing Opportunity
+  </div>
+</main>
+<script>
+  /* The email address is put together here so it isn't sitting in the page for spam robots */
+  document.querySelectorAll('a.mail').forEach(function (a) { var e = ['cgreenidge', 'apmortgage.com'].join('@'); a.href = 'mailto:' + e; a.textContent = e; });
+  /* "Back" shows only when the visitor came from the calculator, so their own link (numbers and all) opens again */
+  try {
+    if (document.referrer && new URL(document.referrer).host === location.host && history.length > 1) {
+      var b = document.getElementById('back'); b.style.display = 'inline-block'; b.onclick = function () { history.back(); };
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>

@@ -1405,6 +1405,17 @@ async function readScreen(page, pattern) {
         if (!/tel:\d{10}/.test(nf) || !/mailto:/.test(nf)) failures.push('Page not found: 404.html must offer Call and Email buttons');
       }
     }
+    /* V000. Launch checklist #1/#2 (Dec 12, 2026): the Privacy Policy and Terms of Use pages exist, carry the licensing
+            lines, have an effective date, and hold no unfinished draft markers */
+    for (const [name, rel] of [['Privacy Policy', 'privacy/index.html'], ['Terms of Use', 'terms/index.html']]) {
+      const f = path.join(__dirname, '..', rel);
+      if (!fs.existsSync(f)) { failures.push(`${name}: ${rel} is missing`); continue; }
+      const t = fs.readFileSync(f, 'utf8');
+      if (/COMPLIANCE|__[A-Z]+__|TODO/.test(t)) failures.push(`${name}: the page still holds a draft marker`);
+      if (!/NMLS# 2073018/.test(t) || !/NMLS# 1850/.test(t) || !/MLD651/.test(t) || !/Equal Housing Opportunity/.test(t)) failures.push(`${name}: the page must show both NMLS numbers, the Florida license and Equal Housing Opportunity`);
+      if (!/Effective [A-Z][a-z]+ \d{1,2}, \d{4}/.test(t)) failures.push(`${name}: the page must show its effective date`);
+      if (!/href="\/privacy\/"/.test(t) || !/href="\/terms\/"/.test(t)) failures.push(`${name}: the page must link to both pages`);
+    }
     /* V0. Launch checklist #6 (Dec 12, 2026): a search description, the same words as the text preview, at most 160 characters */
     {
       const d = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1];
