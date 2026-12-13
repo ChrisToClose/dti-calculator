@@ -308,6 +308,13 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #tax-lookup-toggle:not(.open)::after { box-shadow: 0 0 0 6px rgba(var(--b6-bright-rgb), 0.30); }     /* the ring */
 @media (prefers-reduced-motion: reduce) { #tax-lookup-toggle:not(.open)::before, #tax-lookup-toggle:not(.open)::after { animation: none !important; } }
 
+/* ── CLIENT, PHONES AND UPRIGHT TABLETS: less empty space under the footer (Chris, Dec 13, 2026: "To much
+   empty space"; his mock OK'd). The old look keeps 120px there for its two floating buttons (? and night mode).
+   This look has only the "?", so the room is just enough for it: the last footer line ends above the button. ── */
+@media (max-width: 999px) {
+  #client-main { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+
 /* ── CLIENT, WIDE SCREENS (laptop, desktop, tablet held sideways) — Chris, Dec 1, 2026
    Two columns: the numbers on the left stay in view, the controls scroll on the right.
    Under 1000px wide (phones, upright tablets) nothing here applies: the skinny layout stays.

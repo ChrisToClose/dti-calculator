@@ -50,6 +50,8 @@
       say EST in the pinned bar and on the tiles; a real figure (actual bill, quote, Chris's exact PMI quote) and FHA
       mortgage insurance say nothing; the page's own QUOTED tag is not shown; the tags agree with the PDF's rule and
       update when a number changes; rows stay level; on the tiles the tag never covers the name or the amount.
+  17. Bottom of the client page on phones (Chris, Dec 13, 2026: "To much empty space"): scrolled to the end, at most
+      90px of empty space sits under the last footer line, and the floating "?" covers none of the footer's words.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -1106,6 +1108,35 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'tiny EST tags: estimates only, same rule as the PDF, level and clear on every screen', problems.join('\n          '));
+    }
+
+    // 17. Less empty space under the footer on phones (Chris, Dec 13, 2026; his mock OK'd)
+    {
+      const problems = [];
+      for (const [vw, vh] of [[320, 568], [375, 667], [393, 852], [430, 932], [820, 1180]]) {
+        const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+        await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/' + client);
+        await p.waitForTimeout(1200);
+        await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await p.waitForTimeout(500);
+        const m = await p.evaluate(() => {
+          const q = [document.getElementById('help-btn'), document.getElementById('help-btn-top')].find((e) => e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+          const foot = [...document.querySelectorAll('#client-page a')].find((a) => /Terms of Use/.test(a.textContent)).parentElement.parentElement;
+          const words = [...foot.querySelectorAll('*')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+            .flatMap((e) => [...e.getClientRects()]);
+          const lastBottom = Math.max(...words.map((r) => r.bottom));
+          const qr = q && q.getBoundingClientRect();
+          const covered = qr ? words.filter((r) => r.right > qr.left && r.left < qr.right && r.bottom > qr.top && r.top < qr.bottom).length : 0;
+          return { empty: Math.round(innerHeight - lastBottom), covered };
+        });
+        if (m.empty > 90) problems.push(`${vw}x${vh}: ${m.empty}px of empty space under the footer (90 at most)`);
+        if (m.covered) problems.push(`${vw}x${vh}: the ? button covers ${m.covered} piece(s) of the footer's words`);
+        await ctx.close();
+      }
+      report(!problems.length, 'phones: little empty space under the footer, and the ? never covers it', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 
