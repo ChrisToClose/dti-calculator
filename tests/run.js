@@ -57,6 +57,11 @@
      W. Short client links (S5): lender PIN, short link = same screen, Share + PDF QR short, long links + unknown ids expired;
         D3 Option B: Share + Save send the link the page came from; shares of shares work; links not from Chris can't Save/Share;
         lender lock screen (plain visit without the PIN sees no setup; wrong/old PIN stays locked)
+     FX. Face ID for the lender screen (Chris, Dec 13, 2026): the real page at calc.christoclose.com talks to the REAL
+        tax-worker.js (run here with fake storage) and a virtual Face ID device in the test browser: PIN unlock keeps a
+        sign-in, not the PIN; "Set up Face ID"; next visit shows "Unlock with Face ID" and it works; links and saved clients
+        use the sign-in; the backup code box is one tap away; an ended sign-in locks again; an old remembered PIN is swapped
+        for a sign-in; with Face ID off in the Worker, the old PIN way still works
    Exit code 0 = all good, 1 = something changed.
    ============================================================ */
 
@@ -1770,6 +1775,125 @@ async function readScreen(page, pattern) {
     const expKind = await pg.evaluate(() => { const b = document.getElementById('link-problem'); return b && b.getAttribute('data-kind'); });
     if (expKind !== 'expired') failures.push(`Short links: an unknown link should say "expired" (got ${expKind})`);
     await wctx.close();
+  }
+
+  /* FX. Face ID for the lender screen (Chris, Dec 13, 2026). Real page + real Worker code + a virtual Face ID device. */
+  {
+    const SITE = 'https://calc.christoclose.com/' + (PAGE_FILE.startsWith('preview') ? 'preview/' : '');
+    const pageHtml = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const os = require('os'); const { pathToFileURL } = require('url');
+    const wtmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fx-')), 'worker.mjs');
+    fs.writeFileSync(wtmp, fs.readFileSync(path.join(ROOT, 'tax-worker.js'), 'utf8'));
+    const worker = (await import(pathToFileURL(wtmp).href)).default;
+    const fakeKV = () => { const m = new Map(); return { m, async get(k, t) { const v = m.has(k) ? m.get(k) : null; return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } }; };
+    const ok = { limit: async () => ({ success: true }) };
+    const mkEnv = (on) => ({ LOOKUP_KV: fakeKV(), EMAIL_LIMITS_KV: fakeKV(), LOOKUP_LIMITER: ok, EMAIL_LIMITER: ok, LENDER_PIN: 'right-pin', ...(on ? { SESSION_KEY: 'k'.repeat(40) } : {}) });
+    const pin = { sent: 0 };
+    let opened = [];
+    async function context(env, ua) {
+      const ctx = await browser.newContext({ timezoneId: 'America/New_York', locale: 'en-US', ...(ua ? { userAgent: ua } : {}) });
+      await ctx.route('**/*', async (r) => {
+        const req = r.request(); const u = new URL(req.url());
+        if (u.host === 'calc.christoclose.com') {
+          if (u.pathname.includes('/fonts/')) { const fp = path.join(ROOT, 'fonts', path.basename(u.pathname)); return fs.existsSync(fp) ? r.fulfill({ path: fp }) : r.fulfill({ status: 404, body: '' }); }
+          return r.fulfill({ status: 200, contentType: 'text/html', body: pageHtml });
+        }
+        if (u.host.includes('workers.dev')) {
+          if (req.method() === 'POST' && JSON.parse(req.postData() || '{}').pin !== undefined) pin.sent++;
+          const wr = await worker.fetch(new Request('https://w.example' + u.pathname, { method: req.method(),
+            headers: { Origin: 'https://calc.christoclose.com', 'Content-Type': 'application/json', 'CF-Connecting-IP': '9.9.9.9' }, body: req.method() === 'POST' ? req.postData() : undefined }), env, {});
+          const headers = {}; wr.headers.forEach((v, k) => { headers[k] = v; });
+          return r.fulfill({ status: wr.status, headers, body: Buffer.from(await wr.arrayBuffer()) });
+        }
+        return r.abort();
+      });
+      const page = await ctx.newPage(); page.on('pageerror', (e) => pageErrors.push('Face ID: ' + e.message)); page.setDefaultTimeout(5000);
+      opened.push(ctx);
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send('WebAuthn.enable');
+      const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      return { ctx, page, cdp, authenticatorId };
+    }
+    const store = (pg) => pg.evaluate(() => ({ pin: localStorage.getItem('cc-lender-pin'), session: localStorage.getItem('cc-lender-session') }));
+    const vis = (pg, id) => pg.evaluate((i) => { const e = document.getElementById(i); return !!e && e.offsetParent !== null; }, id);
+    const unlocked = (pg) => pg.waitForFunction(() => document.getElementById('setup-page').offsetParent !== null && !document.getElementById('lender-gate'), null, { timeout: 5000 }).then(() => true, () => false);
+
+    try {
+    const env = mkEnv(true);
+    const A = await context(env);
+    const pg = A.page;
+    // 1. First visit: no Face ID set up yet → the code box, no Face ID button
+    await pg.goto(SITE); await pg.waitForTimeout(800);
+    if (await vis(pg, 'gate-faceid') || !(await vis(pg, 'gate-pin'))) failures.push('Face ID: before any device is set up, the lock card should show only the PIN box');
+    // 2. PIN unlock: the device keeps the 12-hour sign-in, NOT the PIN; the "Unlock with Face ID next time?" card shows
+    await pg.fill('#gate-pin', 'right-pin'); await pg.click('#gate-unlock');
+    if (!(await unlocked(pg))) failures.push('Face ID: the right PIN should still unlock the lender screen');
+    await pg.waitForSelector('#faceid-offer', { timeout: 4000 }).catch(() => {});
+    const s1 = await store(pg);
+    if (s1.pin || !s1.session) failures.push(`Face ID: after a PIN unlock the device should keep the sign-in, not the PIN (${JSON.stringify({ pin: !!s1.pin, session: !!s1.session })})`);
+    if (!(await vis(pg, 'faceid-offer'))) failures.push('Face ID: after a PIN unlock, "Unlock with Face ID next time?" should be offered');
+    // 3. Set up Face ID with the virtual device
+    await pg.click('#faceid-setup');
+    await pg.waitForFunction(() => /is set up/.test((document.getElementById('faceid-offer') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    const keys = JSON.parse(env.LOOKUP_KV.m.get('lo-passkeys') || '[]');
+    if (keys.length !== 1 || keys[0].name !== 'Computer') failures.push(`Face ID: "Set up Face ID" should save one device in the Worker (${JSON.stringify(keys.map((k) => k.name))})`);
+    if (!(await pg.evaluate(() => /is set up/.test(document.getElementById('faceid-offer').textContent)))) failures.push('Face ID: the card should say Face ID is set up');
+    // 4. Links and saved clients use the sign-in (no PIN sent)
+    pin.sent = 0;
+    const inTime = (pr) => Promise.race([pr, new Promise((r) => setTimeout(() => r('TIMED OUT (a PIN box opened?)'), 4000))]);
+    const made = await pg.evaluate((src) => { const inTime = eval(src); return inTime(makeLenderLink({ pp: '400000', inc: '9000', rt: '6.5', cn: 'Pinellas', mr: '17.43', nm: 'Testing' }).then((u) => u, (e) => 'ERR ' + e.message)); }, inTime.toString());
+    await pg.evaluate(() => { const b = document.getElementById('lender-pin-box'); if (b) b.remove(); });
+    const mcList = await pg.evaluate((src) => { const inTime = eval(src); return inTime(mcCall({ action: 'list' }).then((b) => !!(b && Array.isArray(b.clients)))); }, inTime.toString());
+    const madeId = /\?s=([A-Za-z0-9]{10})$/.exec(made || '');
+    if (!madeId || JSON.parse(env.LOOKUP_KV.m.get('link:' + madeId[1]) || '{}').by !== 'lender' || !mcList || pin.sent) failures.push(`Face ID: making a link and saved clients should work with the sign-in and send no PIN (${made}, ${mcList}, pin sent ${pin.sent})`);
+    // 5. Next visit after the sign-in ended: "Unlock with Face ID" (no PIN box), and it works
+    await pg.evaluate(() => localStorage.removeItem('cc-lender-session'));
+    await pg.goto(SITE); await pg.waitForSelector('#gate-faceid', { timeout: 4000 }).catch(() => {});
+    if (!(await vis(pg, 'gate-faceid')) || await vis(pg, 'gate-pin')) failures.push('Face ID: once set up, the lock card should show "Unlock with Face ID" and hide the code box');
+    const label = await pg.evaluate(() => (document.getElementById('gate-faceid') || {}).textContent || '');
+    if (!/Unlock with Face ID/.test(label)) failures.push(`Face ID: the button should say "Unlock with Face ID" on a phone or PC (got "${label}")`);
+    pin.sent = 0;
+    await pg.click('#gate-faceid');
+    if (!(await unlocked(pg)) || !(await store(pg)).session || pin.sent) failures.push(`Face ID: "Unlock with Face ID" should unlock with no PIN (pin sent ${pin.sent})`);
+    // 6. "Use backup code instead" shows the code box, and the code still works
+    await pg.evaluate(() => localStorage.removeItem('cc-lender-session'));
+    await pg.goto(SITE); await pg.waitForSelector('#gate-use-code', { timeout: 4000 }).catch(() => {});
+    await pg.click('#gate-use-code');
+    if (!(await vis(pg, 'gate-pin')) || await vis(pg, 'gate-faceid') || !(await vis(pg, 'gate-use-faceid'))) failures.push('Face ID: "Use backup code instead" should show the code box and a way back');
+    await pg.fill('#gate-pin', 'right-pin'); await pg.click('#gate-unlock');
+    if (!(await unlocked(pg))) failures.push('Face ID: the backup code should still unlock');
+    // 7. A sign-in the Worker no longer accepts (ended or changed) locks again on the next visit
+    await pg.evaluate(() => { const o = JSON.parse(localStorage.getItem('cc-lender-session')); o.s = o.s.slice(0, -3) + 'abc'; localStorage.setItem('cc-lender-session', JSON.stringify(o)); });
+    await pg.goto(SITE); await pg.waitForSelector('#lender-gate', { timeout: 4000 }).catch(() => {});
+    if (!(await vis(pg, 'lender-gate'))) failures.push('Face ID: a sign-in the Worker refuses should lock the screen again');
+    // 8. An old device that remembers the PIN gets a sign-in instead and forgets the PIN
+    await pg.evaluate(() => { localStorage.removeItem('cc-lender-session'); localStorage.setItem('cc-lender-pin', 'right-pin'); });
+    await pg.goto(SITE); await pg.waitForTimeout(1200);
+    const s8 = await store(pg);
+    if (s8.pin || !s8.session) failures.push(`Face ID: a device that remembered the PIN should switch to a sign-in and forget the PIN (${JSON.stringify({ pin: !!s8.pin, session: !!s8.session })})`);
+    await A.ctx.close();
+
+    // 9. On a Mac the button says Touch ID
+    const M = await context(env, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
+    await M.page.goto(SITE); await M.page.waitForSelector('#gate-faceid', { timeout: 4000 }).catch(() => {});
+    const macLabel = await M.page.evaluate(() => (document.getElementById('gate-faceid') || {}).textContent || '');
+    if (!/Unlock with Touch ID/.test(macLabel)) failures.push(`Face ID: on a Mac the button should say "Unlock with Touch ID" (got "${macLabel}")`);
+    await M.ctx.close();
+
+    // 10. Face ID switched off in the Worker (no SESSION_KEY): the old PIN way works exactly as before
+    const offEnv = mkEnv(false);
+    const O = await context(offEnv);
+    await O.page.goto(SITE); await O.page.waitForTimeout(800);
+    const offFace = await vis(O.page, 'gate-faceid');
+    await O.page.fill('#gate-pin', 'right-pin'); await O.page.click('#gate-unlock');
+    const offOk = await unlocked(O.page); await O.page.waitForTimeout(500);
+    const s10 = await store(O.page);
+    if (offFace || !offOk || s10.pin !== 'right-pin' || s10.session || await vis(O.page, 'faceid-offer')) failures.push(`Face ID off: the PIN should unlock and be remembered as before, with no Face ID parts (${JSON.stringify({ offFace, offOk, pin: !!s10.pin, session: !!s10.session })})`);
+    } catch (e) {
+      failures.push('Face ID: the test could not finish — ' + String(e.message || e).split('\n')[0]);
+    } finally {
+      for (const c of opened) await c.close().catch(() => {});
+    }
   }
 
   if (!P.welcomeOpen || !P.welcomeClosedByBack || !P.stillOnCalculator) failures.push(`UX12: Back should close the welcome popup and stay on the calculator (${JSON.stringify(P)})`);
