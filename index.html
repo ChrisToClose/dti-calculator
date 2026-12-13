@@ -2148,7 +2148,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
       <div style="display:flex;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap;">
         <a id="client-tel-link" href="tel:7276421374" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--navy);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:600;"><span style="font-size:18px;color:var(--yellow);line-height:1;display:flex;align-items:center;">☎</span> Call Chris</a>
         <a id="client-email-link" href="#" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--navy);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;text-decoration:none;font-size:13px;font-weight:600;"><span style="font-size:20px;color:var(--yellow);line-height:1;display:flex;align-items:center;margin-bottom:2px;">✉</span> Email Chris</a>
-        <a href="https://christoclose.com" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--yellow);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:5px;color:var(--navy);text-decoration:none;font-size:13px;font-weight:800;">Apply Now &#8594;</a>
+        <a id="client-apply-link" href="#" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:110px;max-width:160px;height:40px;background:var(--yellow);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:5px;color:var(--navy);text-decoration:none;font-size:13px;font-weight:800;">Apply Now &#8594;</a>
       </div>
       <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:10px;">Equal Housing Opportunity &bull; Proud to be Employee Owned</div>
     </div>
@@ -2643,7 +2643,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.9',
+  version: '8.57.10',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -2651,7 +2651,7 @@ var CONFIG = {
     phone:'7276421374', phoneDisplay:'727.642.1374',
     emailParts:['cgreenidge','apmortgage.com'],
     website:'https://christoclose.com',
-    instagram:'@ChrisToClose', applyUrl:'https://christoclose.com',
+    instagram:'@ChrisToClose', applyUrl:'https://christoclose.com/application',   /* the client's Apply Now button (Chris, Dec 13, 2026) */
   },
   /* ── EMAILJS ─────────────────────────────────────────────── */
   /* Tax lookups + "Save Scenario" emails go through this Cloudflare Worker.
@@ -5338,6 +5338,10 @@ function initClientView(p) {
   /* -- Email link -- */
   var emailEl = document.getElementById('client-email-link');
   if (emailEl) emailEl.href = 'mailto:'+CONFIG.lender.emailParts[0]+'@'+CONFIG.lender.emailParts[1];
+
+  /* -- Apply Now link (v8.57.10): from the lender settings, not typed into the button; no address = no button -- */
+  var applyEl = document.getElementById('client-apply-link');
+  if (applyEl) { var applyTo = CONFIG.lender.applyUrl || CONFIG.lender.website; if (applyTo) applyEl.href = applyTo; else applyEl.style.display = 'none'; }
 
   /* -- Disclaimer -- */
   var discEl = document.getElementById('client-disclaimer-bottom');
