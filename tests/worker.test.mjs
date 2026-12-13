@@ -738,9 +738,207 @@ async function post(env, path, body) {
   check('link cap: a failed send does not use up an address', failed.status === 502 && retry.status === 200 && emailsSent === CAP, JSON.stringify([failed.status, retry.status, emailsSent]));
 }
 
+/* 22. Face ID for the lender screen (passkeys), Chris Dec 13, 2026 — "can we do faceid instead of a pin?"
+   A fake Face ID device made here (a real P-256 key pair) answers the Worker the way an iPhone would.
+   Also: wrong PIN / backup codes have a limit across the whole site, with one alert email. */
+{
+  const { subtle } = globalThis.crypto;
+  const RP = 'calc.christoclose.com', GOOD = 'https://calc.christoclose.com';
+  const te = (t) => new TextEncoder().encode(t);
+  const enc = (b) => Buffer.from(b).toString('base64url');
+  const rpHash = async (rp = RP) => new Uint8Array(await subtle.digest('SHA-256', te(rp)));
+  async function device() {
+    const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const raw = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
+    return { kp, spki: new Uint8Array(await subtle.exportKey('spki', kp.publicKey)), x: raw.slice(1, 33), y: raw.slice(33, 65), credId: crypto.getRandomValues(new Uint8Array(16)) };
+  }
+  async function setupAnswer(dev, challenge, o = {}) {
+    const cd = te(JSON.stringify({ type: o.type || 'webauthn.create', challenge, origin: o.origin || GOOD, crossOrigin: false }));
+    const cose = [0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20, ...dev.x, 0x22, 0x58, 0x20, ...dev.y];
+    const ad = Uint8Array.from([...await rpHash(o.rp), o.flags ?? 0x45, 0, 0, 0, 0, ...new Uint8Array(16), 0, dev.credId.length, ...dev.credId, ...cose]);
+    return { credentialId: enc(dev.credId), publicKey: enc(o.spki || dev.spki), publicKeyAlgorithm: -7, clientDataJSON: enc(cd), authenticatorData: enc(ad), name: o.name || 'iPhone' };
+  }
+  const toDer = (raw) => { const part = (v) => { let i = 0; while (i < 31 && v[i] === 0) i++; v = v.slice(i); if (v[0] & 0x80) v = Uint8Array.from([0, ...v]); return [0x02, v.length, ...v]; };
+    const b = [...part(raw.slice(0, 32)), ...part(raw.slice(32))]; return Uint8Array.from([0x30, b.length, ...b]); };
+  async function signinAnswer(dev, challenge, o = {}) {
+    const cd = te(JSON.stringify({ type: o.type || 'webauthn.get', challenge, origin: o.origin || GOOD }));
+    const ad = Uint8Array.from([...await rpHash(o.rp), o.flags ?? 0x05, 0, 0, 0, 0]);
+    const data = new Uint8Array([...ad, ...new Uint8Array(await subtle.digest('SHA-256', cd))]);
+    const raw = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, (o.signer || dev).kp.privateKey, data));
+    return { credentialId: enc((o.as || dev).credId), clientDataJSON: enc(cd), authenticatorData: enc(ad), signature: enc(toDer(raw)) };
+  }
+  const postIp = async (w, env, path, body, ip) => {
+    const r = await w.fetch(new Request('https://w.example' + path, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip || '1.2.3.4' }, body: JSON.stringify(body) }), env, {});
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  const P = (env, path, body, ip) => postIp(worker, env, path, body, ip);
+  const LENDER_AUTH_CHALLENGE_SECONDS = Number((src.match(/challengeSeconds: (\d+)/) || [])[1] || 120);
+  const realNow = Date.now;
+  const later = (sec) => { Date.now = () => realNow() + sec * 1000; };
+  const KEY = 'k'.repeat(40), PIN = 'old-pin-4321';
+  const fresh = () => { const e = baseEnv(); e.LOOKUP_KV = fakeKV(); e.LENDER_PIN = PIN; e.SESSION_KEY = KEY; return e; };
+  const setup = async (env, dev, o = {}) => {
+    const opt = await P(env, '/passkey-setup', { step: 'options', pin: PIN });
+    return P(env, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(dev, o.challenge || opt.body.challenge, o)));
+  };
+  const signin = async (env, dev, o = {}) => {
+    const opt = await P(env, '/passkey-signin', { step: 'options' });
+    return P(env, '/passkey-signin', Object.assign({ step: 'finish' }, await signinAnswer(dev, o.challenge || opt.body.challenge, o)));
+  };
+
+  // Settings Chris chose
+  check('Face ID: stay signed in 12 hours, 10 wrong codes a day site-wide, alert to sold@christoclose.com',
+    /sessionHours: 12,/.test(src) && /backupTriesPerDay: 10,/.test(src) && /alertEmail: 'sold@christoclose.com'/.test(src) && /rpId: 'calc.christoclose.com'/.test(src));
+
+  // Off until Chris adds SESSION_KEY in Cloudflare: the PIN works exactly as before
+  {
+    const e = fresh(); delete e.SESSION_KEY;
+    const r = await P(e, '/passkey-setup', { step: 'options', pin: PIN });
+    const pc = await P(e, '/pin-check', { pin: PIN });
+    const e2 = fresh(); e2.SESSION_KEY = 'short';
+    const r2 = await P(e2, '/passkey-signin', { step: 'options' });
+    check('Face ID: off (and nothing breaks) until SESSION_KEY is set; a short key counts as not set',
+      r.status === 503 && r.body.off && pc.status === 200 && pc.body.ok && pc.body.session === undefined && r2.status === 503, JSON.stringify([r, pc, r2]));
+  }
+
+  // Setting up Face ID needs Chris's PIN (or a sign-in)
+  {
+    const e = fresh();
+    const none = await P(e, '/passkey-setup', { step: 'options' });
+    const wrong = await P(e, '/passkey-setup', { step: 'options', pin: 'nope' });
+    const right = await P(e, '/passkey-setup', { step: 'options', pin: PIN });
+    check('Face ID setup: refused without the PIN or with a wrong one', none.status === 401 && wrong.status === 401, JSON.stringify([none, wrong]));
+    check('Face ID setup: asks for Face ID / Touch ID on calc.christoclose.com only',
+      right.status === 200 && right.body.rp && right.body.rp.id === RP && right.body.authenticatorSelection && right.body.authenticatorSelection.userVerification === 'required' && right.body.pubKeyCredParams && right.body.pubKeyCredParams[0].alg === -7 && typeof right.body.challenge === 'string', JSON.stringify(right));
+    const dev = await device();
+    const done = await P(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(dev, right.body.challenge)));
+    const stored = JSON.parse(e.LOOKUP_KV.m.get('lo-passkeys') || '[]');
+    check('Face ID setup: works and signs Chris in', done.status === 200 && done.body.ok && typeof done.body.session === 'string' && done.body.devices === 1, JSON.stringify(done));
+    check('Face ID setup: only the public half of the key, a name and a date are kept',
+      stored.length === 1 && Object.keys(stored[0]).sort().join() === 'added,id,name,pk' && stored[0].name === 'iPhone' && stored[0].id === enc(dev.credId), JSON.stringify(stored));
+    const again = await P(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(await device(), right.body.challenge)));
+    check('Face ID setup: a challenge works only once', again.status === 400 && again.body.reason === 'reused', JSON.stringify(again));
+  }
+
+  // Setup answers that must be refused
+  {
+    const cases = [
+      ['from another website', { origin: 'https://evil.example' }, 'origin'],
+      ['for another site name', { rp: 'evil.example' }, 'site'],
+      ['without Face ID / Touch ID (no user check)', { flags: 0x41 }, 'face'],
+      ['of the wrong kind', { type: 'webauthn.get' }, 'type'],
+      ['whose key doesn’t match the device’s', { spkiFrom: true }, 'key'],
+      ['with a made-up challenge', { challenge: enc(te('made-up')) }, 'challenge'],
+    ];
+    for (const [what, o, why] of cases) {
+      const e = fresh();
+      const dev = await device();
+      if (o.spkiFrom) o.spki = (await device()).spki;
+      const r = await setup(e, dev, o);
+      check('Face ID setup: refused when the answer is ' + what, r.status === 400 && r.body.reason === why && !e.LOOKUP_KV.m.get('lo-passkeys'), JSON.stringify(r));
+    }
+    const e = fresh();
+    const opt = await P(e, '/passkey-setup', { step: 'options', pin: PIN });
+    later(LENDER_AUTH_CHALLENGE_SECONDS + 1);
+    const late = await P(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(await device(), opt.body.challenge)));
+    Date.now = realNow;
+    check('Face ID setup: a challenge older than 2 minutes is refused', late.status === 400 && late.body.reason === 'challenge', JSON.stringify(late));
+    const e5 = fresh();
+    for (let i = 0; i < 5; i++) await setup(e5, await device());
+    const sixth = await P(e5, '/passkey-setup', { step: 'options', pin: PIN });
+    check('Face ID setup: at most 5 devices', JSON.parse(e5.LOOKUP_KV.m.get('lo-passkeys') || '[]').length === 5 && sixth.status === 409, JSON.stringify(sixth));
+  }
+
+  // Signing in with Face ID
+  {
+    const e0 = fresh();
+    const none = await P(e0, '/passkey-signin', { step: 'options' });
+    check('Face ID sign-in: says so when no device is set up yet', none.status === 200 && none.body.none === true, JSON.stringify(none));
+    const e = fresh(); const dev = await device(); await setup(e, dev);
+    const opt = await P(e, '/passkey-signin', { step: 'options' });
+    check('Face ID sign-in: offers the set-up device', opt.status === 200 && opt.body.rpId === RP && (opt.body.allowCredentials || []).some((c) => c.id === enc(dev.credId)), JSON.stringify(opt));
+    const ans = await signinAnswer(dev, opt.body.challenge);
+    const ok = await P(e, '/passkey-signin', Object.assign({ step: 'finish' }, ans));
+    check('Face ID sign-in: the right device and Face ID sign Chris in for 12 hours',
+      ok.status === 200 && typeof ok.body.session === 'string' && Math.abs(ok.body.expires - (Math.floor(Date.now() / 1000) + 12 * 3600)) <= 2, JSON.stringify(ok));
+    const replay = await P(e, '/passkey-signin', Object.assign({ step: 'finish' }, ans));
+    check('Face ID sign-in: the same answer can’t be used twice', replay.status === 401 && replay.body.reason === 'reused', JSON.stringify(replay));
+    const other = await device();
+    const bad = [
+      ['signed by a different key', await signin(e, dev, { signer: other }), 'signature'],
+      ['from a device that isn’t set up', await signin(e, other), 'unknown'],
+      ['from another website', await signin(e, dev, { origin: 'https://evil.example' }), 'origin'],
+      ['without Face ID / Touch ID', await signin(e, dev, { flags: 0x01 }), 'face'],
+      ['for another site name', await signin(e, dev, { rp: 'evil.example' }), 'site'],
+    ];
+    for (const [what, r, why] of bad) check('Face ID sign-in: refused when ' + what, r.status === 401 && r.body.reason === why && !r.body.session, JSON.stringify(r));
+    const s = String(ok.body.session || 'none.none');
+    const link = await P(e, '/link-create', { params: { pp: '400000', inc: '9000', rt: '6.5', cn: 'Pinellas', mr: '17.43' }, session: s });
+    const clients = await P(e, '/clients', { action: 'list', session: s });
+    const chk = await P(e, '/session-check', { session: s });
+    check('Face ID sign-in: works for making client links, saved clients and the sign-in check',
+      link.status === 200 && JSON.parse(e.LOOKUP_KV.m.get('link:' + link.body.id) || '{}').by === 'lender' && clients.status === 200 && Array.isArray(clients.body.clients) && chk.status === 200, JSON.stringify([link, clients, chk]));
+    const tampered = s.slice(0, -2) + (s.slice(-2) === 'AA' ? 'BB' : 'AA');
+    const t = await P(e, '/clients', { action: 'list', session: tampered });
+    check('Face ID sign-in: a changed sign-in is refused ("sign in again")', t.status === 401 && t.body.session === false, JSON.stringify(t));
+    later(12 * 3600 + 5);
+    const old = await P(e, '/clients', { action: 'list', session: s });
+    Date.now = realNow;
+    check('Face ID sign-in: ends after 12 hours', old.status === 401 && old.body.session === false, JSON.stringify(old));
+    const list = await P(e, '/passkeys', { action: 'list', session: s });
+    check('Face ID devices: the list shows names and dates only', list.status === 200 && (list.body.devices || []).length === 1 && list.body.devices[0].name === 'iPhone' && list.body.devices[0].pk === undefined, JSON.stringify(list));
+    await P(e, '/passkeys', { action: 'remove', id: enc(dev.credId), pin: PIN });
+    const gone = await P(e, '/clients', { action: 'list', session: s });
+    const gone2 = await signin(e, dev);
+    check('Face ID devices: removing a device ends its sign-ins and it can’t sign in again', gone.status === 401 && gone2.status === 401, JSON.stringify([gone, gone2]));
+  }
+
+  // The PIN / backup code also gives a 12-hour sign-in, which ends if the code is changed in Cloudflare
+  {
+    const e = fresh();
+    const pc = await P(e, '/pin-check', { pin: PIN });
+    const use = await P(e, '/clients', { action: 'list', session: pc.body.session });
+    e.LENDER_PIN = 'new-long-backup-code-0001';
+    const after = await P(e, '/clients', { action: 'list', session: pc.body.session });
+    check('backup code: a right code gives a sign-in; changing the code in Cloudflare ends it',
+      pc.status === 200 && typeof pc.body.session === 'string' && use.status === 200 && after.status === 401 && after.body.session === false, JSON.stringify([pc, use, after]));
+  }
+
+  // Wrong PIN / backup codes: a limit for the whole site, and Face ID keeps working
+  {
+    const e = fresh(); const dev = await device(); await setup(e, dev);
+    const tries = [];
+    for (let i = 0; i < 10; i++) tries.push((await P(e, '/pin-check', { pin: 'guess' + i }, '10.0.0.' + i)).status);
+    const right = await P(e, '/pin-check', { pin: PIN }, '10.0.1.1');
+    const face = await signin(e, dev);
+    check('backup code: 10 wrong codes from 10 different addresses lock it for the day, even the right one',
+      tries.every((x) => x === 401) && right.status === 429 && right.body.locked === true && /Face ID/.test(right.body.error || ''), JSON.stringify([tries, right]));
+    check('backup code: while it’s locked, Face ID still signs Chris in', face.status === 200 && typeof face.body.session === 'string', JSON.stringify(face));
+    const key = [...e.LOOKUP_KV.m.keys()].find((k) => k.startsWith('pinfail-site:'));
+    check('backup code: the day’s count is cleaned up after 2 days', key && e.LOOKUP_KV.ttl.get(key) === 172800, key);
+  }
+
+  // One alert email when the code locks (needs the alert design in EmailJS; without it, the log only)
+  {
+    const e = fresh(); emailsSent = 0; lastEmail = null; emailjsStatus = 200;
+    for (let i = 0; i < 12; i++) await P(e, '/pin-check', { pin: 'g' + i }, '10.1.0.' + i);
+    check('alert: nothing is emailed while the alert design isn’t set up', emailsSent === 0, String(emailsSent));
+    const altSrc = src.replace(/alertTemplateId: '[^']*'/, "alertTemplateId: 'template_alert1'");
+    const tmp2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wt2-')), 'worker.mjs');
+    fs.writeFileSync(tmp2, altSrc);
+    const w2 = (await import(pathToFileURL(tmp2).href)).default;
+    const e2 = fresh(); emailsSent = 0; lastEmail = null;
+    for (let i = 0; i < 15; i++) await postIp(w2, e2, '/pin-check', { pin: 'g' + i }, '10.2.0.' + i);
+    const month = [...e2.EMAIL_LIMITS_KV.m.entries()].find(([k]) => k.startsWith('month:'));
+    check('alert: exactly one email to sold@christoclose.com when the code locks', altSrc !== src && emailsSent === 1 && lastEmail && lastEmail.template_id === 'template_alert1'
+      && lastEmail.template_params.to_email === 'sold@christoclose.com' && /locked/.test(lastEmail.template_params.subject) && !/old-pin|guess|g1/.test(JSON.stringify(lastEmail)), JSON.stringify(lastEmail));
+    check('alert: it counts toward the monthly email allowance', month && month[1] === '1', JSON.stringify(month));
+  }
+}
+
 if (failures.length) {
   console.log(`\nWORKER TESTS FAILED — ${failures.length}:`);
   failures.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
 }
-console.log('\nWORKER TESTS PASSED — Save Scenario: no human check needed (a bad one refused; Share still needs it), 10/hour + 15/day per recipient, 5 addresses/day per link, 30/day + 190/month site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');
+console.log('\nWORKER TESTS PASSED — Face ID sign-in (passkeys) + site-wide backup-code limit + alert; Save Scenario: no human check needed (a bad one refused; Share still needs it), 10/hour + 15/day per recipient, 5 addresses/day per link, 30/day + 190/month site, duplicates, fail-closed; links from Chris only (Option B rule tested on and off).');

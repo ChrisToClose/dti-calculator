@@ -7,6 +7,7 @@
 //           LOOKUP_KV — same storage; also holds short client links (link:<id>, 90 days;
 //                       a client-made link ends with the link Chris made — D3 Option B)
 // Secrets:  LENDER_PIN — Chris's private PIN for making client links from the lender screen
+//           SESSION_KEY — Face ID sign-ins (Dec 13, 2026): a long random value, 32+ characters, set by Chris
 //           LOOKUP_KV — same KV storage: saved Realie answers + monthly Realie cap
 // Secret:   REALIE_API_KEY — Realie public-record lookups for counties without a county lookup
 //           GOOGLE_PLACES_KEY — Google address autocomplete in the tax lookup (Places API (New) only)
@@ -37,6 +38,9 @@ const EMAILJS_SETTINGS = {
   // so the new email (email/scenario-email-b6.html) can be tried without changing live emails. Empty = the B6 page
   // uses the normal design above. On publish day the new design replaces the normal one and this goes back to ''.
   testTemplateId: 'template_gl2uyw4', // "Calculator email TEST (B6)" in EmailJS, made Dec 6, 2026 as a copy of the normal one
+  // Dec 13, 2026: a plain EmailJS design for security alerts (To = {{to_email}}, Subject = {{subject}},
+  // body = {{message}}). Empty = no alert email; the alert is only written to the Worker log.
+  alertTemplateId: '',
 };
 // Save Scenario abuse limits (Q7, Chris decided Nov 9, 2026 — decision D3 Option A).
 // D3 Option B ("only people with a link Chris made") is added below: see LINK_REQUIRED.
@@ -111,6 +115,28 @@ const LINK_LIMITS = {
   clientPerDay: 300,        // client-made links (Share + Save), whole site, per day (Eastern)
   pinTriesPerHour: 10,      // wrong-PIN attempts per visitor per hour
 };
+
+// ── FACE ID SIGN-IN FOR THE LENDER SCREEN (passkeys) — Chris, Dec 13, 2026 ──
+// Chris: "can we do faceid instead of a pin?" Plan: project doc claude/DTI-Calculator-FACE-ID-PLAN.md.
+// - Secret SESSION_KEY (a long random value Chris pastes in Cloudflare, 32+ characters) signs the 2-minute
+//   Face ID challenges and the 12-hour sign-ins. Without it, Face ID is off and the PIN works exactly as before.
+// - Only the PUBLIC half of each passkey is kept, in LOOKUP_KV under "lo-passkeys" (up to maxPasskeys).
+//   The secret half never leaves Chris's Apple devices.
+// - LENDER_PIN becomes the long backup code (Chris swaps the value himself). Wrong codes: pinTriesPerHour per
+//   visitor (above) and backupTriesPerDay across the whole site; then the code is locked until midnight Eastern
+//   and one alert email goes to alertEmail. Face ID keeps working while the code is locked, so nobody can
+//   lock Chris out by guessing.
+const LENDER_AUTH = {
+  rpId: 'calc.christoclose.com',              // passkeys only work on this site (white-label: each LO's own address)
+  origins: ['https://calc.christoclose.com'], // pages that may use Face ID
+  sessionHours: 12,                           // Chris, Dec 13, 2026: "12 hours"
+  challengeSeconds: 120,
+  maxPasskeys: 5,
+  backupTriesPerDay: 10,                      // wrong PIN / backup codes a day, whole site
+  alertEmail: 'sold@christoclose.com',        // Chris, Dec 13, 2026
+};
+const PASSKEYS_KEY = 'lo-passkeys';
+const SIGN_IN_AGAIN_MSG = 'Please sign in again.';
 const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr', 'tax', 'ins', 'hoa', 'hs',
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
   'ad'];   // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
@@ -183,6 +209,19 @@ export default {
     }
     if (url.pathname === '/pin-check' && request.method === 'POST') {
       return handlePinCheck(request, env, json);
+    }
+    // ── Face ID for the lender screen (Dec 13, 2026) ──
+    if (url.pathname === '/passkey-setup' && request.method === 'POST') {
+      return handlePasskeySetup(request, env, json);
+    }
+    if (url.pathname === '/passkey-signin' && request.method === 'POST') {
+      return handlePasskeySignin(request, env, json);
+    }
+    if (url.pathname === '/passkeys' && request.method === 'POST') {
+      return handlePasskeys(request, env, json);
+    }
+    if (url.pathname === '/session-check' && request.method === 'POST') {
+      return handleSessionCheck(request, env, json);
     }
 
     // ── Saved clients (Chris, Nov 16, 2026): his own short list, behind his PIN ──
@@ -667,15 +706,256 @@ async function checkFromLink(env, body) {
 async function checkLenderPin(env, pin, ip) {
   if (!env.LENDER_PIN || !env.LOOKUP_KV) return false;
   const triesKey = 'pinfail:' + (await sha256Hex(ip || 'unknown')).slice(0, 16) + ':' + new Date().toISOString().slice(0, 13);
-  const tries = parseInt((await env.LOOKUP_KV.get(triesKey)) || '0', 10);
+  const siteKey = 'pinfail-site:' + easternDate(Date.now());   // Face ID plan (Dec 13, 2026): whole site, per day
+  const [triesRaw, siteRaw] = await Promise.all([env.LOOKUP_KV.get(triesKey), env.LOOKUP_KV.get(siteKey)]);
+  const tries = parseInt(triesRaw || '0', 10), siteTries = parseInt(siteRaw || '0', 10);
   if (tries >= LINK_LIMITS.pinTriesPerHour) return 'locked';
+  if (siteTries >= LENDER_AUTH.backupTriesPerDay) return 'locked-site';
   const a = await sha256Hex('pin:' + String(pin || ''));
   const b = await sha256Hex('pin:' + env.LENDER_PIN);
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   if (diff === 0 && String(pin || '').length > 0) return true;
-  await env.LOOKUP_KV.put(triesKey, String(tries + 1), { expirationTtl: 7200 });
+  await Promise.all([
+    env.LOOKUP_KV.put(triesKey, String(tries + 1), { expirationTtl: 7200 }),
+    env.LOOKUP_KV.put(siteKey, String(siteTries + 1), { expirationTtl: 172800 }),
+  ]);
+  if (siteTries + 1 === LENDER_AUTH.backupTriesPerDay) {
+    await sendSecurityAlert(env, 'Calculator: lender code locked for today',
+      'Someone entered a wrong lender PIN / backup code ' + LENDER_AUTH.backupTriesPerDay + ' times today on ' + LENDER_AUTH.rpId + '. '
+      + 'The code is locked until midnight Eastern. Face ID sign-in still works. '
+      + 'If this wasn\u2019t you, change LENDER_PIN in Cloudflare (christoclose-tax > Settings > Variables and Secrets).');
+  }
   return false;
+}
+// The answer to a refused PIN / backup code, the same on every lender route.
+function pinRefusal(ok, json) {
+  if (ok === 'locked') return json({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
+  if (ok === 'locked-site') return json({ error: 'Too many wrong PINs today. Use Face ID, or try again tomorrow.', locked: true }, 429);
+  if (ok === 'expired') return json({ error: SIGN_IN_AGAIN_MSG, session: false }, 401);
+  return json({ error: 'That PIN isn\u2019t right.', pin: false }, 401);
+}
+
+// Chris's lender actions accept EITHER a Face ID sign-in ("session") OR the PIN / backup code ("pin").
+async function checkLender(env, body, ip) {
+  if (body && body.session !== undefined) return (await readSession(env, body.session)) ? true : 'expired';
+  return checkLenderPin(env, body && body.pin, ip);
+}
+
+// One plain alert email to Chris (EmailJS, alert design). Never throws; without the design it only logs.
+async function sendSecurityAlert(env, subject, message) {
+  console.warn('SECURITY ALERT:', subject);
+  if (!EMAILJS_SETTINGS.alertTemplateId || !env.EMAILJS_PRIVATE_KEY) return false;
+  try {
+    const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: EMAILJS_SETTINGS.serviceId, template_id: EMAILJS_SETTINGS.alertTemplateId,
+        user_id: EMAILJS_SETTINGS.publicKey, accessToken: env.EMAILJS_PRIVATE_KEY,
+        template_params: { to_email: LENDER_AUTH.alertEmail, subject, message },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.ok && env.EMAIL_LIMITS_KV) {   // it counts toward EmailJS's monthly allowance like any email
+      const monthKey = 'month:' + easternDate(Date.now()).slice(0, 7);
+      const used = parseInt((await env.EMAIL_LIMITS_KV.get(monthKey)) || '0', 10);
+      await env.EMAIL_LIMITS_KV.put(monthKey, String(used + 1), { expirationTtl: 3456000 });
+    }
+    return r.ok;
+  } catch (e) { console.error('Security alert email failed:', e && e.message); return false; }
+}
+
+// ── Face ID (passkeys / WebAuthn), Dec 13, 2026 ───────────────────
+const b64u = {
+  enc(bytes) { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  dec(str) {
+    if (typeof str !== 'string' || str.length > 4096 || !/^[A-Za-z0-9_-]*$/.test(str)) return null;
+    try { return Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4)), (c) => c.charCodeAt(0)); }
+    catch (e) { return null; }
+  },
+};
+const utf8 = (t) => new TextEncoder().encode(t);
+const sameBytes = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+const sessionKeyOk = (env) => typeof env.SESSION_KEY === 'string' && env.SESSION_KEY.length >= 32;
+
+async function hmacKey(env) {
+  return crypto.subtle.importKey('raw', utf8(env.SESSION_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+// A small signed note: "payload.signature". Only this Worker (with SESSION_KEY) can make one.
+async function signNote(env, obj) {
+  const payload = b64u.enc(utf8(JSON.stringify(obj)));
+  return payload + '.' + b64u.enc(new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), utf8(payload))));
+}
+async function readNote(env, note, kind) {
+  if (!sessionKeyOk(env) || typeof note !== 'string' || note.length > 1500) return null;
+  const parts = note.split('.');
+  if (parts.length !== 2) return null;
+  const sig = b64u.dec(parts[1]), raw = b64u.dec(parts[0]);
+  if (!sig || !raw || !(await crypto.subtle.verify('HMAC', await hmacKey(env), sig, utf8(parts[0])))) return null;
+  let obj; try { obj = JSON.parse(new TextDecoder().decode(raw)); } catch (e) { return null; }
+  return obj && obj.k === kind && typeof obj.exp === 'number' && obj.exp > Date.now() / 1000 ? obj : null;
+}
+const pinStamp = async (env) => (await sha256Hex('stamp:' + String(env.LENDER_PIN || ''))).slice(0, 12);
+
+// A sign-in lasts LENDER_AUTH.sessionHours. One made with Face ID ends early if that passkey is removed;
+// one made with the PIN / backup code ends early if that code is changed in Cloudflare.
+async function makeSession(env, via) {
+  const exp = Math.floor(Date.now() / 1000) + LENDER_AUTH.sessionHours * 3600;
+  const note = { k: 'session', via, exp };
+  if (via === 'code') note.h = await pinStamp(env);
+  return { session: await signNote(env, note), expires: exp };
+}
+async function readSession(env, token) {
+  const s = await readNote(env, token, 'session');
+  if (!s || typeof s.via !== 'string') return null;
+  if (s.via === 'code') return s.h === (await pinStamp(env)) ? s : null;
+  return (await readPasskeys(env)).some((p) => p.id === s.via) ? s : null;
+}
+
+async function readPasskeys(env) {
+  if (!env.LOOKUP_KV) return [];
+  try { const list = JSON.parse((await env.LOOKUP_KV.get(PASSKEYS_KEY)) || '[]'); return Array.isArray(list) ? list : []; }
+  catch (e) { return []; }
+}
+
+async function newChallenge(env, use) {
+  const n = b64u.enc(crypto.getRandomValues(new Uint8Array(16)));
+  const note = await signNote(env, { k: 'challenge', use, n, exp: Math.floor(Date.now() / 1000) + LENDER_AUTH.challengeSeconds });
+  return b64u.enc(utf8(note));   // the bytes the browser signs, in the same text form the browser sends back
+}
+
+// Checks what every Face ID answer shares: the browser's note (clientDataJSON) and the authenticator's
+// data. Returns the parsed parts, or a refusal reason. The challenge can be used once.
+async function checkCeremony(env, body, type, use) {
+  const cdBytes = b64u.dec(body.clientDataJSON), ad = b64u.dec(body.authenticatorData);
+  if (!cdBytes || !ad || ad.length < 37) return { bad: 'parts' };
+  let cd; try { cd = JSON.parse(new TextDecoder().decode(cdBytes)); } catch (e) { return { bad: 'parts' }; }
+  if (!cd || cd.type !== type) return { bad: 'type' };
+  if (!LENDER_AUTH.origins.includes(cd.origin)) return { bad: 'origin' };
+  const chBytes = b64u.dec(cd.challenge);
+  const ch = chBytes && (await readNote(env, new TextDecoder().decode(chBytes), 'challenge'));
+  if (!ch || ch.use !== use) return { bad: 'challenge' };
+  if (!sameBytes(ad.slice(0, 32), new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(LENDER_AUTH.rpId))))) return { bad: 'site' };
+  if ((ad[32] & 0x01) === 0 || (ad[32] & 0x04) === 0) return { bad: 'face' };   // user present + verified (Face ID / Touch ID)
+  const usedKey = 'pkused:' + ch.n;
+  if (await env.LOOKUP_KV.get(usedKey)) return { bad: 'reused' };
+  await env.LOOKUP_KV.put(usedKey, '1', { expirationTtl: 300 });
+  return { cdBytes, ad };
+}
+
+// The authenticator signs in DER form; Cloudflare's crypto wants the two 32-byte numbers side by side.
+function derToRaw(der) {
+  if (!der || der.length < 8 || der[0] !== 0x30) return null;
+  let i = (der[1] & 0x80) ? 2 + (der[1] & 0x7f) : 2;
+  const out = new Uint8Array(64);
+  for (let k = 0; k < 2; k++) {
+    if (der[i] !== 0x02) return null;
+    const len = der[i + 1];
+    let v = der.slice(i + 2, i + 2 + len);
+    i += 2 + len;
+    while (v.length > 32 && v[0] === 0) v = v.slice(1);
+    if (v.length > 32 || v.length === 0) return null;
+    out.set(v, k * 32 + (32 - v.length));
+  }
+  return out;
+}
+const importPasskey = (spki) => crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+const passkeyOff = (json) => json({ error: 'Face ID isn\u2019t switched on yet.', off: true }, 503);
+
+// body: { step: 'options' | 'finish', session | pin, ...answer }. Setting up Face ID needs Chris already signed
+// in (Face ID) or his PIN / backup code.
+async function handlePasskeySetup(request, env, json) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Invalid request.' }, 400);
+  if (!sessionKeyOk(env) || !env.LOOKUP_KV) return passkeyOff(json);
+  const ok = await checkLender(env, body, request.headers.get('CF-Connecting-IP'));
+  if (ok !== true) return pinRefusal(ok, json);
+  const list = await readPasskeys(env);
+  if (body.step === 'options') {
+    if (list.length >= LENDER_AUTH.maxPasskeys) return json({ error: 'Face ID is already set up on ' + LENDER_AUTH.maxPasskeys + ' devices. Remove one first.', full: true }, 409);
+    return json({
+      challenge: await newChallenge(env, 'setup'),
+      rp: { id: LENDER_AUTH.rpId, name: LENDER.name.split(' ')[0] + '\u2019s calculator' },
+      user: { id: b64u.enc(utf8('lender:main')), name: LENDER.name, displayName: LENDER.name },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      attestation: 'none', timeout: LENDER_AUTH.challengeSeconds * 1000,
+      excludeCredentials: list.map((p) => ({ type: 'public-key', id: p.id })),
+    }, 200);
+  }
+  if (body.step !== 'finish') return json({ error: 'Invalid request.' }, 400);
+  if (list.length >= LENDER_AUTH.maxPasskeys) return json({ error: 'Face ID is already set up on ' + LENDER_AUTH.maxPasskeys + ' devices. Remove one first.', full: true }, 409);
+  const credId = b64u.dec(body.credentialId), spki = b64u.dec(body.publicKey);
+  if (!credId || credId.length < 16 || credId.length > 1023 || !spki || spki.length !== 91 || body.publicKeyAlgorithm !== -7) return json({ error: 'Face ID setup didn\u2019t work. Please try again.' }, 400);
+  const c = await checkCeremony(env, body, 'webauthn.create', 'setup');
+  if (c.bad) { console.warn('Face ID setup refused:', c.bad); return json({ error: 'Face ID setup didn\u2019t work. Please try again.', reason: c.bad }, 400); }
+  // The passkey in the authenticator's data must be the one the browser handed over
+  const ad = c.ad;
+  if ((ad[32] & 0x40) === 0 || ad.length < 55) return json({ error: 'Face ID setup didn\u2019t work. Please try again.', reason: 'parts' }, 400);
+  const idLen = (ad[53] << 8) | ad[54];
+  const cose = ad.slice(55 + idLen);
+  const at = (tag) => { for (let i = 0; i + 35 <= cose.length; i++) if (cose[i] === tag && cose[i + 1] === 0x58 && cose[i + 2] === 0x20) return cose.slice(i + 3, i + 35); return null; };
+  const x = at(0x21), y = at(0x22);   // COSE keys -2 (x) and -3 (y), 32 bytes each
+  if (!sameBytes(ad.slice(55, 55 + idLen), credId) || !x || !y || spki[26] !== 0x04 || !sameBytes(spki.slice(27, 59), x) || !sameBytes(spki.slice(59, 91), y)) {
+    return json({ error: 'Face ID setup didn\u2019t work. Please try again.', reason: 'key' }, 400);
+  }
+  try { await importPasskey(spki); } catch (e) { return json({ error: 'Face ID setup didn\u2019t work. Please try again.', reason: 'key' }, 400); }
+  const id = b64u.enc(credId);
+  if (list.some((p) => p.id === id)) return json({ error: 'Face ID is already set up on this device.' }, 409);
+  const name = String(body.name || 'Device').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) || 'Device';
+  list.push({ id, pk: b64u.enc(spki), name, added: Date.now() });
+  await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));
+  return json(Object.assign({ ok: true, devices: list.length }, await makeSession(env, id)), 200);
+}
+
+// body: { step: 'options' } or { step: 'finish', credentialId, clientDataJSON, authenticatorData, signature }
+async function handlePasskeySignin(request, env, json) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Invalid request.' }, 400);
+  if (!sessionKeyOk(env) || !env.LOOKUP_KV) return passkeyOff(json);
+  const list = await readPasskeys(env);
+  if (body.step === 'options') {
+    if (!list.length) return json({ none: true }, 200);
+    return json({ challenge: await newChallenge(env, 'signin'), rpId: LENDER_AUTH.rpId, userVerification: 'required',
+      timeout: LENDER_AUTH.challengeSeconds * 1000, allowCredentials: list.map((p) => ({ type: 'public-key', id: p.id })) }, 200);
+  }
+  if (body.step !== 'finish') return json({ error: 'Invalid request.' }, 400);
+  const refuse = (why) => { console.warn('Face ID sign-in refused:', why); return json({ error: 'Face ID didn\u2019t work. Try again, or use your backup code.', reason: why }, 401); };
+  const key = list.find((p) => p.id === body.credentialId);
+  if (!key) return refuse('unknown');
+  const sig = derToRaw(b64u.dec(body.signature));
+  if (!sig) return refuse('signature');
+  const c = await checkCeremony(env, body, 'webauthn.get', 'signin');
+  if (c.bad) return refuse(c.bad);
+  const cdHash = new Uint8Array(await crypto.subtle.digest('SHA-256', c.cdBytes));
+  const signed = new Uint8Array(c.ad.length + 32); signed.set(c.ad, 0); signed.set(cdHash, c.ad.length);
+  let good = false;
+  try { good = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await importPasskey(b64u.dec(key.pk)), sig, signed); } catch (e) { good = false; }
+  if (!good) return refuse('signature');
+  return json(Object.assign({ ok: true }, await makeSession(env, key.id)), 200);
+}
+
+// body: { session | pin, action: 'list' | 'remove', id? } — which devices have Face ID (names and dates only)
+async function handlePasskeys(request, env, json) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Invalid request.' }, 400);
+  if (!env.LOOKUP_KV) return passkeyOff(json);
+  const ok = await checkLender(env, body, request.headers.get('CF-Connecting-IP'));
+  if (ok !== true) return pinRefusal(ok, json);
+  let list = await readPasskeys(env);
+  if (body.action === 'remove') {
+    list = list.filter((p) => p.id !== body.id);
+    await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));
+  } else if (body.action !== 'list') return json({ error: 'Invalid request.' }, 400);
+  return json({ devices: list.map((p) => ({ id: p.id, name: p.name, added: p.added })) }, 200);
+}
+
+async function handleSessionCheck(request, env, json) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Invalid request.' }, 400);
+  const s = await readSession(env, body.session);
+  return s ? json({ ok: true, expires: s.exp }, 200) : json({ error: SIGN_IN_AGAIN_MSG, session: false }, 401);
 }
 
 async function readJson(request) {
@@ -734,9 +1014,8 @@ async function handleClients(request, env, json) {
   const body = await readJson(request);
   if (!body) return json({ error: 'Invalid request.' }, 400);
   if (!env.LOOKUP_KV) return json({ error: 'Saved clients aren\u2019t available right now.' }, 503);
-  const ok = await checkLenderPin(env, body.pin, request.headers.get('CF-Connecting-IP'));
-  if (ok === 'locked') return json({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
-  if (!ok) return json({ error: 'That PIN isn\u2019t right.', pin: false }, 401);
+  const ok = await checkLender(env, body, request.headers.get('CF-Connecting-IP'));
+  if (ok !== true) return pinRefusal(ok, json);
   const kv = env.LOOKUP_KV;
   let list = await readClients(kv);
   const action = body.action;
@@ -768,18 +1047,19 @@ async function handlePinCheck(request, env, json) {
   const body = await readJson(request);
   if (!body) return json({ error: 'Invalid request.' }, 400);
   const ok = await checkLenderPin(env, body.pin, request.headers.get('CF-Connecting-IP'));
-  if (ok === 'locked') return json({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
-  return ok ? json({ ok: true }, 200) : json({ error: 'That PIN isn\u2019t right.' }, 401);
+  if (ok !== true) return pinRefusal(ok, json);
+  // Face ID plan: a right PIN / backup code also gives a 12-hour sign-in (when Face ID is switched on),
+  // so the page doesn't have to keep the code
+  return json(Object.assign({ ok: true }, sessionKeyOk(env) ? await makeSession(env, 'code') : {}), 200);
 }
 
 async function handleLinkCreate(request, env, json) {
   const body = await readJson(request);
   if (!body) return json({ error: 'Invalid request.' }, 400);
   let by, trust = null;
-  if (body.pin !== undefined) {
-    const ok = await checkLenderPin(env, body.pin, request.headers.get('CF-Connecting-IP'));
-    if (ok === 'locked') return json({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
-    if (!ok) return json({ error: 'That PIN isn\u2019t right.', pin: false }, 401);
+  if (body.pin !== undefined || body.session !== undefined) {
+    const ok = await checkLender(env, body, request.headers.get('CF-Connecting-IP'));
+    if (ok !== true) return pinRefusal(ok, json);
     by = 'lender';
   } else {
     const token = typeof body.turnstileToken === 'string' ? body.turnstileToken.slice(0, 2048) : '';
