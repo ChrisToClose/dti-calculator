@@ -139,7 +139,10 @@ const PASSKEYS_KEY = 'lo-passkeys';
 const SIGN_IN_AGAIN_MSG = 'Please sign in again.';
 const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr', 'tax', 'ins', 'hoa', 'hs',
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
-  'ad'];   // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
+  'ad',    // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
+  'dl', 'po'];   // Paid-off debts (Chris, Dec 13, 2026): dl = each debt "name~payment~1/0" joined by "|" (1 = the client
+                 // may mark it paid off); po = which ones the client marked ("0,2"). dbt stays the full total.
+const LINK_FIELD_MAX = { ad: 120, nm: 40, nm2: 40, dl: 800 };
 const LINK_ID_RE = /^[A-Za-z0-9]{10}$/;
 
 // ── D3 Option B (Chris, Nov 14, 2026): Save Scenario emails and client-made links
@@ -620,7 +623,7 @@ function cleanLinkParams(incoming) {
   for (const key of LINK_FIELDS) {
     const v = incoming[key];
     if (v === undefined || v === null || v === '') continue;
-    out[key] = String(v).slice(0, key === 'ad' ? 120 : (key === 'nm' || key === 'nm2') ? 40 : 60);
+    out[key] = String(v).replace(/[<>\u0000-\u001f]/g, '').slice(0, LINK_FIELD_MAX[key] || 60);   // the page checks every value again
   }
   if (!out.pp || !out.inc || !out.rt) return null;   // the page reader checks every value again
   return out;
@@ -981,7 +984,7 @@ function cleanClient(c) {
   const out = {
     nm: text(c.nm), nm2: text(c.nm2),
     inc: money(c.inc, 10000000),
-    debts: Array.isArray(c.debts) ? c.debts.slice(0, 20).map((d) => money(d, 1000000)).filter((d) => d > 0) : [],
+    debts: [], dn: [], dk: [],   // each debt's payment, name and "client can mark it paid off" (Dec 13, 2026), kept in step
     lt: ['CONV', 'FHA', 'VA', 'USDA'].includes(c.lt) ? c.lt : 'CONV',
     tm: [15, 20, 25, 30].includes(Number(c.tm)) ? Number(c.tm) : 30,
     dp: (() => { if (c.dp == null || c.dp === '') return null; const n = Number(c.dp); return isFinite(n) && n >= 0 && n <= 50 ? Math.round(n * 2) / 2 : null; })(),   // down payment % (Nov 18, 2026)
@@ -990,6 +993,15 @@ function cleanClient(c) {
     ren: c.ren === true || c.ren === '1' || c.ren === 1,
     grn: money(c.grn, 1000000), pit: money(c.pit, 1000000),
   };
+  if (Array.isArray(c.debts)) {
+    c.debts.slice(0, 20).forEach((d, i) => {
+      const amt = money(d, 1000000);
+      if (!(amt > 0)) return;
+      out.debts.push(amt);
+      out.dn.push(Array.isArray(c.dn) ? String(c.dn[i] == null ? '' : c.dn[i]).replace(/[<>~|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '');
+      out.dk.push(Array.isArray(c.dk) ? c.dk[i] !== false && c.dk[i] !== 0 && c.dk[i] !== '0' : true);   // switch starts ON (Chris)
+    });
+  }
   if (!out.nm && !out.nm2) return null;      // a saved client needs a name to pick it by
   return out;
 }
