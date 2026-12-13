@@ -27,12 +27,14 @@
 <link rel="preload" href="/dti-calculator/fonts/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 /* Lender lock (Option A, Nov 10): a plain visit (no client link) hides the lender
-   setup until this device has Chris's PIN. Test computers (file:/localhost) skip it. */
+   setup until this device has Chris's PIN or a Face ID sign-in. Test computers (file:/localhost) skip it. */
 (function(){
   try {
     if (/[?&](s|client)=/.test(location.search)) return;
     if (/^(file:|https?:\/\/(localhost|127\.0\.0\.1)(:|\/))/.test(location.href)) return;
     if (localStorage.getItem('cc-lender-pin')) return;
+    var fs = JSON.parse(localStorage.getItem('cc-lender-session') || 'null');   /* Face ID sign-in (Dec 13, 2026) */
+    if (fs && fs.s && fs.exp * 1000 > Date.now() + 60000) return;
   } catch (e) {}
   document.documentElement.className += ' lender-locked';
 })();
@@ -2643,7 +2645,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.57.10',
+  version: '8.58.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -4216,10 +4218,10 @@ function mcRender(){
   if (!active && MC.list.length >= MC.slots) save.textContent = 'All ' + MC.slots + ' spots full';
 }
 function mcCall(body, okText){
-  var pin = getLenderPin();
-  if (!pin && !LOCAL_TEST) { mcMsg('Unlock with your PIN first.', 'err'); return Promise.resolve(null); }
+  var auth = lenderAuth();
+  if (!auth.session && !auth.pin && !LOCAL_TEST) { mcMsg('Unlock first.', 'err'); return Promise.resolve(null); }
   MC.busy = true; mcRender();
-  body.pin = pin;
+  Object.assign(body, auth);
   return linkCall('/clients', body).then(function(res){
     MC.busy = false;
     if (res.status === 200 && Array.isArray(res.body.clients)) {
@@ -4230,7 +4232,8 @@ function mcCall(body, okText){
       return res.body;
     }
     mcRender();
-    if (res.status === 401) mcMsg('Your PIN didn’t work — reload the page and enter it again.', 'err');
+    if (res.status === 401 && res.body && res.body.session === false) { setSession(null); lockLender('Your sign-in ended \u2014 please unlock again.'); }
+    else if (res.status === 401) mcMsg('Your PIN didn’t work — reload the page and enter it again.', 'err');
     else mcMsg(res.body && res.body.error ? res.body.error : 'Couldn’t reach your saved clients. Try again.', 'err');
     return null;
   }).catch(function(){ MC.busy = false; mcRender(); mcMsg('Couldn’t reach your saved clients. Check your connection.', 'err'); return null; });
@@ -4857,6 +4860,109 @@ function linkCall(path, body){
 function getLenderPin(){ try { return localStorage.getItem(LENDER_PIN_KEY) || ''; } catch(e){ return ''; } }
 function setLenderPin(v){ try { if (v) localStorage.setItem(LENDER_PIN_KEY, v); else localStorage.removeItem(LENDER_PIN_KEY); } catch(e){} }
 
+/* ── FACE ID SIGN-IN (passkeys) — Chris, Dec 13, 2026: "can we do faceid instead of a pin?" ──
+   The Worker checks Face ID and hands back a sign-in that lasts 12 hours. The page keeps only that sign-in
+   (never the PIN once the Worker gives sign-ins). Without Face ID switched on in the Worker, everything
+   works the old way: the PIN, remembered on the device. Plan: project doc DTI-Calculator-FACE-ID-PLAN. */
+var LENDER_SESSION_KEY = 'cc-lender-session', FACEID_LATER_KEY = 'cc-faceid-later';
+function getSession(){
+  try { var o = JSON.parse(localStorage.getItem(LENDER_SESSION_KEY) || 'null'); return o && o.s && o.exp * 1000 > Date.now() + 60000 ? o.s : ''; }
+  catch(e){ return ''; }
+}
+function setSession(r){ try { if (r && r.session) localStorage.setItem(LENDER_SESSION_KEY, JSON.stringify({ s: r.session, exp: r.expires })); else localStorage.removeItem(LENDER_SESSION_KEY); } catch(e){} }
+/* What a lender request carries: the sign-in when there is one, otherwise the remembered PIN */
+function lenderAuth(){ var s = getSession(); return s ? { session: s } : { pin: getLenderPin() }; }
+function faceIdOk(){ return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext); }
+function faceWord(){ var ua = navigator.userAgent || ''; return /Macintosh/.test(ua) && !(navigator.maxTouchPoints > 1) ? 'Touch ID' : 'Face ID'; }
+function deviceName(){ var ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Macintosh/.test(ua) ? 'Mac' : 'Computer'; }
+function bufToB64u(buf){ var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64uToBuf(t){ t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var bin = atob(t), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
+var FACEFACE_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="vertical-align:-5px;margin-right:8px"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1.2 3.6 1.2 5 0"/></svg>';
+function faceIdErrorText(e){ return e && e.name === 'NotAllowedError' ? faceWord() + ' was canceled or timed out. Try again.' : (e && e.message) || (faceWord() + ' didn’t work. Try again.'); }
+
+/* The Worker's one-time challenge, fetched BEFORE the tap: iPhones only allow Face ID right inside a tap. */
+function FaceIdOptions(path, body){
+  var self = this; self.opts = null; self.at = 0;
+  self.refresh = function(){ return linkCall(path, body()).then(function(res){ self.opts = res.status === 200 ? res.body : null; self.at = Date.now(); self.status = res.status; return self.opts; }); };
+  self.fresh = function(){ return self.opts && Date.now() - self.at < 100000 ? self.opts : null; };
+  self.timer = setInterval(function(){ self.refresh().catch(function(){}); }, 90000);
+  self.stop = function(){ clearInterval(self.timer); };
+}
+
+/* Face ID sign-in: the Worker's options (already fetched) → the device → the Worker. Resolves with the sign-in. */
+function faceIdSignIn(o){
+  return navigator.credentials.get({ publicKey: {
+    challenge: b64uToBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: 'required',
+    allowCredentials: (o.allowCredentials || []).map(function(c){ return { type: 'public-key', id: b64uToBuf(c.id) }; })
+  } }).then(function(cred){
+    var r = cred.response;
+    return linkCall('/passkey-signin', { step: 'finish', credentialId: bufToB64u(cred.rawId), clientDataJSON: bufToB64u(r.clientDataJSON),
+      authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature) });
+  }).then(function(res){
+    if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); return res.body; }
+    throw new Error((res.body && res.body.error) || (faceWord() + ' didn’t work. Try again.'));
+  });
+}
+
+/* Face ID setup on this device (Chris is already signed in). Resolves when the Worker has saved it. */
+function faceIdSetup(o){
+  return navigator.credentials.create({ publicKey: {
+    challenge: b64uToBuf(o.challenge), rp: o.rp, timeout: o.timeout, attestation: o.attestation,
+    user: { id: b64uToBuf(o.user.id), name: o.user.name, displayName: o.user.displayName },
+    pubKeyCredParams: o.pubKeyCredParams, authenticatorSelection: o.authenticatorSelection,
+    excludeCredentials: (o.excludeCredentials || []).map(function(c){ return { type: 'public-key', id: b64uToBuf(c.id) }; })
+  } }).then(function(cred){
+    var r = cred.response;
+    var pk = r.getPublicKey && r.getPublicKey(), ad = r.getAuthenticatorData && r.getAuthenticatorData(), alg = r.getPublicKeyAlgorithm && r.getPublicKeyAlgorithm();
+    if (!pk || !ad) throw new Error('This browser can’t set up ' + faceWord() + '. Try Safari or Chrome on your iPhone or Mac.');
+    return linkCall('/passkey-setup', Object.assign(lenderAuth(), { step: 'finish', credentialId: bufToB64u(cred.rawId), publicKey: bufToB64u(pk),
+      publicKeyAlgorithm: alg, clientDataJSON: bufToB64u(r.clientDataJSON), authenticatorData: bufToB64u(ad), name: deviceName() }));
+  }).then(function(res){
+    if (res.status === 200 && res.body.ok) { setSession(res.body); setLenderPin(''); return res.body; }
+    throw new Error((res.body && res.body.error) || ('Setting up ' + faceWord() + ' didn’t work. Try again.'));
+  }, function(e){
+    if (e && e.name === 'InvalidStateError') throw new Error(faceWord() + ' is already set up for you on this device.');
+    throw e;
+  });
+}
+
+/* After a backup code / PIN unlock: offer Face ID for next time (once; "Not now" hides it for 30 days) */
+function offerFaceId(){
+  if (!faceIdOk() || !getSession() || document.getElementById('faceid-offer')) return;
+  try { if (+localStorage.getItem(FACEID_LATER_KEY) > Date.now() - 30 * 86400000) return; } catch(e){}
+  var word = faceWord();
+  var prep = new FaceIdOptions('/passkey-setup', function(){ return Object.assign(lenderAuth(), { step: 'options' }); });
+  prep.refresh().then(function(o){
+    if (!o) { prep.stop(); return; }
+    var card = document.createElement('div'); card.id = 'faceid-offer';
+    card.style.cssText = 'margin:12px 16px;padding:14px 16px;border-radius:12px;background:var(--surface);border:2px solid var(--amber);color:var(--text);font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,0.08);';
+    var h = document.createElement('div'); h.style.cssText = 'font-weight:800;font-size:15px;margin-bottom:4px;'; h.innerHTML = FACEFACE_SVG; h.appendChild(document.createTextNode('Unlock with ' + word + ' next time?'));
+    var t = document.createElement('div'); t.id = 'faceid-offer-text'; t.style.cssText = 'font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;';
+    t.textContent = 'Set it up once on this device. You’ll stay signed in for 12 hours, then one ' + (word === 'Touch ID' ? 'touch' : 'look at your phone') + ' signs you back in.';
+    var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;';
+    var go = document.createElement('button'); go.type = 'button'; go.id = 'faceid-setup'; go.textContent = 'Set up ' + word;
+    go.style.cssText = 'flex:1;padding:10px;border-radius:8px;border:none;background:var(--yellow);color:#1B3A6B;font-weight:800;font-family:inherit;font-size:14px;cursor:pointer;';
+    var later = document.createElement('button'); later.type = 'button'; later.id = 'faceid-later'; later.textContent = 'Not now';
+    later.style.cssText = 'flex:1;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-weight:700;font-family:inherit;font-size:14px;cursor:pointer;';
+    function close(){ prep.stop(); card.remove(); }
+    later.onclick = function(){ try { localStorage.setItem(FACEID_LATER_KEY, String(Date.now())); } catch(e){} close(); };
+    go.onclick = function(){
+      var o2 = prep.fresh();
+      if (!o2) { t.textContent = 'One moment… then tap Set up ' + word + ' again.'; prep.refresh(); return; }
+      go.disabled = true; prep.opts = null;
+      faceIdSetup(o2).then(function(){
+        prep.stop(); h.innerHTML = '✓ ' + word + ' is set up';
+        t.textContent = 'Next time, tap “Unlock with ' + word + '.”'; row.innerHTML = '';
+        var ok = document.createElement('button'); ok.type = 'button'; ok.id = 'faceid-done'; ok.textContent = 'OK'; ok.style.cssText = later.style.cssText; ok.onclick = close; row.appendChild(ok);
+      }).catch(function(e){ go.disabled = false; t.textContent = faceIdErrorText(e); prep.refresh(); });
+    };
+    row.appendChild(go); row.appendChild(later);
+    card.appendChild(h); card.appendChild(t); card.appendChild(row);
+    var hdr = document.getElementById('setup-page-header');
+    if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(card, hdr.nextSibling); else close();
+  }).catch(function(){ prep.stop(); });
+}
+
 /* Small PIN box for Chris (once per device). Resolves with the PIN, or null if cancelled. */
 function askLenderPin(note){
   return new Promise(function(resolve){
@@ -4888,6 +4994,13 @@ function askLenderPin(note){
 
 /* Lender: store this scenario on the Worker and hand back the short link. */
 function makeLenderLink(params, retried){
+  if (getSession()) {   /* Face ID sign-in (Dec 13, 2026) */
+    return linkCall('/link-create', { params: params, session: getSession() }).then(function(res){
+      if (res.status === 200 && res.body.ok && res.body.id) return shortLinkUrl(res.body.id);
+      if (res.status === 401) { setSession(null); lockLender('Your sign-in ended \u2014 please unlock again.'); throw new Error('Please sign in again.'); }
+      throw new Error(res.body.error || 'Couldn\u2019t make the link. Please try again.');
+    });
+  }
   var pin = getLenderPin();
   var ready = pin ? Promise.resolve(pin) : askLenderPin(retried ? 'That PIN didn\u2019t match. Try again.' : null);
   return ready.then(function(p){
@@ -5126,7 +5239,11 @@ function lockLender(note){
     go.disabled = true; msg.textContent = '';
     linkCall('/pin-check', { pin: v }).then(function(res){
       go.disabled = false;
-      if (res.status === 200 && res.body.ok) { setLenderPin(v); box.remove(); unlockLender(); return; }
+      if (res.status === 200 && res.body.ok) {
+        if (res.body.session) { setSession(res.body); setLenderPin(''); } else setLenderPin(v);   /* Face ID era: keep the sign-in, not the code */
+        if (box._face) box._face.stop();
+        box.remove(); unlockLender(); offerFaceId(); return;
+      }
       msg.textContent = res.status === 401 ? 'That PIN isn\u2019t right.' : (res.body.error || 'Couldn\u2019t check the PIN. Please try again.');
       inp.select();
     }).catch(function(){ go.disabled = false; msg.textContent = 'Couldn\u2019t check the PIN. Check your connection.'; });
@@ -5136,6 +5253,42 @@ function lockLender(note){
   me.appendChild(lab); me.appendChild(row); me.appendChild(msg);
   box.appendChild(h); box.appendChild(t); box.appendChild(call); box.appendChild(mail); box.appendChild(me);
   document.body.appendChild(box);
+  gateFaceId(box, me, lab, row, msg, inp, first);
+}
+/* Face ID (Dec 13, 2026): when Face ID is set up (the Worker says so) the lender part shows "Unlock with Face ID";
+   the code box stays one tap away ("Use backup code instead"). */
+function gateFaceId(box, me, lab, row, msg, inp, first){
+  if (!faceIdOk()) return;
+  var word = faceWord();
+  var face = new FaceIdOptions('/passkey-signin', function(){ return { step: 'options' }; });
+  box._face = face;
+  face.refresh().then(function(o){
+    if (!o || o.none || !document.body.contains(box)) { face.stop(); return; }
+    var btn = document.createElement('button'); btn.type = 'button'; btn.id = 'gate-faceid';
+    btn.innerHTML = FACEFACE_SVG; btn.appendChild(document.createTextNode('Unlock with ' + word));
+    btn.style.cssText = 'display:block;box-sizing:border-box;width:100%;padding:12px 16px;border-radius:8px;border:2px solid var(--amber);background:transparent;color:var(--text);font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;';
+    var toCode = document.createElement('a'); toCode.href = '#'; toCode.id = 'gate-use-code'; toCode.textContent = 'Use backup code instead';
+    var toFace = document.createElement('a'); toFace.href = '#'; toFace.id = 'gate-use-faceid'; toFace.textContent = '\u2190 Use ' + word + ' instead';
+    [toCode, toFace].forEach(function(a){ a.style.cssText = 'display:inline-block;margin-top:10px;font-size:12px;color:var(--text-muted);text-decoration:underline;'; });
+    function show(useFace){
+      btn.style.display = toCode.style.display = useFace ? '' : 'none';
+      row.style.display = toFace.style.display = useFace ? 'none' : '';
+      lab.textContent = useFace ? first + ', unlock the lender screen' : first + ', unlock with your backup code';
+      msg.textContent = '';
+      if (!useFace) setTimeout(function(){ inp.focus(); }, 30);
+    }
+    toCode.onclick = function(e){ e.preventDefault(); show(false); };
+    toFace.onclick = function(e){ e.preventDefault(); show(true); };
+    btn.onclick = function(){
+      var opts = face.fresh();
+      if (!opts) { msg.textContent = 'One moment\u2026 then tap Unlock with ' + word + ' again.'; face.refresh(); return; }
+      btn.disabled = true; msg.textContent = ''; face.opts = null;
+      faceIdSignIn(opts).then(function(){ face.stop(); box.remove(); unlockLender(); })
+        .catch(function(e){ btn.disabled = false; msg.textContent = faceIdErrorText(e); face.refresh(); });
+    };
+    me.insertBefore(btn, msg); me.insertBefore(toCode, msg); me.insertBefore(toFace, msg);
+    show(true);
+  }).catch(function(){ face.stop(); });
 }
 function unlockLender(){
   document.documentElement.classList.remove('lender-locked');
@@ -5190,15 +5343,22 @@ function unlockLender(){
     startClient(p);
     return;
   }
-  /* Lender lock: test computers skip it; otherwise a device needs Chris's PIN */
-  if (!LOCAL_TEST && !getLenderPin()) { lockLender(); return; }
+  /* Lender lock: test computers skip it; otherwise a device needs a Face ID sign-in or Chris's PIN */
+  if (!LOCAL_TEST && !getSession() && !getLenderPin()) { lockLender(); return; }
   setParamsLocked(true);
   refreshAll();
-  /* A remembered PIN is re-checked quietly; if it's no longer right, lock again */
-  if (!LOCAL_TEST) {
+  if (!LOCAL_TEST && getSession()) {
+    /* A Face ID sign-in (12 hours) is re-checked quietly; if it has ended, lock again */
+    linkCall('/session-check', { session: getSession() }).then(function(res){
+      if (res.status === 401) { setSession(null); lockLender('Your sign-in ended \u2014 please unlock again.'); }
+      else loadMyClients();
+    }).catch(function(){});
+  } else if (!LOCAL_TEST) {
+    /* A remembered PIN is re-checked quietly; if it's no longer right, lock again. When the Worker hands back
+       a sign-in (Face ID switched on), the device keeps that instead and forgets the PIN (Face ID, Dec 13, 2026). */
     linkCall('/pin-check', { pin: getLenderPin() }).then(function(res){
       if (res.status === 401) { setLenderPin(''); lockLender('Your PIN changed \u2014 please enter it again.'); }
-      else loadMyClients();
+      else { if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); offerFaceId(); } loadMyClients(); }
     }).catch(function(){});
   }
 })();
@@ -5339,7 +5499,7 @@ function initClientView(p) {
   var emailEl = document.getElementById('client-email-link');
   if (emailEl) emailEl.href = 'mailto:'+CONFIG.lender.emailParts[0]+'@'+CONFIG.lender.emailParts[1];
 
-  /* -- Apply Now link (v8.57.10): from the lender settings, not typed into the button; no address = no button -- */
+  /* -- Apply Now link (Dec 13, 2026): from the lender settings, not typed into the button; no address = no button -- */
   var applyEl = document.getElementById('client-apply-link');
   if (applyEl) { var applyTo = CONFIG.lender.applyUrl || CONFIG.lender.website; if (applyTo) applyEl.href = applyTo; else applyEl.style.display = 'none'; }
 
