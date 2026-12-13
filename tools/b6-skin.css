@@ -192,7 +192,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .client-banner-wrap a { border-radius: 999px !important; font-weight: 700; }
 /* Apply Now is the quiet button: a client opening the lender's link has already given their numbers,
    so Call and Email lead. (Chris) */
-.client-banner-wrap a[href^="https://christoclose.com"] { color: var(--b6-ink) !important; background: var(--b6-panel) !important; border: 1.5px solid var(--border); font-weight: 700 !important; box-sizing: border-box; }
+#client-apply-link { color: var(--b6-ink) !important; background: var(--b6-panel) !important; border: 1.5px solid var(--border); font-weight: 700 !important; box-sizing: border-box; }
 /* The "?" in the top right corner (phones, before scrolling): navy with a white "?", the same as the floating
    one in the bottom corner. It was a white circle on a nearly white page and Chris could not find it. */
 #help-btn-top { background: var(--b6-ink) !important; color: #fff !important; border-color: var(--b6-ink) !important; box-shadow: 0 3px 10px rgba(var(--b6-ink-rgb), 0.25); }

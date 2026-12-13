@@ -1374,6 +1374,13 @@ async function readScreen(page, pattern) {
     if (S4.opened !== '$1,250/mo' || S4.dragged !== '$1,500/mo') failures.push(`HOA amount: should show a comma, $1,250/mo from the link and $1,500/mo after dragging (${JSON.stringify(S4)})`);
   }
 
+  /* S5. v8.57.10 (Chris, Dec 13, 2026): the client's Apply Now button goes to the apply link in the lender settings
+     (christoclose.com/application, his own short link to the APM application), not the home page, and opens in a new tab */
+  {
+    const S5 = await client.evaluate(() => { const a = document.getElementById('client-apply-link'); return a ? { href: a.href, setting: CONFIG.lender.applyUrl, target: a.target, rel: a.rel, shown: getComputedStyle(a).display !== 'none' } : null; });
+    if (!S5 || S5.href !== 'https://christoclose.com/application' || S5.href !== S5.setting || S5.target !== '_blank' || !/noopener/.test(S5.rel) || !S5.shown) failures.push(`Apply Now: should go to the lender setting's apply link (christoclose.com/application) in a new tab (${JSON.stringify(S5)})`);
+  }
+
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();
