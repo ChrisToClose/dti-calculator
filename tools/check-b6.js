@@ -52,6 +52,8 @@
       update when a number changes; rows stay level; on the tiles the tag never covers the name or the amount.
   17. Bottom of the client page on phones (Chris, Dec 13, 2026: "To much empty space"): scrolled to the end, at most
       90px of empty space sits under the last footer line, and the floating "?" covers none of the footer's words.
+  18. Income and Other Debts (Chris, Dec 13, 2026: "make the income and debts pills bigger"): on phones, bigger pills
+      (15px label, 17px amount), Income above Other Debts; on wide screens they stay one slim line in the DTI card.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -1137,6 +1139,30 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'phones: little empty space under the footer, and the ? never covers it', problems.join('\n          '));
+    }
+
+    // 18. Bigger Income and Other Debts pills on phones; the slim line on wide screens stays as it was
+    {
+      const problems = [];
+      for (const [vw, vh] of [[375, 667], [393, 852], [1440, 860]]) {
+        const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
+        await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/' + client);
+        await p.waitForTimeout(1200);
+        const c = await p.evaluate(() => Array.from(document.querySelectorAll('#client-chips > span')).map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), font: parseFloat(getComputedStyle(e).fontSize), val: parseFloat(getComputedStyle(e.querySelector('.chip-val')).fontSize) }; }));
+        if (c.length !== 2) problems.push(`${vw}x${vh}: expected 2 pills, found ${c.length}`);
+        else if (vw < 1000) {
+          if (!(c[0].bottom <= c[1].top)) problems.push(`${vw}x${vh}: Income should sit above Other Debts`);
+          if (c.some((x) => x.font < 15 || x.val < 17)) problems.push(`${vw}x${vh}: pills should be 15px / 17px (${JSON.stringify(c)})`);
+        } else {
+          if (Math.abs(c[0].top - c[1].top) > 4 || c[0].right > c[1].left) problems.push(`${vw}x${vh}: wide screens keep Income and Other Debts on one line (${JSON.stringify(c)})`);
+          if (c.some((x) => x.val !== x.font || x.font > 14)) problems.push(`${vw}x${vh}: wide screens keep the slim 13.5px line, amount the same size (${JSON.stringify(c)})`);
+        }
+        await ctx.close();
+      }
+      report(!problems.length, 'Income and Other Debts: bigger stacked pills on phones, slim line on wide screens', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 

@@ -367,9 +367,9 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
   #client-thermo-section .b6-basis { grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important; }
   #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
-  #client-thermo-section .b6-basis > #client-chips { justify-content: flex-start !important; gap: 2px 18px !important; }
+  #client-thermo-section .b6-basis > #client-chips { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-start !important; gap: 2px 18px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
-  #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); }
+  #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); font-size: inherit; }   /* phones get bigger pills (Dec 13); here they stay one slim line */
   #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
 
   /* Right column: the controls */

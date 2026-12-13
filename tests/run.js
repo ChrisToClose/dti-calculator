@@ -1386,6 +1386,21 @@ async function readScreen(page, pattern) {
     if (!S5 || S5.href !== 'https://christoclose.com/application' || S5.href !== S5.setting || S5.target !== '_blank' || !/noopener/.test(S5.rel) || !S5.shown) failures.push(`Apply Now: should go to the lender setting's apply link (christoclose.com/application) in a new tab (${JSON.stringify(S5)})`);
   }
 
+  /* S6. Bigger pills (Chris, Dec 13, 2026): on a phone, Income and Other Debts are bigger pills, Income above Other Debts */
+  {
+    const pg = await context.newPage(); await pg.setViewportSize({ width: 393, height: 852 });
+    pg.on('pageerror', (e) => pageErrors.push('bigger pills: ' + e.message));
+    await pg.goto(PAGE + '?client=1&pp=500000&dp=5&inc=11000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43');
+    await pg.waitForFunction(() => document.querySelectorAll('#client-chips > span').length === 2);
+    const S6 = await pg.evaluate(() => {
+      const c = Array.from(document.querySelectorAll('#client-chips > span')).map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), font: parseFloat(getComputedStyle(e).fontSize), val: parseFloat(getComputedStyle(e.querySelector('.chip-val')).fontSize), text: e.textContent }; });
+      return c;
+    });
+    await pg.close();
+    if (!(S6[0].text.includes('Income') && S6[1].text.includes('Other Debts') && S6[0].bottom <= S6[1].top && S6[0].font >= 15 && S6[1].font >= 15 && S6[0].val >= 17 && S6[1].val >= 17))
+      failures.push(`Income and Other Debts pills: on a phone they should be bigger (15px label, 17px amount) with Income above Other Debts (${JSON.stringify(S6)})`);
+  }
+
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();
