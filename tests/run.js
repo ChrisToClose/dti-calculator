@@ -2096,7 +2096,8 @@ async function readScreen(page, pattern) {
       const { credentials } = await F1.cdp.send('WebAuthn.getCredentials', { authenticatorId: F1.authenticatorId });
       // a new computer: its own (empty) Face ID, plus the phone nearby that holds the first device's passkey
       const F2 = await context(envD);
-      const { authenticatorId: phone } = await F2.cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'cable', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      // 'usb' stands in for the phone: like a phone over a QR code, it is a "cross-platform" authenticator (GitHub's browser has no 'cable')
+      const { authenticatorId: phone } = await F2.cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'usb', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
       for (const c of credentials) await F2.cdp.send('WebAuthn.addCredential', { authenticatorId: phone, credential: c });
       await F2.page.goto(SITE); await F2.page.waitForSelector('#gate-faceid', { timeout: 4000 }).catch(() => {});
       await F2.page.click('#gate-faceid'); await unlocked(F2.page);
