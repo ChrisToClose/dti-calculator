@@ -143,7 +143,7 @@ const CASES = [
   { name: 'usual', page: BASE,
     has: ['For: Sarah', 'Reopen your scenario', 'Link works until ' + UNTIL, 'Ratios look good!', 'Property tax is an estimate.',
       'Ask ' + CHRIS_FIRST + ' about it.', 'Mortgage Insurance', 'Equal Housing Opportunity', 'Prepared by ' + L.name, 'You: 38.062%'],
-    not: ['Flood Insurance', 'HOA', 'Community Fee', 'Interest Rate', 'Rental Property Shortfall', 'Current home', 'ACTUAL', 'QUOTED', '{{', '}}'],
+    not: ['Flood Insurance', 'HOA', 'Community Fee', 'Interest Rate', 'Rental Property Shortfall', 'Current home', 'ACTUAL', 'QUOTED', 'paid off before closing', '{{', '}}'],
     tags: { EST: 3 }, link: 'https://calc.christoclose.com/b6/?s=AbCdEfGhJk' },
   { name: 'red zone', page: Object.assign({}, BASE, { dti_status: 'OVER LIMIT', back_dti: '52.336%', front_dti: '42.336%', bar_pos: 95.2 }),
     has: ['DTI is over the limit. Give ' + CHRIS_FIRST + ' a call.', '52.336%'], not: ['Ratios look good!'] },
@@ -159,6 +159,9 @@ const CASES = [
     not: ['Property tax is an estimate', 'EST'], tags: { ACTUAL: 2, QUOTED: 1 } },
   { name: 'FHA', page: Object.assign({}, BASE, { loan_type: 'FHA', down_payment: '3.5% ($14,000)', mi_tag: '' }),
     has: ['Mortgage Insurance', 'FHA back-end DTI limits'], not: ['QUOTED'], tags: { EST: 2 } },
+  // Paid-off debts (Dec 13, 2026): when the client checks a debt as paid off, the lender flag line shows under the status
+  { name: 'paid off', page: Object.assign({}, BASE, { other_debts: '$1,100', pdf_note: 'Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is 55.571% (over the limit).' }),
+    has: ['Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is 55.571% (over the limit).'] },
   { name: 'no saved link', page: BASE, link: false, not: ['Reopen your scenario', 'Link works until'] },
   { name: 'no names', page: Object.assign({}, BASE, { client_names: '' }), not: ['For:'] },
   { name: 'no DTI', page: (() => { const p = Object.assign({}, BASE, { dti_status: 'N/A', back_dti: 'N/A', front_dti: 'N/A' });
@@ -226,6 +229,8 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
       for (const width of [700, 375]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
         await page.setContent(html, { waitUntil: 'load' });
+        // By hand only: EMAIL_PICTURES=<folder> saves a picture of each case (nothing is saved on GitHub)
+        if (process.env.EMAIL_PICTURES) await page.screenshot({ path: path.join(process.env.EMAIL_PICTURES, c.name.replace(/\W+/g, '-') + '-' + width + '.png'), fullPage: true });
         const got = await page.evaluate(() => {
           const img = document.querySelector('img');
           const cols = [...document.querySelectorAll('div')].filter((d) => /inline-block/.test(d.getAttribute('style') || '') && /min-width:50%/.test(d.getAttribute('style') || ''))
