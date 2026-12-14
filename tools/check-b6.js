@@ -55,9 +55,9 @@
       (15px label, 17px amount), Income above Other Debts; on wide screens they stay one slim line in the DTI card.
   19. Debt boxes on the lender screen (Dec 13, 2026): "Store card", "1919" and "50000" fit inside the name, monthly
       payment and payoff boxes at phone, tablet and computer widths.
-
-   This never blocks a publish to live. It only protects the test page.
-   When the B6 look moves into the preview page for real, this file and b6/ go away.
+  20. Upright tablets (Chris, Dec 14, 2026: "B: two columns"): from 760px wide the client screen has two columns
+      (numbers left, never pinned; controls right), the tour treats it as wide, nothing spills sideways; an iPad
+      mini held upright (744px) keeps the phone layout; the lender screen still waits for 1000px.
    ============================================================ */
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -1186,6 +1186,69 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'lender debt boxes: name, monthly payment and payoff fit at every width', problems.join('\n          '));
+    }
+
+    // 20. Upright tablets (Chris, Dec 14, 2026: "B: two columns"): from 760px wide the client screen has two columns,
+    //     numbers on the left, controls on the right, and the left column never pins; an iPad mini held upright
+    //     (744px) keeps the phone layout. The lender screen still waits for 1000px. Nothing spills sideways.
+    {
+      const problems = [];
+      const SIZES = [[744, 1133, false], [768, 1024, true], [820, 1180, true], [834, 1194, true], [999, 800, true], [1180, 820, true]];
+      for (const [vw, vh, two] of SIZES) {
+        const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+        await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/' + client);
+        await p.waitForTimeout(1200);
+        const at = vw + 'x' + vh;
+        const m = await p.evaluate(async () => {
+          const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top + scrollY, b: b.bottom + scrollY, w: b.width }; };
+          const sec = document.getElementById('client-thermo-section'), sl = document.getElementById('client-sliders-section');
+          const card = sec.querySelector('.b6-dti') || sec;
+          const out = { sideways: document.documentElement.scrollWidth - innerWidth, sec: r(sec), sl: r(sl), card: r(card),
+            back: r(document.getElementById('client-back-dti')), front: r(document.getElementById('client-front-dti')),
+            basisInside: !!sec.querySelector('.b6-basis'),
+            cta: Array.from(document.querySelectorAll('.client-banner-wrap > .b6-cta > a')).map(r) };
+          window.scrollTo(0, 1400); await new Promise((res) => setTimeout(res, 400));
+          out.pinned = sec.classList.contains('is-sticky');
+          out.secTopAfter = Math.round(sec.getBoundingClientRect().top);
+          return out;
+        });
+        if (m.sideways > 0) problems.push(`${at}: the page spills ${m.sideways}px sideways`);
+        const side = m.sec.r <= m.sl.l + 1 && Math.abs(m.sec.t - m.sl.t) < 60;
+        if (two) {
+          if (!side) problems.push(`${at}: expected the numbers left of the controls (numbers ${Math.round(m.sec.l)}–${Math.round(m.sec.r)}, controls ${Math.round(m.sl.l)}–${Math.round(m.sl.r)})`);
+          if (m.pinned) problems.push(`${at}: the numbers pinned to the top while scrolling (two columns never pin)`);
+          if (m.secTopAfter < 0 || m.secTopAfter > 40) problems.push(`${at}: after scrolling, the numbers column should stay in view near the top (top at ${m.secTopAfter}px)`);
+          if (!m.basisInside) problems.push(`${at}: Income and Other Debts should sit inside the numbers card`);
+          if (m.back.r > m.card.r + 1 || m.front.r > m.card.r + 1) problems.push(`${at}: a DTI number runs past the card's edge`);
+          if (m.back.r > m.front.l + 1 && Math.abs(m.back.t - m.front.t) < 20) problems.push(`${at}: the back-end and front-end numbers overlap`);
+          if (m.cta.length !== 3 || m.cta.some((c) => Math.abs(c.t - m.cta[0].t) > 2) || m.cta.some((c) => c.r > vw)) problems.push(`${at}: Call / Email / Apply should sit on one row inside the screen`);
+        } else if (side) problems.push(`${at}: an iPad mini held upright should keep the phone layout (one column)`);
+        // the client tour treats two columns as wide (its words float beside each stop)
+        const tourWide = await p.evaluate(async () => {
+          const b = document.getElementById('help-btn'); if (!b) return 'no ? button';
+          window.scrollTo(0, 0); b.click(); await new Promise((res) => setTimeout(res, 500));
+          const t = document.getElementById('b6-tour'); if (!t || t.hidden) return 'the tour did not open';
+          const w = t.classList.contains('is-wide'); const skip = t.querySelector('.b6-tour-skip'); if (skip) skip.click();
+          return w;
+        });
+        if (tourWide !== two) problems.push(`${at}: the client tour should be ${two ? 'wide' : 'phone'} style (got ${tourWide})`);
+        await ctx.close();
+      }
+      // the lender screen on an upright iPad keeps one column (its two columns start at 1000px)
+      {
+        const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 } });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/'); await p.waitForTimeout(900);
+        const inLeft = await p.evaluate(() => { document.querySelectorAll('#setup-page').forEach((e) => { e.style.display = ''; });
+          const b = document.getElementById('btn-copy-link'), w = document.getElementById('lender-thermo-wrap'); return !!(b && w && w.contains(b)); });
+        if (inLeft) problems.push('820x1180 lender: the link card moved into the numbers column (the lender layout should still wait for 1000px)');
+        await ctx.close();
+      }
+      report(!problems.length, 'upright tablets: client two columns from 760px (iPad mini stays one column), lender unchanged', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 

@@ -1648,12 +1648,14 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
   #client-main { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 
-/* ── CLIENT, WIDE SCREENS (laptop, desktop, tablet held sideways) — Chris, Dec 1, 2026
+/* ── CLIENT, WIDE SCREENS (laptop, desktop, tablets either way up) — Chris, Dec 1, 2026
    Two columns: the numbers on the left stay in view, the controls scroll on the right.
-   Under 1000px wide (phones, upright tablets) nothing here applies: the skinny layout stays.
+   From 760px wide (Chris, Dec 14, 2026: upright iPads get two columns too, "B: two columns"; an iPad mini
+   held upright is 744px and keeps the phone layout). Under 760px (phones) nothing here applies.
+   760–999px gets its own tighter spacing in the block right after this one.
    The b6-boot script stops the "pin to the top" behavior on wide screens, because the left column
-   already stays put by itself. ── */
-@media (min-width: 1000px) {
+   already stays put by itself. The lender screen's two columns still start at 1000px. ── */
+@media (min-width: 760px) {
   /* No empty band under the footer: that room exists on phones so the floating "?" never covers the last lines */
   #client-main { padding-bottom: 0 !important; }
   #client-main > .b6-page {
@@ -1716,8 +1718,20 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 @media (min-width: 1300px) {
   #client-main > .b6-page { max-width: 1176px !important; padding: 0 28px; }
 }
+/* Upright tablets, 760–999px wide (Chris, Dec 14, 2026: "B: two columns"): two equal columns with slim side
+   margins, a smaller header, and smaller big numbers so the left column fits. The corner "?" floats over the
+   right column's edge while scrolling, as it does on phones, so the footer keeps the phones' room under it. */
+@media (min-width: 760px) and (max-width: 999.98px) {
+  #client-main { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important; }
+  #client-main > .b6-page { padding: 0 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
+  .client-banner-wrap > img { width: 64px !important; height: 64px !important; }
+  .client-banner-wrap > .b6-title { font-size: 24px !important; }
+  .client-banner-wrap > .b6-cta > a { padding: 0 12px; font-size: 13px !important; }
+  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
+  #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 30px !important; }
+}
 /* Short laptop screens: tighten the left column so all of it fits without scrolling */
-@media (min-width: 1000px) and (max-height: 760px) {
+@media (min-width: 760px) and (max-height: 760px) {
   #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
@@ -3317,7 +3331,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.0.0',
+  version: '9.1.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -7785,7 +7799,7 @@ function initClientView(p) {
 
   /* ============================================================
      CLIENT: GENERATE PDF, in the B6 look (Chris, Dec 6, 2026)
-     Since v9.0.0 this is the page's only PDF drawing. It only decides how the saved PDF looks: every figure on it is the same
+     Since the B6 switch (Dec 14, 2026) this is the page's only PDF drawing. It only decides how the saved PDF looks: every figure on it is the same
      "params" the email gets, and no number is worked out here.
 
      The page, top to bottom: a navy header (photo, brand, lender), the scenario name, the DTI
@@ -8221,6 +8235,9 @@ function initClientView(p) {
 /* B6 look: the few things the look needs the page to do. Nothing here touches a number. */
 (function(){
   function byId(id){ return document.getElementById(id); }
+  /* Where the two-column layouts start. Must match the "CLIENT, WIDE SCREENS" (760px) and lender wide
+     (1000px) blocks in the b6-skin style block. Upright iPads (Dec 14, 2026) get the client's two columns. */
+  var CLIENT_WIDE = '(min-width: 760px)', LENDER_WIDE = '(min-width: 1000px)';
   /* Each thing this script does is a "step", boxed off on its own: if one fails, it says so in the
      browser's console and the others still run. */
   function step(what, fn){
@@ -8279,13 +8296,13 @@ function initClientView(p) {
       else if (!pinned && parseFloat(spacer.style.height) > 0) sec.classList.add('is-sticky');
     }
     new MutationObserver(fixPin).observe(sec, { attributes: true, attributeFilter: ['class'] });
-    onScreen('(min-width: 1000px)', function(matches){ isWide = matches; fixPin(); });
+    onScreen(CLIENT_WIDE, function(matches){ isWide = matches; fixPin(); });
   });
 
   /* Client, wide screens: the income-and-debts strip moves into the DTI card (left column, always in view). */
   step('client wide layout: income and debts on the left', function(){
     var basis = document.querySelector('.b6-basis'), grid = byId('client-compact-grid');
-    if (basis && grid) moveOnScreen('(min-width: 1000px)', basis, grid.parentNode, grid);
+    if (basis && grid) moveOnScreen(CLIENT_WIDE, basis, grid.parentNode, grid);
   });
 
   /* Lender, wide and tall enough: the "Generate Client Link" card moves under the numbers on the left,
@@ -8293,7 +8310,7 @@ function initClientView(p) {
   step('lender wide layout: link card on the left', function(){
     var wrap = byId('lender-thermo-wrap'), copyBtn = byId('btn-copy-link');
     var linkCard = copyBtn && copyBtn.closest ? copyBtn.closest('.card') : null;
-    if (wrap && linkCard) moveOnScreen('(min-width: 1000px) and (min-height: 760px)', linkCard, wrap, null);
+    if (wrap && linkCard) moveOnScreen(LENDER_WIDE + ' and (min-height: 760px)', linkCard, wrap, null);
   });
 
   /* Client tour (Chris, Dec 3, 2026). The "?" button starts a short tour of the real page: each stop dims
@@ -8397,9 +8414,11 @@ function initClientView(p) {
     ];
 
     var ui = null, list = [], at = 0, opener = null, moving = 0, pinH = 160;   /* pinH: the pinned DTI bar's height, as last seen */
-    var wideQ = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+    /* "wide" = the screen showing two columns: from 760px for the client, from 1000px for the lender */
+    var clientWideQ = window.matchMedia ? window.matchMedia(CLIENT_WIDE) : null;
+    var lenderWideQ = window.matchMedia ? window.matchMedia(LENDER_WIDE) : null;
     var sec = byId('client-thermo-section'), spacer = byId('client-thermo-spacer');
-    function wide(){ return !!(wideQ && wideQ.matches); }
+    function wide(){ var q = lenderTour ? lenderWideQ : clientWideQ; return !!(q && q.matches); }
     function shown(el){ if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
     function partsOf(s){ var p = []; try { p = s.parts(); } catch (e) {} return p.filter(shown); }
     function box(parts){
