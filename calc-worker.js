@@ -14,7 +14,6 @@
 const GITHUB = 'https://christoclose.github.io/dti-calculator';
 const SITE = 'https://calc.christoclose.com';
 const LINK_ID_RE = /^[A-Za-z0-9]{10}$/;
-const DEFAULT_IMAGE = GITHUB + '/og-image-1200x630-3.png';
 // iMessage shows only the preview TITLE, so the details go into the title too.
 // '\n' tries a real second line; if iMessage flattens it, switch to ' \u00b7 '.
 const TITLE_JOIN = '\n';
@@ -132,7 +131,8 @@ function rewriteMeta(html, caption, pageUrl) {
   if (!caption) return html;
   html = setMeta(html, 'property', 'og:title', caption.title);
   html = setMeta(html, 'property', 'og:description', caption.description);
-  html = setMeta(html, 'property', 'og:image', DEFAULT_IMAGE);
+  // The picture is left as the page has it (Dec 14, 2026): the preview page shows its own (new) picture, the
+  // live page its own, and publishing a page with a new picture changes client links' picture with it.
   html = setMeta(html, 'name', 'twitter:title', caption.title);
   html = setMeta(html, 'name', 'twitter:description', caption.description);
   html = html.replace(/<title>[^<]*<\/title>/i, () => '<title>' + esc(caption.pageTitle) + '</title>');

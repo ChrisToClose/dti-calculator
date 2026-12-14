@@ -74,7 +74,9 @@ const meta = (html, key) => { const m = head(html).match(new RegExp('<meta (?:pr
   check('caption title (two lines)', meta(html, 'og:title') === 'Sarah’s Home Payment Estimate&#10;$400K home · Pinellas · Nov 10', meta(html, 'og:title'));
   check('caption description', meta(html, 'og:description') === '$400K home · Pinellas · Nov 10', meta(html, 'og:description'));
   check('caption og:url keeps link', meta(html, 'og:url') === 'https://calc.christoclose.com/?s=AbCdEfGhJk');
-  check('caption image stays', meta(html, 'og:image') === GH + '/og-image-1200x630-3.png');
+  // the picture is the page's own (Dec 14, 2026): a new picture on the page reaches client links when the page is published
+  check('caption image is the page\'s own', meta(html, 'og:image') === meta(PAGE, 'og:image') && /\.png$/.test(meta(PAGE, 'og:image') || ''), meta(html, 'og:image'));
+  check('twitter image is the page\'s own', meta(html, 'twitter:image') === meta(PAGE, 'twitter:image'), meta(html, 'twitter:image'));
   check('caption <title>', head(html).includes('<title>Sarah’s Home Payment Estimate · $400K home · Pinellas · Nov 10</title>'));
   check('twitter title matches', meta(html, 'twitter:title') === meta(html, 'og:title'));
   check('last name never shown', !head(html).includes('Jones') && !head(html).includes('jones'));
