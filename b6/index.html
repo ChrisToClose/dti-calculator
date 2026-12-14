@@ -578,13 +578,16 @@ body.dark-mode .mc-name { color: #fff; }
 /* PAID-OFF DEBTS (Chris, Dec 13, 2026): each debt has a name the client sees, and a switch: may the client mark it paid off */
 #debt-list .debt-row input.debt-name { flex: 1.2; min-width: 0; width: auto; }
 /* each debt's payoff amount (Chris, Dec 13, 2026: "the pay off amount needs to be entered by me"): its own line under name + payment */
-#debt-list .debt-payoff-wrap { flex-basis: 100%; position: relative; }
+#debt-list .debt-payoff-wrap { position: relative; }
 #debt-list .debt-payoff-wrap input { width: 100%; padding-right: 118px; }
 .debt-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; color: var(--text-muted); pointer-events: none; }
 #debt-list .debt-row > .prefix-wrap { position: relative; }
-/* the monthly payment box keeps a set width so its number always shows (Dec 13, 2026: on a computer the box shrank to
-   about 21px inside and hid the payment); the name box takes what's left */
+/* Two lines per debt, so nothing gets squeezed in the lender's narrow column (Dec 13, 2026: three boxes on one line hid
+   the payment, then the name): line 1 = name + monthly payment (set width, so the number always shows);
+   line 2 = payoff amount + the remove button. */
 #debt-list .debt-row > .prefix-wrap:not(.debt-payoff-wrap) { flex: 0 0 112px; }
+#debt-list .debt-row input.debt-name { flex: 1 1 0; }
+#debt-list .debt-row > .debt-payoff-wrap { flex: 1 1 calc(100% - 42px); }
 #debt-list .debt-row > .prefix-wrap .debt-input { padding-right: 36px; }
 #debt-list .debt-row > .prefix-wrap .debt-unit { right: 9px; }
 #debt-list .debt-allow { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 6px 2px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; text-transform: none; letter-spacing: 0; }
@@ -2126,8 +2129,8 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
                   <input type="number" id="other-debts" class="debt-input" value="0" min="0" step="1" inputmode="decimal" aria-label="Debt 1, monthly payment">
                   <span class="debt-unit">/mo</span>
                 </div>
-                <button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>
                 <div class="prefix-wrap debt-payoff-wrap"><span class="prefix">$</span><input type="number" class="debt-payoff" min="0" step="1" inputmode="decimal" aria-label="Debt 1, payoff amount"><span class="debt-unit">payoff amount</span></div>
+                <button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>
                 <label class="debt-allow"><input type="checkbox" class="debt-allow-box" role="switch" checked aria-label="Debt 1: client can mark this paid off"><span>Client can mark this paid off<span class="debt-allow-note"></span></span></label>
               </div>
             </div>
@@ -3304,7 +3307,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.59.3',
+  version: '8.59.4',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -4779,8 +4782,8 @@ function addDebtRow(value, focus, name, allow, payoff){
   var row = document.createElement('div'); row.className = 'debt-row';
   row.innerHTML = '<input type="text" class="debt-name" maxlength="24" placeholder="Car, Visa\u2026" autocomplete="off">'
     + '<div class="prefix-wrap"><span class="prefix">$</span><input type="number" class="debt-input" min="0" step="1" inputmode="decimal"><span class="debt-unit">/mo</span></div>'
-    + '<button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>'
     + '<div class="prefix-wrap debt-payoff-wrap"><span class="prefix">$</span><input type="number" class="debt-payoff" min="0" step="1" inputmode="decimal"><span class="debt-unit">payoff amount</span></div>'
+    + '<button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>'
     + '<label class="debt-allow"><input type="checkbox" class="debt-allow-box" role="switch" checked><span>Client can mark this paid off<span class="debt-allow-note"></span></span></label>';
   list.appendChild(row);
   var inp = row.querySelector('.debt-input');
