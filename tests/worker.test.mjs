@@ -816,7 +816,7 @@ async function post(env, path, body) {
     check('Face ID setup: works and signs Chris in', done.status === 200 && done.body.ok && typeof done.body.session === 'string' && done.body.devices === 1, JSON.stringify(done));
     check('Face ID setup: only the public half of the key, a name and a date are kept',
       stored.length === 1 && Object.keys(stored[0]).sort().join() === 'added,id,name,pk' && stored[0].name === 'iPhone' && stored[0].id === enc(dev.credId), JSON.stringify(stored));
-    const again = await P(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(await device(), right.body.challenge)));
+    const again = await P(e, '/passkey-setup', Object.assign({ step: 'finish', session: done.body.session }, await setupAnswer(await device(), right.body.challenge)));
     check('Face ID setup: a challenge works only once', again.status === 400 && again.body.reason === 'reused', JSON.stringify(again));
   }
 
@@ -843,9 +843,14 @@ async function post(env, path, body) {
     const late = await P(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(await device(), opt.body.challenge)));
     Date.now = realNow;
     check('Face ID setup: a challenge older than 2 minutes is refused', late.status === 400 && late.body.reason === 'challenge', JSON.stringify(late));
-    const e5 = fresh();
-    for (let i = 0; i < 5; i++) await setup(e5, await device());
-    const sixth = await P(e5, '/passkey-setup', { step: 'options', pin: PIN });
+    const e5 = fresh(); const d1 = await device();
+    await setup(e5, d1);   // the first with the backup code; the others with a fresh Face ID sign-in from it (Dec 13 rule 4)
+    for (let i = 1; i < 5; i++) {
+      const si = await signin(e5, d1), oi = await P(e5, '/passkey-setup', { step: 'options', session: si.body.session });
+      await P(e5, '/passkey-setup', Object.assign({ step: 'finish', session: si.body.session }, await setupAnswer(await device(), oi.body.challenge)));
+    }
+    const s6 = await signin(e5, d1);
+    const sixth = await P(e5, '/passkey-setup', { step: 'options', session: s6.body.session });
     check('Face ID setup: at most 5 devices', JSON.parse(e5.LOOKUP_KV.m.get('lo-passkeys') || '[]').length === 5 && sixth.status === 409, JSON.stringify(sixth));
   }
 
@@ -887,7 +892,8 @@ async function post(env, path, body) {
     check('Face ID sign-in: ends after 12 hours', old.status === 401 && old.body.session === false, JSON.stringify(old));
     const list = await P(e, '/passkeys', { action: 'list', session: s });
     check('Face ID devices: the list shows names and dates only', list.status === 200 && (list.body.devices || []).length === 1 && list.body.devices[0].name === 'iPhone' && list.body.devices[0].pk === undefined, JSON.stringify(list));
-    await P(e, '/passkeys', { action: 'remove', id: enc(dev.credId), pin: PIN });
+    const fs1 = await signin(e, dev);   // removing needs a fresh Face ID sign-in (Dec 13 rule 5)
+    await P(e, '/passkeys', { action: 'remove', id: enc(dev.credId), session: fs1.body.session });
     const gone = await P(e, '/clients', { action: 'list', session: s });
     const gone2 = await signin(e, dev);
     check('Face ID devices: removing a device ends its sign-ins and it can’t sign in again', gone.status === 401 && gone2.status === 401, JSON.stringify([gone, gone2]));
@@ -933,6 +939,66 @@ async function post(env, path, body) {
     check('alert: exactly one email to sold@christoclose.com when the code locks', altSrc !== src && emailsSent === 1 && lastEmail && lastEmail.template_id === 'template_alert1'
       && lastEmail.template_params.to_email === 'sold@christoclose.com' && /locked/.test(lastEmail.template_params.subject) && !/old-pin|guess|g1/.test(JSON.stringify(lastEmail)), JSON.stringify(lastEmail));
     check('alert: it counts toward the monthly email allowance', month && month[1] === '1', JSON.stringify(month));
+  }
+  // Lock design rules 4-6 (Chris, Dec 13, 2026, 8:25 PM): once a device has Face ID, only a fresh Face ID sign-in from a
+  // device already set up can add or remove one; the backup code adds only the first; each add/remove emails an alert.
+  {
+    const altSrc = src.replace(/alertTemplateId: '[^']*'/, "alertTemplateId: 'template_alert1'");
+    const tmp3 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wt3-')), 'worker.mjs'); fs.writeFileSync(tmp3, altSrc);
+    const w3 = (await import(pathToFileURL(tmp3).href)).default;
+    const Q = (env, p, b) => postIp(w3, env, p, b);
+    const e = fresh(); emailsSent = 0; lastEmail = null; emailjsStatus = 200;
+    const A = await device(), B = await device(), C = await device();
+    const o1 = await Q(e, '/passkey-setup', { step: 'options', pin: PIN });
+    const first = await Q(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(A, o1.body.challenge, { name: 'iPhone' })));
+    const firstAlert = emailsSent === 1 && lastEmail && /New Face ID device added/.test(lastEmail.template_params.subject) && /"iPhone"/.test(lastEmail.template_params.message) && lastEmail.template_params.to_email === 'sold@christoclose.com';
+    check('Face ID rule 4: the backup code adds the first device, and an alert email goes out', first.status === 200 && first.body.devices === 1 && firstAlert, JSON.stringify([first.status, lastEmail]));
+    const code = await Q(e, '/pin-check', { pin: PIN });
+    const byPin = await Q(e, '/passkey-setup', { step: 'options', pin: PIN });
+    const byCode = await Q(e, '/passkey-setup', { step: 'options', session: code.body.session });
+    const signA = async () => { const o = await Q(e, '/passkey-signin', { step: 'options' }); return Q(e, '/passkey-signin', Object.assign({ step: 'finish' }, await signinAnswer(A, o.body.challenge))); };
+    const sA = await signA();
+    later(6 * 60);
+    const byOld = await Q(e, '/passkey-setup', { step: 'options', session: sA.body.session });
+    Date.now = realNow;
+    check('Face ID rule 4: a second device can’t be added with the backup code, a code sign-in, or a Face ID sign-in older than 5 minutes',
+      [byPin, byCode, byOld].every((r) => r.status === 403 && r.body.needsFaceId === true) && code.status === 200 && typeof code.body.session === 'string', JSON.stringify([byPin, byCode, byOld]));
+    const sneak = await Q(e, '/passkey-setup', Object.assign({ step: 'finish', pin: PIN }, await setupAnswer(C, 'x')));
+    check('Face ID rule 4: skipping straight to the finish step is refused the same way', sneak.status === 403 && sneak.body.needsFaceId === true && JSON.parse(e.LOOKUP_KV.m.get('lo-passkeys') || '[]').length === 1, JSON.stringify(sneak));
+    emailsSent = 0;
+    const sA2 = await signA();
+    const o2 = await Q(e, '/passkey-setup', { step: 'options', session: sA2.body.session });
+    const second = await Q(e, '/passkey-setup', Object.assign({ step: 'finish', session: sA2.body.session }, await setupAnswer(B, o2.body.challenge, { name: 'Mac' })));
+    check('Face ID rule 4: a fresh Face ID sign-in from a device already set up adds a second device (alert email)',
+      o2.status === 200 && second.status === 200 && second.body.devices === 2 && emailsSent === 1 && lastEmail && /"Mac"/.test(lastEmail.template_params.message), JSON.stringify([o2.status, second]));
+    const list = await Q(e, '/passkeys', { action: 'list', session: code.body.session });
+    const a = (list.body.devices || []).find((d) => d.name === 'iPhone'), b = (list.body.devices || []).find((d) => d.name === 'Mac');
+    check('Face ID devices: the list shows each device’s name, date added and last used (any sign-in can see it)',
+      list.status === 200 && a && typeof a.used === 'number' && b && b.used === null && typeof b.added === 'number' && a.pk === undefined, JSON.stringify(list));
+    const listB = await Q(e, '/passkeys', { action: 'list', session: second.body.session });
+    check('Face ID devices: the list marks the device you\u2019re signed in on (none for a code sign-in)',
+      (listB.body.devices || []).filter((d) => d.here).map((d) => d.name).join() === 'Mac' && (list.body.devices || []).every((d) => d.here === false), JSON.stringify([listB.body, list.body]));
+    const sB = second.body.session;
+    const rmPin = await Q(e, '/passkeys', { action: 'remove', id: enc(B.credId), pin: PIN });
+    const rmCode = await Q(e, '/passkeys', { action: 'remove', id: enc(B.credId), session: code.body.session });
+    later(6 * 60);
+    const rmOld = await Q(e, '/passkeys', { action: 'remove', id: enc(B.credId), session: sA2.body.session });
+    Date.now = realNow;
+    check('Face ID rule 5: a device can’t be removed with the backup code, a code sign-in, or an old Face ID sign-in',
+      [rmPin, rmCode, rmOld].every((r) => r.status === 403 && r.body.needsFaceId === true) && JSON.parse(e.LOOKUP_KV.m.get('lo-passkeys') || '[]').length === 2, JSON.stringify([rmPin, rmCode, rmOld]));
+    emailsSent = 0;
+    const sA3 = await signA();
+    const rm = await Q(e, '/passkeys', { action: 'remove', id: enc(B.credId), session: sA3.body.session });
+    const bGone = await Q(e, '/clients', { action: 'list', session: sB });
+    check('Face ID rule 5: a fresh Face ID sign-in removes a device, ends its sign-ins, and emails an alert',
+      rm.status === 200 && (rm.body.devices || []).length === 1 && bGone.status === 401 && emailsSent === 1 && lastEmail && /removed/.test(lastEmail.template_params.subject) && /"Mac"/.test(lastEmail.template_params.message), JSON.stringify([rm, bGone.status, lastEmail && lastEmail.template_params]));
+    check('Face ID rule 6: the alert emails carry no client data or keys', lastEmail && !/pk|session|old-pin|income|\$\d/.test(JSON.stringify(lastEmail.template_params)), JSON.stringify(lastEmail && lastEmail.template_params));
+    emailjsStatus = 500;
+    const sA4 = await signA();
+    const o3 = await Q(e, '/passkey-setup', { step: 'options', session: sA4.body.session });
+    const third = await Q(e, '/passkey-setup', Object.assign({ step: 'finish', session: sA4.body.session }, await setupAnswer(C, o3.body.challenge, { name: 'iPad' })));
+    emailjsStatus = 200;
+    check('Face ID rule 6: if the alert email fails, adding the device still works', third.status === 200 && third.body.devices === 2, JSON.stringify(third));
   }
 }
 

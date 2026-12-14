@@ -132,11 +132,15 @@ const LENDER_AUTH = {
   sessionHours: 12,                           // Chris, Dec 13, 2026: "12 hours"
   challengeSeconds: 120,
   maxPasskeys: 5,
+  freshMinutes: 5,                            // adding or removing a device needs a Face ID sign-in this recent (Dec 13, 2026)
   backupTriesPerDay: 10,                      // wrong PIN / backup codes a day, whole site
   alertEmail: 'sold@christoclose.com',        // Chris, Dec 13, 2026
 };
 const PASSKEYS_KEY = 'lo-passkeys';
 const SIGN_IN_AGAIN_MSG = 'Please sign in again.';
+// Lock design rules 4 and 5 (Chris, Dec 13, 2026): once one device has Face ID, only a fresh Face ID sign-in from a
+// device already set up can add or remove one. The backup code can add only the very first device.
+const NEEDS_FACEID_MSG = 'For your security, adding or removing a Face ID device needs a fresh Face ID sign-in from a device you already set up. Tap "Unlock with Face ID" (on a new device, choose your iPhone), then try again within 5 minutes.';
 const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr', 'tax', 'ins', 'hoa', 'hs',
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
   'ad',    // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
@@ -806,7 +810,7 @@ const pinStamp = async (env) => (await sha256Hex('stamp:' + String(env.LENDER_PI
 // one made with the PIN / backup code ends early if that code is changed in Cloudflare.
 async function makeSession(env, via) {
   const exp = Math.floor(Date.now() / 1000) + LENDER_AUTH.sessionHours * 3600;
-  const note = { k: 'session', via, exp };
+  const note = { k: 'session', via, exp, iat: Math.floor(Date.now() / 1000) };   // iat: when it was made
   if (via === 'code') note.h = await pinStamp(env);
   return { session: await signNote(env, note), expires: exp };
 }
@@ -816,6 +820,13 @@ async function readSession(env, token) {
   if (s.via === 'code') return s.h === (await pinStamp(env)) ? s : null;
   return (await readPasskeys(env)).some((p) => p.id === s.via) ? s : null;
 }
+
+// A Face ID sign-in (not the code) from a device that's still set up, made in the last few minutes
+async function freshFaceId(env, token) {
+  const s = await readSession(env, token);
+  return !!s && s.via !== 'code' && typeof s.iat === 'number' && Math.floor(Date.now() / 1000) - s.iat <= LENDER_AUTH.freshMinutes * 60;
+}
+function whenEastern(t) { return new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }) + ' Eastern'; }
 
 async function readPasskeys(env) {
   if (!env.LOOKUP_KV) return [];
@@ -876,6 +887,7 @@ async function handlePasskeySetup(request, env, json) {
   const ok = await checkLender(env, body, request.headers.get('CF-Connecting-IP'));
   if (ok !== true) return pinRefusal(ok, json);
   const list = await readPasskeys(env);
+  if (list.length && !(await freshFaceId(env, body.session))) return json({ error: NEEDS_FACEID_MSG, needsFaceId: true }, 403);
   if (body.step === 'options') {
     if (list.length >= LENDER_AUTH.maxPasskeys) return json({ error: 'Face ID is already set up on ' + LENDER_AUTH.maxPasskeys + ' devices. Remove one first.', full: true }, 409);
     return json({
@@ -910,6 +922,8 @@ async function handlePasskeySetup(request, env, json) {
   const name = String(body.name || 'Device').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) || 'Device';
   list.push({ id, pk: b64u.enc(spki), name, added: Date.now() });
   await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));
+  await sendSecurityAlert(env, 'New Face ID device added',   // rule 6: plain words, no client data; never blocks
+    'A new Face ID device was added to your calculator\'s lender screen: "' + name + '", ' + whenEastern(Date.now()) + '. You now have ' + list.length + ' device' + (list.length === 1 ? '' : 's') + '.\n\nIf this wasn\'t you: sign in with Face ID, remove it under "Your devices", and change your backup code in Cloudflare.');
   return json(Object.assign({ ok: true, devices: list.length }, await makeSession(env, id)), 200);
 }
 
@@ -937,10 +951,13 @@ async function handlePasskeySignin(request, env, json) {
   let good = false;
   try { good = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await importPasskey(b64u.dec(key.pk)), sig, signed); } catch (e) { good = false; }
   if (!good) return refuse('signature');
+  key.used = Date.now();   // "last used" for the device list
+  await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));
   return json(Object.assign({ ok: true }, await makeSession(env, key.id)), 200);
 }
 
-// body: { session | pin, action: 'list' | 'remove', id? } — which devices have Face ID (names and dates only)
+// body: { session | pin, action: 'list' | 'remove', id? } — which devices have Face ID (names and dates only).
+// Listing needs any sign-in; removing needs a fresh Face ID sign-in (rule 5).
 async function handlePasskeys(request, env, json) {
   const body = await readJson(request);
   if (!body) return json({ error: 'Invalid request.' }, 400);
@@ -949,10 +966,17 @@ async function handlePasskeys(request, env, json) {
   if (ok !== true) return pinRefusal(ok, json);
   let list = await readPasskeys(env);
   if (body.action === 'remove') {
-    list = list.filter((p) => p.id !== body.id);
-    await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));
+    if (!(await freshFaceId(env, body.session))) return json({ error: NEEDS_FACEID_MSG, needsFaceId: true }, 403);
+    const gone = list.find((p) => p.id === body.id);
+    if (gone) {
+      list = list.filter((p) => p.id !== body.id);
+      await env.LOOKUP_KV.put(PASSKEYS_KEY, JSON.stringify(list));   // its sign-ins end with it (readSession)
+      await sendSecurityAlert(env, 'Face ID device removed',
+        'A Face ID device was removed from your calculator\'s lender screen: "' + gone.name + '", ' + whenEastern(Date.now()) + '. You now have ' + list.length + ' device' + (list.length === 1 ? '' : 's') + '.\n\nIf this wasn\'t you: sign in with Face ID and change your backup code in Cloudflare.');
+    }
   } else if (body.action !== 'list') return json({ error: 'Invalid request.' }, 400);
-  return json({ devices: list.map((p) => ({ id: p.id, name: p.name, added: p.added })) }, 200);
+  const me = await readSession(env, body.session);   // marks the device this sign-in came from ("this device")
+  return json({ devices: list.map((p) => ({ id: p.id, name: p.name, added: p.added, used: p.used || null, here: !!me && me.via === p.id })) }, 200);
 }
 
 async function handleSessionCheck(request, env, json) {
