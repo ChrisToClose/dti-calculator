@@ -57,6 +57,8 @@
      W. Short client links (S5): lender PIN, short link = same screen, Share + PDF QR short, long links + unknown ids expired;
         D3 Option B: Share + Save send the link the page came from; shares of shares work; links not from Chris can't Save/Share;
         lender lock screen (plain visit without the PIN sees no setup; wrong/old PIN stays locked)
+     PD. Paid-off debts (Chris, Dec 13, 2026): debt names + "client can mark this paid off" on the lender screen; the
+        client's "pay off a debt?" question, list, DTI change, pulse at 40%+, Share/Save/email/PDF; odd links ignored
      FX. Face ID for the lender screen (Chris, Dec 13, 2026): the real page at calc.christoclose.com talks to the REAL
         tax-worker.js (run here with fake storage) and a virtual Face ID device in the test browser: PIN unlock keeps a
         sign-in, not the PIN; "Set up Face ID"; next visit shows "Unlock with Face ID" and it works; links and saved clients
@@ -655,7 +657,7 @@ async function readScreen(page, pattern) {
       const want = (k, v) => { if (M[k] !== v) failures.push(`My Clients: ${k} should be ${JSON.stringify(v)}, got ${JSON.stringify(M[k])}`); };
       want('empty', 'empty'); want('count0', '0 of 5 spots');
       want('before', 'Sarah|Mike|9000|400+24+80+119|623|FHA|15|6.5|700|10 set');
-      want('sentClient', JSON.stringify({ nm: 'Sarah', nm2: 'Mike', inc: 9000, debts: [400, 24, 80, 119], lt: 'FHA', dp: 10, tm: 15, rt: 6.5, fco: 700, ren: false, grn: 0, pit: 0 }));
+      want('sentClient', JSON.stringify({ nm: 'Sarah', nm2: 'Mike', inc: 9000, debts: [400, 24, 80, 119], dn: ['', '', '', ''], dk: [true, true, true, true], lt: 'FHA', dp: 10, tm: 15, rt: 6.5, fco: 700, ren: false, grn: 0, pit: 0 }));
       want('sentHasPin', true);
       want('afterSave', 'Sarah & Mike'); want('saveLabel', 'Update Sarah & Mike'); want('msg', 'Sarah & Mike saved.');
       want('cleared', '||0|0|0|CONV|30|6.5|760|10 not set');
@@ -1399,6 +1401,141 @@ async function readScreen(page, pattern) {
     await pg.close();
     if (!(S6[0].text.includes('Income') && S6[1].text.includes('Other Debts') && S6[0].bottom <= S6[1].top && S6[0].font >= 15 && S6[1].font >= 15 && S6[0].val >= 17 && S6[1].val >= 17))
       failures.push(`Income and Other Debts pills: on a phone they should be bigger (15px label, 17px amount) with Income above Other Debts (${JSON.stringify(S6)})`);
+  }
+
+  /* PD. Paid-off debts (Chris, Dec 13, 2026; his mock v3 OK'd). Lender: each debt has a name and a "client can mark this
+     paid off" switch (ON for new debts); the link carries them as dl. Client: "Curious how your numbers change if you pay off
+     a debt?" (closed; pulses at 40%+ DTI until tapped); checking a debt takes its payment out of the DTI; Share and Save
+     carry the choices; the email and PDF say what was assumed paid off. Old links and saved clients work as before. */
+  {
+    const PDF = []; const pg = await context.newPage(); await pg.setViewportSize({ width: 393, height: 852 });
+    pg.on('pageerror', (e) => pageErrors.push('paid-off debts: ' + e.message)); pg.setDefaultTimeout(5000);
+    const P = (m) => failures.push('Paid-off debts: ' + m);
+    try {
+    // 1. Lender screen
+    await pg.goto(PAGE); await pg.waitForFunction(() => typeof addDebtRow === 'function');
+    const L = await pg.evaluate(() => {
+      if (typeof setDebtList !== 'function' || !document.querySelector('#debt-list .debt-name')) return { missing: true };
+      setDebtList([919, 900, 200, 50], ['Car', 'Vi<sa>|~', 'Store card', ''], [true, true, false, true]);
+      const rows = () => Array.from(document.querySelectorAll('#debt-list .debt-row'));
+      const out = { names: rows().map((r) => r.querySelector('.debt-name').value), dl: buildClientParams().dl, total: S.otherDebts,
+        needs: rows().map((r) => r.classList.contains('needs-name')), prof: (({ debts, dn, dk }) => ({ debts, dn, dk }))(mcProfileFromScreen()) };
+      rows()[0].querySelector('.debt-remove').click();
+      out.moved = { name: rows()[0].querySelector('.debt-name').value, amt: document.getElementById('other-debts').value, allow: rows()[0].querySelector('.debt-allow-box').checked, rows: rows().length };
+      addDebtRow('', false); out.newOn = rows().pop().querySelector('.debt-allow-box').checked;
+      setDebtList([100, 50]); out.noNames = buildClientParams().dl === undefined;
+      out.oldClient = rows().map((r) => r.querySelector('.debt-name').value + '/' + r.querySelector('.debt-allow-box').checked).join(',');
+      setDebtList([]);
+      return out;
+    });
+    if (L.missing) P('the lender screen has no debt name boxes');
+    else {
+      if (L.names.join('|') !== 'Car|Vi sa|Store card|' || L.total !== 2069) P(`debt names should be plain text, none of < > | ~ (${JSON.stringify(L.names)}, total ${L.total})`);
+      if (L.dl !== 'Car~919~1|Vi sa~900~1|Store card~200~0|~50~1') P(`the client link should list each debt as name~payment~switch (${L.dl})`);
+      if (L.needs.join(',') !== 'false,false,false,true') P(`a debt the client may mark but with no name should say "add a name" (${L.needs})`);
+      if (JSON.stringify(L.prof) !== JSON.stringify({ debts: [919, 900, 200, 50], dn: ['Car', 'Vi sa', 'Store card', ''], dk: [true, true, false, true] })) P(`a saved client should keep each debt's name and switch (${JSON.stringify(L.prof)})`);
+      if (L.moved.name !== 'Vi sa' || L.moved.amt !== '900' || L.moved.allow !== true || L.moved.rows !== 3) P(`removing the first debt moves the next one up with its name and switch (${JSON.stringify(L.moved)})`);
+      if (!L.newOn) P('a new debt\'s switch should start ON');
+      if (!L.noNames) P('with no debt names, the link should carry no debt list (the client sees just the total, as before)');
+      if (L.oldClient !== '/true,/true') P(`an older saved client (no names) loads with empty names and switches ON (${L.oldClient})`);
+    }
+
+    // 2. Client screen
+    const DL = 'Car~919~1|Visa~900~1|Store card~200~0';
+    const Q = '?client=1&pp=500000&dp=5&rt=6.5&cn=Pinellas&mr=17.43&inc=11000&dbt=2019&ts=Dec%2013%2C%202026';
+    const dtiOf = async (q) => { await pg.goto(PAGE + q); await pg.waitForFunction(() => /%/.test(document.getElementById('client-back-dti').textContent)); return pg.textContent('#client-back-dti'); };
+    const dtiCar = await dtiOf(Q.replace('dbt=2019', 'dbt=1100'));
+    const dtiAll = await dtiOf(Q);
+    const shown = () => pg.evaluate(() => { const e = document.getElementById('payoff'); return !!e && !e.hidden && e.offsetParent !== null; });
+    if (await shown()) P('a link with no debt list (an older link) should not show the question');
+    await pg.goto(PAGE + Q + '&dl=' + encodeURIComponent(DL)); await pg.waitForFunction(() => /%/.test(document.getElementById('client-back-dti').textContent));
+    const C = await pg.evaluate(async (dtiAll) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const e = (id) => document.getElementById(id);
+      const vis = (id) => { const x = e(id); return !!x && !x.hidden && x.offsetParent !== null; };
+      if (!e('payoff')) return { missing: true };
+      const ask = document.querySelector('#payoff .payoff-ask');
+      const out = { shown: vis('payoff'), open: vis('payoff-body'), pulse: ask.classList.contains('pulse'), anim: getComputedStyle(ask).animationName, q: ask.textContent.trim(), dti: e('client-back-dti').textContent };
+      e('payoff-ask').click(); await wait(60);
+      out.ask = { open: vis('payoff-body'), pulse: ask.classList.contains('pulse'), boxes: document.querySelectorAll('.payoff-box').length, fixed: Array.from(document.querySelectorAll('.payoff-row.fixed .payoff-name')).map((x) => x.firstChild.textContent),
+        rows: Array.from(document.querySelectorAll('.payoff-row')).map((r) => r.querySelector('.payoff-name').firstChild.textContent + ' ' + r.querySelector('.payoff-amt').textContent),
+        intro: e('payoff-body').textContent.replace(/\s+/g, ' ').trim(), dti: e('client-back-dti').textContent };
+      document.querySelector('.payoff-box[data-i="0"]').click(); await wait(60);
+      out.car = { dti: e('client-back-dti').textContent, chips: e('client-chips').textContent, paid: !!document.querySelector('.payoff-row.paid') };
+      e('payoff-ask').click(); await wait(60);
+      out.off = { dti: e('client-back-dti').textContent, chips: e('client-chips').textContent, open: vis('payoff-body'), checked: document.querySelectorAll('.payoff-box:checked').length, pulse: ask.classList.contains('pulse') };
+      e('payoff-ask').click(); document.querySelector('.payoff-box[data-i="0"]').click(); await wait(60);
+      return out;
+    }, dtiAll);
+    if (C.missing) P('the client screen has no "pay off a debt?" question');
+    else {
+      if (!C.shown || C.open || C.q !== 'Curious how your numbers change if you pay off a debt?') P(`the question should show, closed (${JSON.stringify({ shown: C.shown, open: C.open, q: C.q })})`);
+      if (!C.pulse || C.anim !== 'payoff-pulse') P(`at ${C.dti} DTI (40% or more) the question should pulse (${C.pulse}, ${C.anim})`);
+      if (!C.ask.open || C.ask.pulse) P('tapping the question opens the list and stops the pulse');
+      if (C.ask.boxes !== 2 || C.ask.fixed.join() !== 'Store card' || C.ask.rows.join(' | ') !== 'Car $919/mo | Visa $900/mo | Store card $200/mo') P(`each debt shows its name and payment; only allowed ones get a box (${JSON.stringify(C.ask)})`);
+      if (!/monthly payments your credit report lists/.test(C.ask.intro) || !/aren’t balances or months left/.test(C.ask.intro) || !/Estimate only\. Talk to Chris before paying anything off\./.test(C.ask.intro)) P(`the list should explain these are credit-report monthly payments (${C.ask.intro})`);
+      if (C.ask.dti !== dtiAll) P('opening the question alone should not change the DTI');
+      if (C.car.dti !== dtiCar || !/Other Debts: \$1,100\/mo/.test(C.car.chips) || !C.car.paid) P(`checking Car ($919) should give the same DTI as a $1,100 debt link (${C.car.dti} vs ${dtiCar}; ${C.car.chips})`);
+      if (C.off.dti !== dtiAll || !/Other Debts: \$2,019\/mo/.test(C.off.chips) || C.off.open || C.off.checked || C.off.pulse) P(`unchecking the question puts every debt back and doesn't pulse again (${JSON.stringify(C.off)})`);
+    }
+
+    // 3. Share and Save carry the choice; the email and PDF say what was assumed paid off
+    const SV = await pg.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const sent = []; let shared = null; const texts = [];
+      window.fetch = (u, o) => { if (/send-scenario/.test(String(u))) sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) }); };
+      navigator.share = (d) => { shared = d.url; return Promise.resolve(); };
+      const doc = new Proxy({}, { get(t, k) {
+        if (k === 'text') return (x) => { [].concat(x).forEach((y) => texts.push(String(y))); return doc; };
+        if (k === 'splitTextToSize') return (x) => [String(x)];
+        if (k === 'getTextWidth' || k === 'getStringUnitWidth') return () => 10;
+        if (k === 'getFontSize') return () => 10;
+        if (k === 'getNumberOfPages') return () => 1;
+        if (k === 'internal') return { pageSize: { getWidth: () => 215.9, getHeight: () => 279.4, width: 215.9, height: 279.4 }, getFontSize: () => 10, scaleFactor: 2.83 };
+        if (k === 'output') return () => 'blob:x';
+        if (typeof k === 'symbol') return undefined;
+        return () => doc;
+      } });
+      window.jspdf = { jsPDF: function(){ return doc; } };
+      CONFIG.turnstileSiteKey = '';
+      document.getElementById('btn-share-scenario').click(); await wait(100);
+      document.getElementById('save-email').value = 'a@example.com';
+      document.getElementById('save-label').value = 'x';
+      document.getElementById('save-address').value = '1 Main St';
+      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
+      b.click(); await wait(2500);
+      return { shared, body: sent[0] && { other: sent[0].params.other_debts, total: sent[0].params.total_obligations, link: sent[0].linkParams }, pdf: texts.filter((x) => /paid off|Other Monthly/i.test(x)) };
+    });
+    const sharedQ = SV.shared && new URL(SV.shared).searchParams;
+    if (!sharedQ || sharedQ.get('po') !== '0' || sharedQ.get('dl') !== DL || sharedQ.get('dbt') !== '2019') P(`Share should carry the debt list and what the client checked (po=0) (${SV.shared})`);
+    if (!SV.body || SV.body.other !== '$1,100 (assumes paid off: Car ($919/mo))' || !SV.body.link || SV.body.link.po !== '0' || SV.body.link.dl !== DL) P(`Save: the email says what was assumed paid off, and the QR link keeps the choice (${JSON.stringify(SV.body)})`);
+    if (!SV.pdf.some((x) => x === 'Assumes paid off before closing: Car ($919/mo)')) P(`the PDF should say what was assumed paid off (${JSON.stringify(SV.pdf)})`);
+
+    // 4. Links: a shared link opens with the choice checked; odd lists or choices are ignored, never shown as markup
+    const open = async (q) => { await pg.goto(PAGE + q); await pg.waitForFunction(() => /%/.test(document.getElementById('client-back-dti').textContent)); return pg.evaluate(() => {
+      const e = document.getElementById('payoff'); return { shown: !!e && !e.hidden, checked: Array.from(document.querySelectorAll('.payoff-box:checked')).map((b) => b.getAttribute('data-i')).join(), open: !!e && e.classList.contains('open'), dti: document.getElementById('client-back-dti').textContent, img: !!document.querySelector('#payoff img'), hit: !!window.__poHit, names: Array.from(document.querySelectorAll('.payoff-name')).map((x) => x.firstChild.textContent) }; }); };
+    const R1 = await open(Q + '&dl=' + encodeURIComponent(DL) + '&po=0');
+    if (!R1.shown || !R1.open || R1.checked !== '0' || R1.dti !== dtiCar) P(`a shared link with po=0 opens with Car checked (${JSON.stringify(R1)})`);
+    const R2 = await open(Q + '&dl=' + encodeURIComponent(DL) + '&po=2,7,x');
+    if (R2.checked !== '' || R2.open || R2.dti !== dtiAll) P(`po for a debt the client may not mark (or no such debt) is ignored (${JSON.stringify(R2)})`);
+    const R3 = await open(Q.replace('dbt=2019', 'dbt=2000') + '&dl=' + encodeURIComponent(DL));
+    if (R3.shown) P('a debt list that doesn\'t add up to the link\'s debt total is ignored');
+    const R4 = await open(Q.replace('dbt=2019', 'dbt=100') + '&dl=' + encodeURIComponent('<img src=x onerror=window.__poHit=1>~100~1'));
+    if (R4.img || R4.hit || R4.names.some((n) => /[<>]/.test(n))) P(`a debt name is plain text, never markup (${JSON.stringify(R4)})`);
+    const R5 = await open(Q.replace('inc=11000', 'inc=30000') + '&dl=' + encodeURIComponent(DL));
+    const low = await pg.evaluate(() => document.querySelector('#payoff .payoff-ask').classList.contains('pulse'));
+    if (!R5.shown || low) P(`under 40% DTI (${R5.dti}) the question shows without pulsing`);
+    } catch (e) { P('the test could not finish: ' + e.message.split('\n')[0]); }
+    finally { await pg.close(); }
+    // reduce motion: no pulse animation
+    const rctx = await browser.newContext({ reducedMotion: 'reduce' });
+    try {
+      const rp = await rctx.newPage(); rp.setDefaultTimeout(5000);
+      await rp.goto(PAGE + '?client=1&pp=500000&dp=5&rt=6.5&cn=Pinellas&mr=17.43&inc=11000&dbt=2019&dl=' + encodeURIComponent('Car~919~1|Visa~900~1|Store card~200~0'));
+      const rm = await rp.evaluate(() => { const a = document.querySelector('#payoff .payoff-ask'); return a ? { pulse: a.classList.contains('pulse'), anim: getComputedStyle(a).animationName } : null; });
+      if (!rm || rm.anim !== 'none') failures.push(`Paid-off debts: with "reduce motion" on, the question must not pulse (${JSON.stringify(rm)})`);
+    } catch (e) { failures.push('Paid-off debts: reduce-motion check could not finish: ' + e.message.split('\n')[0]); }
+    finally { await rctx.close(); }
   }
 
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */

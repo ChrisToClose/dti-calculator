@@ -185,7 +185,8 @@
       if (CS.cddActive) row('Community Fee (CDD)', params.cdd, margin, colW);
       if (params.pmi !== 'None') row('Mortgage Insurance', params.pmi, margin, colW, { tag: miTag });
       row('Total Housing Payment', params.housing_payment, margin, colW, { total: true });
-      row('Other Monthly Debts', params.other_debts, margin, colW);
+      row('Other Monthly Debts', fmt(CS.otherDebts), margin, colW);
+      if (CS.paidOff && CS.paidOff.length) note('Assumes paid off before closing: ' + paidOffText(), margin, colW);   /* paid-off debts (Dec 13, 2026) */
       if (params.rental_shortfall !== 'None') row('Rental Property Shortfall', params.rental_shortfall, margin, colW, { flag: true });
       row('Total Monthly Obligations', params.total_obligations, margin, colW, { total: true });
       y += 2.2 * sc;
