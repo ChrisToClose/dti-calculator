@@ -249,6 +249,33 @@ body.dark-mode .client-val-text { color: #fff !important; }
 body.dark-mode .chip-val { color: #fff !important; }
 /* Income and Other Debts pills (Chris, Dec 13, 2026: "make the income and debts pills bigger"): bigger, income above debts */
 #client-chips .chip-val { font-size: 17px; }
+/* PAID-OFF DEBTS (Chris, Dec 13, 2026) */
+.payoff { max-width: 420px; margin: 14px auto 0; text-align: left; }
+.payoff[hidden], .payoff-body[hidden] { display: none; }
+.payoff-ask { display: flex; align-items: center; gap: 12px; padding: 13px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; cursor: pointer; font-weight: 800; font-size: 15px; line-height: 1.35; color: var(--text); }
+.payoff.open .payoff-ask { border-radius: 14px 14px 0 0; }
+.payoff input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #1F5FBF; cursor: pointer; }
+.payoff-row input[type="checkbox"] { accent-color: #2E7D4F; }
+.payoff-body { background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 14px 14px; padding: 4px 14px 12px; }
+.payoff-intro { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin: 8px 0 4px; }
+.payoff-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--text); cursor: pointer; }
+.payoff-row.fixed { cursor: default; }
+.payoff-spacer { flex: none; width: 22px; }
+.payoff-name { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.payoff-sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.payoff-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; margin: 8px 0 2px; border-radius: 10px; background: rgba(46,125,79,.10); font-size: 14px; font-weight: 800; color: #1F5C3A; }
+.payoff-total[hidden] { display: none; }
+.payoff-total span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+body.dark-mode .payoff-total { color: #9BE3B5; background: rgba(127,214,160,.13); }
+.payoff-tag { display: none; margin-left: 6px; font-size: 11px; font-weight: 800; color: #2E7D4F; background: rgba(46,125,79,.12); padding: 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.payoff-row.paid .payoff-tag { display: inline-block; }
+.payoff-amt { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.payoff-row.paid .payoff-amt { color: var(--text-muted); text-decoration: line-through; }
+.payoff-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
+body.dark-mode .payoff-row.paid .payoff-tag { color: #7FD6A0; background: rgba(127,214,160,.15); }
+@keyframes payoff-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31,95,191,0); border-color: var(--border); } 50% { box-shadow: 0 0 0 6px rgba(31,95,191,.22); border-color: #1F5FBF; } }
+.payoff-ask.pulse { animation: payoff-pulse 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .payoff-ask.pulse { animation: none; } }
 /* B11: down-payment % was navy on navy in dark mode */
 body.dark-mode #client-down-pct { color: #fff !important; }
 /* Tax lookup result card + public-record guidance (C6) — readable in dark mode */
@@ -554,7 +581,31 @@ body.dark-mode .mc-name { color: #fff; }
 .mc-ghost { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
 .mc-empty { font-size: 13px; color: var(--text-muted); padding: 4px 0; }
 /* Debts, one box per debt (Nov 16, 2026) */
-.debt-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.debt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+/* PAID-OFF DEBTS (Chris, Dec 13, 2026): each debt has a name the client sees, and a switch: may the client mark it paid off */
+#debt-list .debt-row input.debt-name { flex: 1.2; min-width: 0; width: auto; }
+/* each debt's payoff amount (Chris, Dec 13, 2026: "the pay off amount needs to be entered by me"): its own line under name + payment */
+#debt-list .debt-payoff-wrap { position: relative; }
+#debt-list .debt-payoff-wrap input { width: 100%; padding-right: 118px; }
+.debt-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; color: var(--text-muted); pointer-events: none; }
+#debt-list .debt-row > .prefix-wrap { position: relative; }
+/* Two lines per debt, so nothing gets squeezed in the lender's narrow column (Dec 13, 2026: three boxes on one line hid
+   the payment, then the name): line 1 = name + monthly payment (set width, so the number always shows);
+   line 2 = payoff amount + the remove button. */
+#debt-list .debt-row > .prefix-wrap:not(.debt-payoff-wrap) { flex: 0 0 112px; }
+#debt-list .debt-row input.debt-name { flex: 1 1 0; }
+#debt-list .debt-row > .debt-payoff-wrap { flex: 1 1 calc(100% - 42px); }
+#debt-list .debt-row > .prefix-wrap .debt-input { padding-right: 36px; }
+#debt-list .debt-row > .prefix-wrap .debt-unit { right: 9px; }
+#debt-list .debt-allow { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 6px 2px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; text-transform: none; letter-spacing: 0; }
+#debt-list .debt-allow input { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: #C9D1DE; position: relative; cursor: pointer; transition: background .15s; }
+#debt-list .debt-allow input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+#debt-list .debt-allow input:checked { background: #2E7D4F; }
+#debt-list .debt-allow input:checked::after { left: 18px; }
+#debt-list .debt-allow input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.debt-allow-note { display: none; color: #B26B00; font-weight: 700; }
+.debt-row.needs-name .debt-allow-note { display: inline; }
+body.dark-mode .debt-row.needs-name .debt-allow-note { color: #FFD27A; }
 .debt-row .prefix-wrap { flex: 1; min-width: 0; }
 .debt-row .prefix-wrap input { width: 100%; min-width: 0; }
 .debt-remove { flex: none; width: 36px; height: 36px; border: 1px solid var(--border); background: transparent; border-radius: 8px; color: var(--text-muted); font-size: 20px; line-height: 1; cursor: pointer; }
@@ -1432,16 +1483,20 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
                  The first box keeps the id "other-debts". -->
             <div id="debt-list">
               <div class="debt-row">
+                <input type="text" class="debt-name" maxlength="24" placeholder="Car, Visa…" autocomplete="off" aria-label="Debt 1, name">
                 <div class="prefix-wrap">
                   <span class="prefix">$</span>
                   <input type="number" id="other-debts" class="debt-input" value="0" min="0" step="1" inputmode="decimal" aria-label="Debt 1, monthly payment">
+                  <span class="debt-unit">/mo</span>
                 </div>
+                <div class="prefix-wrap debt-payoff-wrap"><span class="prefix">$</span><input type="number" class="debt-payoff" min="0" step="1" inputmode="decimal" aria-label="Debt 1, payoff amount"><span class="debt-unit">payoff amount</span></div>
                 <button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>
+                <label class="debt-allow"><input type="checkbox" class="debt-allow-box" role="switch" checked aria-label="Debt 1: client can mark this paid off"><span>Client can mark this paid off<span class="debt-allow-note"></span></span></label>
               </div>
             </div>
             <button type="button" id="debt-add" class="debt-add">+ Add debt</button>
             <div id="debt-total" class="debt-total" style="display:none;"></div>
-            <span class="field-hint">Car, student loans, credit cards — non-departing only</span>
+            <span class="field-hint">Car, student loans, credit cards — non-departing only. Monthly payment from the credit report, and about how much it takes to pay it off. The client sees both (no account numbers).</span>
           </div>
         </div>
       </div>
@@ -2209,6 +2264,16 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
     <div style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
       <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">Your scenario is based on:</div>
       <div id="client-chips" style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;"></div>
+      <!-- PAID-OFF DEBTS (Chris, Dec 13, 2026): closed by default; the names come from the lender's link -->
+      <div id="payoff" class="payoff" hidden>
+        <label class="payoff-ask"><input type="checkbox" id="payoff-ask"><span>Curious how your numbers change if you pay off a debt?</span></label>
+        <div id="payoff-body" class="payoff-body" hidden>
+          <p class="payoff-intro">For each account: the <b>monthly payment</b> your credit report lists, and about <b>how much it takes to pay it off</b>, as <span class="payoff-lo"></span> entered them. Check the ones you plan to pay off.</p>
+          <div id="payoff-list"></div>
+          <div id="payoff-total" class="payoff-total" hidden><span>Payoff total for what you checked</span><span id="payoff-total-amt"></span></div>
+          <p class="payoff-note">Estimate only. Talk to <span class="payoff-lo"></span> before paying anything off.</p>
+        </div>
+      </div>
       <div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
     </div>
     <!-- LENDER-ADDR: the home this scenario is for — from Chris's link, or from the client's own tax lookup.
@@ -2647,7 +2712,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.58.1',
+  version: '8.59.4',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -2668,6 +2733,8 @@ var CONFIG = {
      (Dec 11, 2026). The real email answers in 1-3 seconds. */
   saveWaitMs: 20000,
   /* ── DTI THRESHOLDS — update when guidelines change ──────── */
+  /* The client's "pay off a debt?" question pulses at this back-end DTI or higher, every loan type (Chris, Dec 13, 2026) */
+  payoffAskDti: 40,
   dtiThresholds: {
     CONV: { frontWarn:28, backWarn:43, backMax:50 },
     FHA:  { frontWarn:31, backWarn:43, backMax:57 },
@@ -4072,10 +4139,39 @@ bindNum('income','income',parseFloat);
 /* DEBTS: one box per debt. S.otherDebts is always the total of the boxes; S.debtList keeps each one. */
 var DEBT_MAX = 20;
 function debtInputs(){ return Array.prototype.slice.call(document.querySelectorAll('#debt-list .debt-input')); }
+function debtRows(){ return Array.prototype.slice.call(document.querySelectorAll('#debt-list .debt-row')); }
+/* A debt's name goes into the client link: plain short text, none of the link's own separators (~ |) or markup */
+function cleanDebtName(v){ return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F<>~|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24); }
+/* Each row: { amt, name, allow } — the same order as the boxes (empty rows included) */
+function debtRowData(){
+  return debtRows().map(function(row){
+    var v = parseFloat(row.querySelector('.debt-input').value);
+    var allow = row.querySelector('.debt-allow-box');
+    var po = parseFloat(row.querySelector('.debt-payoff').value);
+    return { amt: isFinite(v) && v > 0 ? v : 0, name: cleanDebtName(row.querySelector('.debt-name').value), allow: !allow || allow.checked,
+             payoff: isFinite(po) && po > 0 ? Math.round(po * 100) / 100 : 0 };
+  });
+}
+function relabelDebts(){
+  debtRows().forEach(function(row, i){
+    row.querySelector('.debt-name').setAttribute('aria-label', 'Debt ' + (i + 1) + ', name');
+    row.querySelector('.debt-input').setAttribute('aria-label', 'Debt ' + (i + 1) + ', monthly payment');
+    row.querySelector('.debt-payoff').setAttribute('aria-label', 'Debt ' + (i + 1) + ', payoff amount');
+    row.querySelector('.debt-allow-box').setAttribute('aria-label', 'Debt ' + (i + 1) + ': client can mark this paid off');
+  });
+}
 function syncDebts(){
-  var vals = debtInputs().map(function(e){ var v = parseFloat(e.value); return isFinite(v) && v > 0 ? v : 0; });
+  var rows = debtRowData();
+  var vals = rows.map(function(d){ return d.amt; });
   var total = Math.round(vals.reduce(function(a,b){ return a + b; }, 0) * 100) / 100;
   S.debtList = vals; S.otherDebts = total;
+  S.debtNames = rows.map(function(d){ return d.name; }); S.debtAllow = rows.map(function(d){ return d.allow; });
+  /* a switched-on debt the client can't check yet says what's missing: a name, a payoff amount, or both */
+  debtRows().forEach(function(row, i){
+    var d = rows[i], miss = d.allow && d.amt > 0 ? [!d.name ? 'a name' : '', !d.payoff ? 'a payoff amount' : ''].filter(Boolean) : [];
+    row.classList.toggle('needs-name', miss.length > 0);
+    row.querySelector('.debt-allow-note').textContent = miss.length ? ' (add ' + miss.join(' and ') + ')' : '';
+  });
   var list = document.getElementById('debt-list');
   list.classList.toggle('single', vals.length < 2);
   document.getElementById('debt-add').disabled = vals.length >= DEBT_MAX;
@@ -4085,31 +4181,50 @@ function syncDebts(){
   else tot.style.display = 'none';
   refreshAll();
 }
-function addDebtRow(value, focus){
+function addDebtRow(value, focus, name, allow, payoff){
   var list = document.getElementById('debt-list');
   if (debtInputs().length >= DEBT_MAX) return null;
   var row = document.createElement('div'); row.className = 'debt-row';
-  row.innerHTML = '<div class="prefix-wrap"><span class="prefix">$</span><input type="number" class="debt-input" min="0" step="1" inputmode="decimal"></div>'
-    + '<button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>';
+  row.innerHTML = '<input type="text" class="debt-name" maxlength="24" placeholder="Car, Visa\u2026" autocomplete="off">'
+    + '<div class="prefix-wrap"><span class="prefix">$</span><input type="number" class="debt-input" min="0" step="1" inputmode="decimal"><span class="debt-unit">/mo</span></div>'
+    + '<div class="prefix-wrap debt-payoff-wrap"><span class="prefix">$</span><input type="number" class="debt-payoff" min="0" step="1" inputmode="decimal"><span class="debt-unit">payoff amount</span></div>'
+    + '<button type="button" class="debt-remove" aria-label="Remove this debt" title="Remove this debt">&times;</button>'
+    + '<label class="debt-allow"><input type="checkbox" class="debt-allow-box" role="switch" checked><span>Client can mark this paid off<span class="debt-allow-note"></span></span></label>';
   list.appendChild(row);
-  var inp = row.querySelector('input');
-  inp.setAttribute('aria-label', 'Debt ' + debtInputs().length + ', monthly payment');
+  var inp = row.querySelector('.debt-input');
   if (value != null && value !== '') inp.value = value;
-  if (focus) inp.focus();
+  row.querySelector('.debt-name').value = cleanDebtName(name);
+  row.querySelector('.debt-allow-box').checked = allow !== false;   /* switch starts ON (Chris) */
+  if (payoff > 0) row.querySelector('.debt-payoff').value = payoff;
+  relabelDebts();
+  if (focus) row.querySelector('.debt-name').focus();
   syncDebts();
   return inp;
 }
-function setDebtList(values){   /* fills the boxes from a list (used when a saved client is loaded) */
+function setDebtList(values, names, allows, payoffs){   /* fills the boxes from a list (used when a saved client is loaded) */
   var list = document.getElementById('debt-list');
   Array.prototype.slice.call(list.querySelectorAll('.debt-row')).slice(1).forEach(function(r){ r.remove(); });
-  values = (values || []).filter(function(v){ return isFinite(+v) && +v > 0; });
-  document.getElementById('other-debts').value = values.length ? values[0] : 0;
-  values.slice(1).forEach(function(v){ addDebtRow(v, false); });
+  var items = (values || []).map(function(v, i){ return { amt: +v, name: names && names[i], allow: !(allows && allows[i] === false), payoff: payoffs && +payoffs[i] > 0 ? +payoffs[i] : '' }; })
+    .filter(function(d){ return isFinite(d.amt) && d.amt > 0; });
+  var first = list.querySelector('.debt-row');
+  document.getElementById('other-debts').value = items.length ? items[0].amt : 0;
+  first.querySelector('.debt-name').value = items.length ? cleanDebtName(items[0].name) : '';
+  first.querySelector('.debt-allow-box').checked = items.length ? items[0].allow : true;
+  first.querySelector('.debt-payoff').value = items.length ? items[0].payoff : '';
+  items.slice(1).forEach(function(d){ addDebtRow(d.amt, false, d.name, d.allow, d.payoff); });
   syncDebts();
+}
+/* The debt list for the client link ("dl"): name~payment~payoff~1 (1 = the client may mark it paid off; payoff may be blank), joined by |.
+   Only debts with a payment; none at all when no debt has a name (then the client sees just the total, as before). */
+function debtLinkList(){
+  var rows = debtRowData().filter(function(d){ return d.amt > 0; });
+  if (!rows.some(function(d){ return d.name; })) return '';
+  return rows.map(function(d){ return d.name + '~' + (Math.round(d.amt * 100) / 100) + '~' + (d.payoff || '') + '~' + (d.allow ? 1 : 0); }).join('|');
 }
 (function(){
   var list = document.getElementById('debt-list');
   list.addEventListener('focusin', function(e){ if (e.target.classList.contains('debt-input') && (e.target.value === '0')) e.target.value = ''; });
+  list.addEventListener('change', function(e){ if (e.target.classList.contains('debt-allow-box')) { S.debtsTouched = true; syncDebts(); } });
   list.addEventListener('focusout', function(e){
     if (!e.target.classList.contains('debt-input')) return;
     S.debtsTouched = true;
@@ -4118,9 +4233,10 @@ function setDebtList(values){   /* fills the boxes from a list (used when a save
     document.getElementById('other-debts').classList.remove('field-warn-border');
     syncDebts();
   });
-  list.addEventListener('input', function(e){ if (e.target.classList.contains('debt-input')) syncDebts(); });
+  list.addEventListener('input', function(e){ if (e.target.classList.contains('debt-input') || e.target.classList.contains('debt-name') || e.target.classList.contains('debt-payoff')) syncDebts(); });
   list.addEventListener('keydown', function(e){
-    if (e.key === 'Enter' && e.target.classList.contains('debt-input')) { e.preventDefault(); addDebtRow('', true); }
+    if (e.key === 'Enter' && (e.target.classList.contains('debt-input') || e.target.classList.contains('debt-payoff'))) { e.preventDefault(); addDebtRow('', true); }
+    if (e.key === 'Enter' && e.target.classList.contains('debt-name')) { e.preventDefault(); e.target.closest('.debt-row').querySelector('.debt-input').focus(); }
   });
   list.addEventListener('click', function(e){
     var b = e.target.closest('.debt-remove'); if (!b) return;
@@ -4128,10 +4244,11 @@ function setDebtList(values){   /* fills the boxes from a list (used when a save
     var row = b.closest('.debt-row');
     if (rows.length < 2) return;
     if (row === rows[0]) {   /* removing the first box: the next one moves up into it (the first box keeps its id) */
-      var nextVal = rows[1].querySelector('input').value;
+      var nextVal = rows[1].querySelector('.debt-input').value, nextName = rows[1].querySelector('.debt-name').value, nextAllow = rows[1].querySelector('.debt-allow-box').checked, nextPayoff = rows[1].querySelector('.debt-payoff').value;
       rows[1].remove(); document.getElementById('other-debts').value = nextVal || 0;
+      rows[0].querySelector('.debt-name').value = nextName; rows[0].querySelector('.debt-allow-box').checked = nextAllow; rows[0].querySelector('.debt-payoff').value = nextPayoff;
     } else row.remove();
-    debtInputs().forEach(function(inp, i){ inp.setAttribute('aria-label', 'Debt ' + (i + 1) + ', monthly payment'); });
+    relabelDebts();
     S.debtsTouched = true;
     syncDebts();
   });
@@ -4153,7 +4270,9 @@ bindNum('departing-pitia','departingPitia',parseFloat,updateFm0132);
    ============================================================ */
 var MC = { list: [], slots: 5, activeId: null, confirmId: null, busy: false };
 function mcProfileFromScreen(){
-  return { nm: S.clientName, nm2: S.coBorrowerName, inc: S.income, debts: (S.debtList || []).filter(function(d){ return d > 0; }),
+  var D = debtRowData().filter(function(d){ return d.amt > 0; });   /* each debt keeps its name and switch (Dec 13, 2026) */
+  return { nm: S.clientName, nm2: S.coBorrowerName, inc: S.income, debts: D.map(function(d){ return d.amt; }),
+           dn: D.map(function(d){ return d.name; }), dk: D.map(function(d){ return d.allow; }), db: D.map(function(d){ return d.payoff; }),
            lt: S.loanType, dp: S.downTouched ? S.downPct : null, tm: S.termYears, rt: S.rate, fco: S.ficoVal, ren: !!S.rentalActive, grn: S.grossRent, pit: S.departingPitia };
 }
 function mcSet(id, value, evt){ var e = document.getElementById(id); if (!e) return; e.value = value; e.dispatchEvent(new Event(evt || 'input', { bubbles: true })); }
@@ -4161,7 +4280,7 @@ function mcApply(c){
   mcSet('client-name', c.nm || ''); mcSet('co-borrower-name', c.nm2 || '');
   mcSet('income', c.inc > 0 ? c.inc : '');
   if (!(c.inc > 0)) S.income = 0;
-  setDebtList(c.debts || []); S.debtsTouched = true;
+  setDebtList(c.debts || [], c.dn, c.dk, c.db); S.debtsTouched = true;
   var w = document.getElementById('debts-warn-msg'); if (w) w.remove();
   document.getElementById('other-debts').classList.remove('field-warn-border');
   var lb = document.querySelector('.loan-btn[data-loan="' + (c.lt || 'CONV') + '"]'); if (lb) lb.click();
@@ -4501,6 +4620,7 @@ function buildClientUrl(){
   if (S.clientName)                            p.nm  = S.clientName;
   if (S.coBorrowerName)                        p.nm2 = S.coBorrowerName;
   if (S.houseAddress)                          p.ad  = S.houseAddress;   /* LENDER-ADDR: the specific house, if he loaded one */
+  var dl = debtLinkList(); if (dl)             p.dl  = dl;               /* PAID-OFF DEBTS: each debt's name, payment, switch */
 
   return base+'?client=1&'+new URLSearchParams(p).toString();
 }
@@ -5113,6 +5233,32 @@ function getHumanToken() {
 function cleanLinkAddress(v){
   return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
+/* PAID-OFF DEBTS (Chris, Dec 13, 2026). "dl" = name~payment~payoff~1/0 joined by | (1 = the client may mark it paid off;
+   payoff = about how much it takes to pay it off, may be blank). A debt can be checked only with a name and a payoff amount.
+   The payments must add up to the link's debt total, or the list is ignored. Names are only ever shown with textContent. */
+function readDebtList(str, total){
+  if (!str) return [];
+  var parts = String(str).split('|');
+  if (parts.length > 20) return [];
+  var items = [], sum = 0;
+  for (var i = 0; i < parts.length; i++) {
+    var f = parts[i].split('~');
+    var amt = Number(f[1]), payoff = f[2] === '' ? 0 : Number(f[2]);
+    if (f.length !== 4 || !isFinite(amt) || amt <= 0 || amt > 1e6 || !isFinite(payoff) || payoff < 0 || payoff > 1e8 || (f[3] !== '1' && f[3] !== '0')) return [];
+    var name = String(f[0]).replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
+    payoff = Math.round(payoff * 100) / 100;
+    items.push({ name: name, amt: Math.round(amt * 100) / 100, payoff: payoff, can: f[3] === '1' && name !== '' && payoff > 0 });
+    sum += amt;
+  }
+  return Math.abs(sum - (total || 0)) < 0.01 ? items : [];
+}
+/* "po" = which debts the client marked paid off ("0,2"); only ones the client is allowed to mark */
+function readPaidOff(str, items){
+  if (!str || !items.length) return [];
+  var out = [];
+  String(str).split(',').forEach(function(x){ var i = Number(x); if (/^\d+$/.test(x) && items[i] && items[i].can && out.indexOf(i) === -1) out.push(i); });
+  return out.sort(function(a, b){ return a - b; });
+}
 function readClientLink(p) {
   var problems = [];
   function raw(k) { var v = p.get(k); return (v == null || String(v).trim() === '') ? null : String(v).trim(); }
@@ -5169,6 +5315,9 @@ function readClientLink(p) {
     coBorrowerName:p.get('nm2') || '',
     address:       cleanLinkAddress(p.get('ad')),
   };
+  /* PAID-OFF DEBTS: each debt's name and payment. Optional: anything odd just hides the question, it's never a "problem". */
+  values.debtItems = readDebtList(raw('dl'), values.otherDebts);
+  values.paidOff = readPaidOff(raw('po'), values.debtItems);
   return { values: values, problems: problems };
 }
 
@@ -5397,7 +5546,37 @@ function initClientView(p) {
     rentalActive:CP.rentalActive,
     grossRent:   CP.grossRent,
     departingPitia: CP.departingPitia,
+    paidOff:     CP.paidOff.slice(),   /* PAID-OFF DEBTS: which debts the client marked (their payments leave the DTI) */
   };
+  function paidOffTotal(){ return CS.paidOff.reduce(function(a, i){ return a + CP.debtItems[i].amt; }, 0); }
+  CS.otherDebts = Math.max(0, Math.round((CP.otherDebts - paidOffTotal()) * 100) / 100);
+  /* "Car ($919/mo, payoff about $50,000), Visa (...)" for the saved PDF and email */
+  function paidOffText(){ return CS.paidOff.map(function(i){ var d = CP.debtItems[i]; return d.name + ' (' + fmt(d.amt) + '/mo, payoff about ' + fmt(d.payoff) + ')'; }).join(', '); }
+  function payoffSum(){ return CS.paidOff.reduce(function(a, i){ return a + CP.debtItems[i].payoff; }, 0); }
+  /* "Car", "Car and Visa", "Car, Visa and Store card" (or "3 debts" when the names are long) */
+  function payoffNames(){
+    var n = CS.paidOff.map(function(i){ return CP.debtItems[i].name; });
+    var list = n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : (n[0] || '');
+    return list.length > 70 ? n.length + ' debts' : list;
+  }
+  /* LENDER FLAG (Chris, Dec 13, 2026: "we dont miss how they might have gotten numbers to work when debts not paid off
+     otherwise would not have allowed it"): one plain line for the email, the PDF and anything the lender sees, saying
+     what the scenario assumes and what the DTI is without it. At most about 200 characters (the email field's limit). */
+  function payoffWarning(){
+    if (!CS.paidOff.length) return '';
+    var full = calcAll({
+      income:CS.income, otherDebts:CP.otherDebts, rate:CS.rate, loanType:CS.loanType,
+      purchasePrice:CS.purchasePrice, downPct:CS.downPct, termYears:CS.termYears,
+      hoa:CS.hoa, floodActive:CS.floodActive, floodIns:CS.floodIns,
+      cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
+      countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
+      rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+    });
+    var words = { ok: 'looks good', warn: 'approaching the limit', over: 'over the limit' };
+    return 'Assumes ' + payoffNames() + ' paid off before closing (payoff about ' + fmt(payoffSum()) + ').'
+      + (full && !full.error ? ' Without that, back-end DTI is ' + fmtDTI(full.backDTI) + ' (' + (words[full.backStatus] || '') + ').' : '');
+  }
 
   /* Q2: the PMI the client sees. At Chris's numbers it is his quote; after a
      price or down-payment change it is his quote scaled to the new numbers. */
@@ -5438,6 +5617,7 @@ function initClientView(p) {
     put('grn', CP.rentalActive && CS.grossRent > 0, CS.grossRent);
     put('pqp', CP.pmiOverride != null && PQ.price !== CS.purchasePrice, PQ.price);
     put('pqd', CP.pmiOverride != null && PQ.down !== CS.downPct, PQ.down);
+    put('po',  CS.paidOff.length > 0, CS.paidOff.join(','));   /* PAID-OFF DEBTS: what the client checked */
     return Object.fromEntries(p.entries());
   }
   /* Long form, used only on test computers (LOCAL_TEST) */
@@ -5516,13 +5696,74 @@ function initClientView(p) {
   /* LENDER-ADDR: a home Chris loaded into the link shows at the top and fills "Property Address" for saving */
   setClientHouse(CP.address);
   fillSaveAddress(CP.address);
+  function renderClientChips(){
   var chipsEl = document.getElementById('client-chips');
   if (chipsEl && CP.income > 0) {
     var chipStyle='display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:10px 20px;font-size:15px;font-weight:600;color:var(--text-muted);';
     var chips = '<span style="'+chipStyle+'">&#128176; Income: <strong class="chip-val">'+fmt(CP.income)+'/mo</strong></span>';
-    if (CP.otherDebts > 0) chips += '<span style="'+chipStyle+'">&#128179; Other Debts: <strong class="chip-val">'+fmt(CP.otherDebts)+'/mo</strong></span>';
+    if (CP.otherDebts > 0) chips += '<span style="'+chipStyle+'">&#128179; Other Debts'+(CS.paidOff.length ? ' (after payoff)' : '')+': <strong class="chip-val">'+fmt(CS.otherDebts)+'/mo</strong></span>';
     if (CP.rentalActive) chips += '<span style="'+chipStyle+'">&#127968; Rental Income: <strong class="chip-val">'+fmt(CP.grossRent)+'/mo (est.)</strong></span>';
     chipsEl.innerHTML = chips;
+  }
+  }
+  renderClientChips();
+
+  /* -- PAID-OFF DEBTS (Chris, Dec 13, 2026): "Curious how your numbers change if you pay off a debt?" --
+     Shown only when the link lists at least one debt the client may mark. Checking a debt takes its monthly
+     payment out of the DTI; unchecking the question puts every debt back. Share and Save carry the choices. */
+  var payoffTapped = false;
+  var payoffEl = document.getElementById('payoff');
+  if (payoffEl && CP.debtItems.some(function(d){ return d.can; })) {
+    var loFirst = CONFIG.lender.name.split(' ')[0];
+    payoffEl.querySelectorAll('.payoff-lo').forEach(function(e){ e.textContent = loFirst; });
+    var askBox = document.getElementById('payoff-ask'), body = document.getElementById('payoff-body'), list = document.getElementById('payoff-list');
+    CP.debtItems.forEach(function(d, i){
+      var row = document.createElement(d.can ? 'label' : 'div'); row.className = 'payoff-row' + (d.can ? '' : ' fixed');
+      var box;
+      if (d.can) { box = document.createElement('input'); box.type = 'checkbox'; box.className = 'payoff-box'; box.setAttribute('data-i', i); }
+      else { box = document.createElement('span'); box.className = 'payoff-spacer'; }
+      var nm = document.createElement('span'); nm.className = 'payoff-name'; nm.textContent = d.name || 'Other debt';
+      var tag = document.createElement('span'); tag.className = 'payoff-tag'; tag.textContent = 'Paid off'; nm.appendChild(tag);
+      if (d.payoff > 0) { var sub = document.createElement('span'); sub.className = 'payoff-sub'; sub.textContent = 'Payoff about ' + fmt(d.payoff); nm.appendChild(sub); }
+      var amt = document.createElement('span'); amt.className = 'payoff-amt'; amt.textContent = fmt(d.amt) + '/mo';
+      row.appendChild(box); row.appendChild(nm); row.appendChild(amt); list.appendChild(row);
+    });
+    function payoffPaint(){
+      body.hidden = !askBox.checked;
+      var tot = document.getElementById('payoff-total');
+      tot.hidden = !CS.paidOff.length;
+      document.getElementById('payoff-total-amt').textContent = 'about ' + fmt(payoffSum());
+      payoffEl.classList.toggle('open', askBox.checked);
+      list.querySelectorAll('.payoff-box').forEach(function(b){
+        var on = CS.paidOff.indexOf(+b.getAttribute('data-i')) !== -1; b.checked = on; b.closest('.payoff-row').classList.toggle('paid', on);
+      });
+    }
+    function payoffApply(){
+      CS.otherDebts = Math.max(0, Math.round((CP.otherDebts - paidOffTotal()) * 100) / 100);
+      payoffPaint(); renderClientChips(); clientRefreshAll();
+    }
+    askBox.addEventListener('change', function(){
+      payoffTapped = true;
+      if (!askBox.checked) CS.paidOff = [];
+      payoffApply();
+    });
+    list.addEventListener('change', function(e){
+      if (!e.target.classList.contains('payoff-box')) return;
+      var i = +e.target.getAttribute('data-i');
+      CS.paidOff = CS.paidOff.filter(function(x){ return x !== i; });
+      if (e.target.checked) CS.paidOff.push(i);
+      CS.paidOff.sort(function(a, b){ return a - b; });
+      payoffApply();
+    });
+    askBox.checked = CS.paidOff.length > 0;   /* a shared link with choices opens with them checked */
+    if (askBox.checked) payoffTapped = true;
+    payoffPaint();
+    payoffEl.hidden = false;
+  }
+  /* The question pulses gently while the DTI is at CONFIG.payoffAskDti or higher, until it is tapped */
+  function payoffPulse(result){
+    var ask = document.querySelector('#payoff .payoff-ask'); if (!ask || document.getElementById('payoff').hidden) return;
+    ask.classList.toggle('pulse', !payoffTapped && !!result && !result.error && result.backDTI >= CONFIG.payoffAskDti);
   }
 
   /* -- Rate display -- */
@@ -6221,6 +6462,7 @@ function initClientView(p) {
     updateClientTaxDisplay(result);
     renderThermometer(result);
     paintSliders();
+    payoffPulse(result);
   }
 
   /* ============================================================
@@ -6673,12 +6915,12 @@ function initClientView(p) {
       gross_rent:       CP.rentalActive?fmt(CS.grossRent):'N/A',
       rental_shortfall: (result&&result.rentalShortfall>0)?fmt(result.rentalShortfall):'None',
       housing_payment:  result?fmt(result.housingPayment):'N/A',
-      other_debts:      fmt(CS.otherDebts),
+      other_debts:      fmt(CS.otherDebts) + (CS.paidOff.length ? ' (assumes paid off: ' + (function(t){ return t.length > 150 ? t.slice(0, 149) + '\u2026' : t; })(paidOffText()) + ')' : ''),
       total_obligations:result?fmt(result.housingPayment+CS.otherDebts+(result.rentalShortfall||0)):'N/A',
       front_dti:        result&&!result.error?fmtDTI(result.frontDTI):'N/A',
       back_dti:         result&&!result.error?fmtDTI(result.backDTI):'N/A',
       dti_status:       dtiStatus,
-      pdf_note:         watermarkNote,
+      pdf_note:         CS.paidOff.length ? payoffWarning() : watermarkNote,   /* the email's red line under the DTI bar */
       prepared_date:    dateStr,
       disclaimer:       'Rate, payment estimates, and qualification figures are subject to change and do not constitute a loan commitment. Contact Chris for current pricing and a formal pre-approval.',
     };
@@ -6804,7 +7046,8 @@ function initClientView(p) {
     if (CS.floodActive) includes.push('flood insurance');
     if (CS.cddActive && CS.cddAnnual > 0) includes.push('community fee');
     var inclStr = includes.slice(0,-1).join(', ') + (includes.length > 1 ? ' & ' : '') + includes[includes.length-1];
-    var message = 'Hey, check out what our monthly payment looks like on the '+price+' home'+county+' \u2014 comes out to '+payment+' (including '+inclStr+'). You can adjust the numbers yourself. Chris set this up for us:\n\n'+shareUrl;
+    var payoffBit = CS.paidOff.length ? ', assuming we pay off ' + payoffNames() : '';   /* LENDER FLAG */
+    var message = 'Hey, check out what our monthly payment looks like on the '+price+' home'+county+' \u2014 comes out to '+payment+' (including '+inclStr+')'+payoffBit+'. You can adjust the numbers yourself. Chris set this up for us:\n\n'+shareUrl;
 
     /* Native share sheet (iOS/Android) — fallback to clipboard.
        After waiting for the link, some phones need one more tap to open the share sheet. */
@@ -6976,6 +7219,16 @@ function initClientView(p) {
     } else {
       y += 2;
     }
+    if (CS.paidOff.length) {   /* LENDER FLAG: what this scenario depends on, where nobody can miss it */
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+      var flagLines = doc.splitTextToSize(payoffWarning(), contentW - 8);
+      var flagH = flagLines.length * 4.2 + 3.5;
+      doc.setFillColor(255,246,228); doc.setDrawColor(amber[0],amber[1],amber[2]); doc.setLineWidth(0.4);
+      doc.roundedRect(margin, y - 3, contentW, flagH, 1.5, 1.5, 'FD');
+      doc.setTextColor(140,82,0);
+      doc.text(flagLines, margin + 4, y + 1.2, { lineHeightFactor: 1.4 });
+      y += flagH + 1;
+    }
 
     /* Watermark if over */
     if(isOver){
@@ -7027,7 +7280,13 @@ function initClientView(p) {
     if(CS.cddActive) dataRow('Community Fee (CDD)', params.cdd);
     if(params.pmi !== 'None') dataRow('Mortgage Insurance', params.pmi);
     totalRow('Total Housing Payment', params.housing_payment);
-    dataRow('Other Monthly Debts', params.other_debts);
+    dataRow('Other Monthly Debts', fmt(CS.otherDebts));
+    if (CS.paidOff.length) {   /* PAID-OFF DEBTS: what the client assumed paid off */
+      doc.setFont('helvetica','italic'); doc.setFontSize(8*sf); doc.setTextColor(gray[0],gray[1],gray[2]);
+      var poLines = doc.splitTextToSize('Assumes paid off before closing: ' + paidOffText(), contentW-6);
+      doc.text(poLines, margin+3, y+3.6*sf);
+      y += poLines.length*3.6*sf + 2*sf;
+    }
     if(params.rental_shortfall !== 'None') dataRow('Rental Property Shortfall', params.rental_shortfall, true);
     totalRow('Total Monthly Obligations', params.total_obligations);
     y += 4*sf;
