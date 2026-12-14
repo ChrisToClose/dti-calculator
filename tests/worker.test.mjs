@@ -940,24 +940,24 @@ async function post(env, path, body) {
    may mark it paid off ("dl"), plus what the client marked ("po"); saved clients keep the names and switches. */
 {
   const env = baseEnv(); env.LOOKUP_KV = fakeKV(); env.LENDER_PIN = 'pin-777';
-  const dl = 'Car~919~1|Visa~900~1|Store card~200~0';
+  const dl = 'Car~919~50000~1|Visa~900~14200~1|Store card~200~~0';
   const made = await post(env, '/link-create', { pin: 'pin-777', params: { pp: '500000', inc: '11000', dbt: '2019', rt: '6.5', cn: 'Pinellas', mr: '17.43', dl, po: '0' } });
   const got = made.body.id ? await post(env, '/link-get', { id: made.body.id }) : { body: {} };
   check('paid-off debts: a link keeps the debt list and the client’s paid-off choices', got.status === 200 && got.body.params && got.body.params.dl === dl && got.body.params.po === '0' && got.body.params.dbt === '2019', JSON.stringify(got));
-  const long = Array.from({ length: 20 }, (_, i) => 'Debt number ' + i + '~1234.56~1').join('|');
+  const long = Array.from({ length: 20 }, (_, i) => ('Student loan account ' + i).padEnd(24, 'x') + '~1234.56~123456.78~1').join('|');   // 20 full-length names: over 800 characters
   const made2 = await post(env, '/link-create', { pin: 'pin-777', params: { pp: '500000', inc: '11000', dbt: '1', rt: '6.5', dl: long + '<script>' } });
   const got2 = await post(env, '/link-get', { id: made2.body.id });
   const dl2 = (got2.body && got2.body.params && typeof got2.body.params.dl === 'string') ? got2.body.params.dl : '';
-  check('paid-off debts: a long list is kept up to 800 characters, without < or >', dl2.length === Math.min(800, long.length + 6) && !/[<>]/.test(dl2), String(dl2.length));
+  check('paid-off debts: a long list (20 debts with payoff amounts) is kept up to 1,100 characters, without < or >', long.length > 800 && dl2.length === Math.min(1100, long.length + 6) && !/[<>]/.test(dl2), String(dl2.length));
 
-  const c = { nm: 'Sam', inc: 9000, debts: [919, 0, 900, 200], dn: ['Car', 'Empty one', 'Vi<sa>', 'Store~card|x'], dk: [true, true, true, false] };
+  const c = { nm: 'Sam', inc: 9000, debts: [919, 0, 900, 200], dn: ['Car', 'Empty one', 'Vi<sa>', 'Store~card|x'], dk: [true, true, true, false], db: [50000, 5, 'x', 3100.555] };
   const sv = await post(env, '/clients', { pin: 'pin-777', action: 'save', client: c });
   const kept = sv.body.clients && sv.body.clients[0];
-  check('saved clients: each debt keeps its name and switch, in step (an empty debt drops with its name)',
-    kept && kept.debts.join(',') === '919,900,200' && Array.isArray(kept.dn) && Array.isArray(kept.dk) && kept.dn.join('|') === 'Car|Visa|Storecardx' && kept.dk.join(',') === 'true,true,false', JSON.stringify(kept));
+  check('saved clients: each debt keeps its name, switch and payoff amount, in step (an empty debt drops with its name)',
+    kept && kept.debts.join(',') === '919,900,200' && Array.isArray(kept.db) && kept.db.join(',') === '50000,0,3100.56' && Array.isArray(kept.dn) && Array.isArray(kept.dk) && kept.dn.join('|') === 'Car|Visa|Storecardx' && kept.dk.join(',') === 'true,true,false', JSON.stringify(kept));
   const sv2 = await post(env, '/clients', { pin: 'pin-777', action: 'save', client: { nm: 'Old page', inc: 5000, debts: [100, 50] } });
   const old = sv2.body.clients && sv2.body.clients.find((x) => x.nm === 'Old page');
-  check('saved clients: a save from an older page (no names) still works; switches start ON', old && old.debts.join(',') === '100,50' && Array.isArray(old.dn) && Array.isArray(old.dk) && old.dn.join('|') === '|' && old.dk.join(',') === 'true,true', JSON.stringify(old));
+  check('saved clients: a save from an older page (no names) still works; switches start ON', old && old.debts.join(',') === '100,50' && Array.isArray(old.db) && old.db.join(',') === '0,0' && Array.isArray(old.dn) && Array.isArray(old.dk) && old.dn.join('|') === '|' && old.dk.join(',') === 'true,true', JSON.stringify(old));
 }
 
 if (failures.length) {
