@@ -313,7 +313,7 @@ out = out.replace(lenderBrand, () => `">Chris<span class="b6-to">To</span>Close<
 //     If the preview page's PDF drawing ever changes, the build stops here, so the change is carried over to
 //     tools/b6-pdf.js by hand instead of being quietly lost on the test page.
 {
-  const PDF_PREVIEW = '635d2b7c48cb4f98';   // fingerprint of the preview page's PDF drawing that tools/b6-pdf.js was written from
+  const PDF_PREVIEW = '085ddccfb3a1a813';   // fingerprint of the preview page's PDF drawing that tools/b6-pdf.js was written from
   const a = '  /* ============================================================\n     CLIENT: GENERATE PDF (jsPDF \u2014 clean downloadable file)\n     ============================================================ */\n  function triggerClientPrint(result, params){';
   const b = '    doc.save(filename);\n  }\n';
   once(src, a);

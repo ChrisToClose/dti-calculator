@@ -159,11 +159,11 @@
       y += h;
     }
     /* a few lines of small print, the width of a column */
-    function note(text, x, w){
+    function note(text, x, w, ink){
       var size = Math.max(7, fz(7.8));
-      bodyFont(false, text); doc.setFontSize(size);
+      bodyFont(!!ink, text); doc.setFontSize(size);
       var lines = doc.splitTextToSize(text, w - 1);
-      if (!dry) { color(faint); doc.text(lines, x + 0.5, y + size * 0.3528, { lineHeightFactor: 1.4 }); }
+      if (!dry) { color(ink || faint); doc.text(lines, x + 0.5, y + size * 0.3528, { lineHeightFactor: 1.4 }); }
       y += lines.length * size * 0.3528 * 1.4;
     }
     /* The property tax note under the breakdown, in the words Chris picked (Dec 6, 2026). A tax figure that
@@ -186,7 +186,7 @@
       if (params.pmi !== 'None') row('Mortgage Insurance', params.pmi, margin, colW, { tag: miTag });
       row('Total Housing Payment', params.housing_payment, margin, colW, { total: true });
       row('Other Monthly Debts', fmt(CS.otherDebts), margin, colW);
-      if (CS.paidOff && CS.paidOff.length) note('Assumes paid off before closing: ' + paidOffText(), margin, colW);   /* paid-off debts (Dec 13, 2026) */
+      if (CS.paidOff && CS.paidOff.length) note('Assumes paid off before closing: ' + paidOffText() + '. ' + payoffWarning().replace(/^.*?\)\.\s*/, ''), margin, colW, overText);   /* paid-off debts + lender flag (Dec 13, 2026) */
       if (params.rental_shortfall !== 'None') row('Rental Property Shortfall', params.rental_shortfall, margin, colW, { flag: true });
       row('Total Monthly Obligations', params.total_obligations, margin, colW, { total: true });
       y += 2.2 * sc;

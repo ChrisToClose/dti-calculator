@@ -1476,7 +1476,7 @@ async function readScreen(page, pattern) {
       if (C.ask.boxes !== 2 || C.ask.fixed.join() !== 'Store card' || C.ask.total || C.ask.rows.join(' | ') !== 'Car $919/mo / Payoff about $50,000 | Visa $900/mo / Payoff about $14,200 | Store card $200/mo / Payoff about $3,100') P(`each debt shows its name, payment and payoff; only allowed ones get a box; no total yet (${JSON.stringify(C.ask)})`);
       if (!/monthly payment your credit report lists/.test(C.ask.intro) || !/how much it takes to pay it off/.test(C.ask.intro) || !/Estimate only\. Talk to Chris before paying anything off\./.test(C.ask.intro)) P(`the list should explain the credit-report monthly payment and the payoff amount (${C.ask.intro})`);
       if (C.ask.dti !== dtiAll) P('opening the question alone should not change the DTI');
-      if (C.car.dti !== dtiCar || !/Other Debts: \$1,100\/mo/.test(C.car.chips) || !C.car.paid) P(`checking Car ($919) should give the same DTI as a $1,100 debt link (${C.car.dti} vs ${dtiCar}; ${C.car.chips})`);
+      if (C.car.dti !== dtiCar || !/Other Debts \(after payoff\): \$1,100\/mo/.test(C.car.chips) || !C.car.paid) P(`checking Car ($919) should give the same DTI as a $1,100 debt link (${C.car.dti} vs ${dtiCar}; ${C.car.chips})`);
       if (C.car.total !== 'Payoff total for what you checked about $50,000') P(`checking Car shows "Payoff total for what you checked: about $50,000" (${C.car.total})`);
       if (C.off.dti !== dtiAll || !/Other Debts: \$2,019\/mo/.test(C.off.chips) || C.off.open || C.off.checked || C.off.pulse || C.off.total) P(`unchecking the question puts every debt back and doesn't pulse again (${JSON.stringify(C.off)})`);
     }
@@ -1486,7 +1486,8 @@ async function readScreen(page, pattern) {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const sent = []; let shared = null; const texts = [];
       window.fetch = (u, o) => { if (/send-scenario/.test(String(u))) sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) }); };
-      navigator.share = (d) => { shared = d.url; return Promise.resolve(); };
+      let shareText = '';
+      navigator.share = (d) => { shared = d.url; shareText = d.text; return Promise.resolve(); };
       const doc = new Proxy({}, { get(t, k) {
         if (k === 'text') return (x) => { [].concat(x).forEach((y) => texts.push(String(y))); return doc; };
         if (k === 'splitTextToSize') return (x) => [String(x)];
@@ -1506,11 +1507,16 @@ async function readScreen(page, pattern) {
       document.getElementById('save-address').value = '1 Main St';
       const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
       b.click(); await wait(2500);
-      return { shared, body: sent[0] && { other: sent[0].params.other_debts, total: sent[0].params.total_obligations, link: sent[0].linkParams }, pdf: texts.filter((x) => /paid off|Other Monthly/i.test(x)) };
+      return { shared, shareText, body: sent[0] && { other: sent[0].params.other_debts, note: sent[0].params.pdf_note, total: sent[0].params.total_obligations, link: sent[0].linkParams }, pdf: texts.filter((x) => /paid off|Other Monthly/i.test(x)) };
     });
     const sharedQ = SV.shared && new URL(SV.shared).searchParams;
     if (!sharedQ || sharedQ.get('po') !== '0' || sharedQ.get('dl') !== DL || sharedQ.get('dbt') !== '2019') P(`Share should carry the debt list and what the client checked (po=0) (${SV.shared})`);
     if (!SV.body || SV.body.other !== '$1,100 (assumes paid off: Car ($919/mo, payoff about $50,000))' || !SV.body.link || SV.body.link.po !== '0' || SV.body.link.dl !== DL) P(`Save: the email says what was assumed paid off, and the QR link keeps the choice (${JSON.stringify(SV.body)})`);
+    /* LENDER FLAG (Dec 13, 2026): what the scenario depends on, and the DTI without it, in the email (CC'd to the lender), the PDF and the share text */
+    const FLAG = 'Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is ' + dtiAll + ' (over the limit).';
+    if (!SV.body || SV.body.note !== FLAG) P(`the email's line under the DTI bar should flag the payoff and the DTI without it (${SV.body && SV.body.note})`);
+    if (!SV.pdf.includes(FLAG)) P(`the PDF should flag the payoff and the DTI without it under the DTI bar (${JSON.stringify(SV.pdf)})`);
+    if (!/\(including taxes & insurance\), assuming we pay off Car\. You can adjust/.test(SV.shareText || '')) P(`the share text should say "assuming we pay off Car" (${SV.shareText})`);
     if (!SV.pdf.some((x) => x === 'Assumes paid off before closing: Car ($919/mo, payoff about $50,000)')) P(`the PDF should say what was assumed paid off (${JSON.stringify(SV.pdf)})`);
 
     // 4. Links: a shared link opens with the choice checked; odd lists or choices are ignored, never shown as markup

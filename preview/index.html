@@ -2705,7 +2705,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.59.1',
+  version: '8.59.2',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -5546,6 +5546,30 @@ function initClientView(p) {
   /* "Car ($919/mo, payoff about $50,000), Visa (...)" for the saved PDF and email */
   function paidOffText(){ return CS.paidOff.map(function(i){ var d = CP.debtItems[i]; return d.name + ' (' + fmt(d.amt) + '/mo, payoff about ' + fmt(d.payoff) + ')'; }).join(', '); }
   function payoffSum(){ return CS.paidOff.reduce(function(a, i){ return a + CP.debtItems[i].payoff; }, 0); }
+  /* "Car", "Car and Visa", "Car, Visa and Store card" (or "3 debts" when the names are long) */
+  function payoffNames(){
+    var n = CS.paidOff.map(function(i){ return CP.debtItems[i].name; });
+    var list = n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : (n[0] || '');
+    return list.length > 70 ? n.length + ' debts' : list;
+  }
+  /* LENDER FLAG (Chris, Dec 13, 2026: "we dont miss how they might have gotten numbers to work when debts not paid off
+     otherwise would not have allowed it"): one plain line for the email, the PDF and anything the lender sees, saying
+     what the scenario assumes and what the DTI is without it. At most about 200 characters (the email field's limit). */
+  function payoffWarning(){
+    if (!CS.paidOff.length) return '';
+    var full = calcAll({
+      income:CS.income, otherDebts:CP.otherDebts, rate:CS.rate, loanType:CS.loanType,
+      purchasePrice:CS.purchasePrice, downPct:CS.downPct, termYears:CS.termYears,
+      hoa:CS.hoa, floodActive:CS.floodActive, floodIns:CS.floodIns,
+      cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
+      countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
+      rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+    });
+    var words = { ok: 'looks good', warn: 'approaching the limit', over: 'over the limit' };
+    return 'Assumes ' + payoffNames() + ' paid off before closing (payoff about ' + fmt(payoffSum()) + ').'
+      + (full && !full.error ? ' Without that, back-end DTI is ' + fmtDTI(full.backDTI) + ' (' + (words[full.backStatus] || '') + ').' : '');
+  }
 
   /* Q2: the PMI the client sees. At Chris's numbers it is his quote; after a
      price or down-payment change it is his quote scaled to the new numbers. */
@@ -5670,7 +5694,7 @@ function initClientView(p) {
   if (chipsEl && CP.income > 0) {
     var chipStyle='display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:10px 20px;font-size:15px;font-weight:600;color:var(--text-muted);';
     var chips = '<span style="'+chipStyle+'">&#128176; Income: <strong class="chip-val">'+fmt(CP.income)+'/mo</strong></span>';
-    if (CP.otherDebts > 0) chips += '<span style="'+chipStyle+'">&#128179; Other Debts: <strong class="chip-val">'+fmt(CS.otherDebts)+'/mo</strong></span>';
+    if (CP.otherDebts > 0) chips += '<span style="'+chipStyle+'">&#128179; Other Debts'+(CS.paidOff.length ? ' (after payoff)' : '')+': <strong class="chip-val">'+fmt(CS.otherDebts)+'/mo</strong></span>';
     if (CP.rentalActive) chips += '<span style="'+chipStyle+'">&#127968; Rental Income: <strong class="chip-val">'+fmt(CP.grossRent)+'/mo (est.)</strong></span>';
     chipsEl.innerHTML = chips;
   }
@@ -6889,7 +6913,7 @@ function initClientView(p) {
       front_dti:        result&&!result.error?fmtDTI(result.frontDTI):'N/A',
       back_dti:         result&&!result.error?fmtDTI(result.backDTI):'N/A',
       dti_status:       dtiStatus,
-      pdf_note:         watermarkNote,
+      pdf_note:         CS.paidOff.length ? payoffWarning() : watermarkNote,   /* the email's red line under the DTI bar */
       prepared_date:    dateStr,
       disclaimer:       'Rate, payment estimates, and qualification figures are subject to change and do not constitute a loan commitment. Contact Chris for current pricing and a formal pre-approval.',
     };
@@ -7015,7 +7039,8 @@ function initClientView(p) {
     if (CS.floodActive) includes.push('flood insurance');
     if (CS.cddActive && CS.cddAnnual > 0) includes.push('community fee');
     var inclStr = includes.slice(0,-1).join(', ') + (includes.length > 1 ? ' & ' : '') + includes[includes.length-1];
-    var message = 'Hey, check out what our monthly payment looks like on the '+price+' home'+county+' \u2014 comes out to '+payment+' (including '+inclStr+'). You can adjust the numbers yourself. Chris set this up for us:\n\n'+shareUrl;
+    var payoffBit = CS.paidOff.length ? ', assuming we pay off ' + payoffNames() : '';   /* LENDER FLAG */
+    var message = 'Hey, check out what our monthly payment looks like on the '+price+' home'+county+' \u2014 comes out to '+payment+' (including '+inclStr+')'+payoffBit+'. You can adjust the numbers yourself. Chris set this up for us:\n\n'+shareUrl;
 
     /* Native share sheet (iOS/Android) — fallback to clipboard.
        After waiting for the link, some phones need one more tap to open the share sheet. */
@@ -7186,6 +7211,16 @@ function initClientView(p) {
       y = barY + barH + 9;
     } else {
       y += 2;
+    }
+    if (CS.paidOff.length) {   /* LENDER FLAG: what this scenario depends on, where nobody can miss it */
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+      var flagLines = doc.splitTextToSize(payoffWarning(), contentW - 8);
+      var flagH = flagLines.length * 4.2 + 3.5;
+      doc.setFillColor(255,246,228); doc.setDrawColor(amber[0],amber[1],amber[2]); doc.setLineWidth(0.4);
+      doc.roundedRect(margin, y - 3, contentW, flagH, 1.5, 1.5, 'FD');
+      doc.setTextColor(140,82,0);
+      doc.text(flagLines, margin + 4, y + 1.2, { lineHeightFactor: 1.4 });
+      y += flagH + 1;
     }
 
     /* Watermark if over */

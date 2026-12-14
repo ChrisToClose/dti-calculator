@@ -55,6 +55,7 @@ const PAGE_BLANKS = [
   'monthly_pi', 'monthly_tax', 'monthly_ins', 'flood', 'hoa', 'cdd', 'pmi',
   'gross_rent', 'rental_shortfall', 'housing_payment', 'other_debts', 'total_obligations',
   'front_dti', 'back_dti', 'bar_ok', 'bar_warn', 'bar_over', 'bar_pos', 'dti_warn', 'dti_max',
+  'pdf_note',   // the lender flag line: "Assumes Car paid off before closing ... Without that, back-end DTI is ..." (Dec 13, 2026)
 ];
 // Blanks the email service has to add (step 2). lender_email is already filled in today.
 const SERVICE_BLANKS = [
@@ -227,6 +228,7 @@ u + .body .gmail-white { color: #FFFFFF !important; }
       </tr></table>
       <div style="font-size:11px;line-height:1.5;color:${FAINT};padding-top:7px;">${blank('loan_type')} back-end DTI limits: approaching at ${blank('dti_warn')}%, maximum ${blank('dti_max')}%</div>`)}
       <div style="margin-top:12px;background-color:${blank('status_bg')};color:${blank('status_ink')};font-size:14px;line-height:1.3;font-weight:bold;text-align:center;padding:10px 12px;border-radius:999px;">${blank('status_words')}</div>
+      ${only('pdf_note', `<div style="margin-top:10px;padding:9px 12px;border-radius:10px;background-color:#FFF6E4;border:1px solid #E8A317;font-size:12px;line-height:1.45;font-weight:bold;color:#8C5200;">${blank('pdf_note')}</div>`)}
     </td></tr></table>
   </td></tr>
 
