@@ -247,6 +247,8 @@ body.float-wait #help-btn-top { display: flex; }
 }
 body.dark-mode .client-val-text { color: #fff !important; }
 body.dark-mode .chip-val { color: #fff !important; }
+/* Income and Other Debts pills (Chris, Dec 13, 2026: "make the income and debts pills bigger"): bigger, income above debts */
+#client-chips .chip-val { font-size: 17px; }
 /* B11: down-payment % was navy on navy in dark mode */
 body.dark-mode #client-down-pct { color: #fff !important; }
 /* Tax lookup result card + public-record guidance (C6) — readable in dark mode */
@@ -2206,7 +2208,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
     <!-- SCENARIO BASIS + CHIPS -->
     <div style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
       <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">Your scenario is based on:</div>
-      <div id="client-chips" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;"></div>
+      <div id="client-chips" style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;"></div>
       <div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
     </div>
     <!-- LENDER-ADDR: the home this scenario is for — from Chris's link, or from the client's own tax lookup.
@@ -2645,7 +2647,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.58.0',
+  version: '8.58.1',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -5516,7 +5518,7 @@ function initClientView(p) {
   fillSaveAddress(CP.address);
   var chipsEl = document.getElementById('client-chips');
   if (chipsEl && CP.income > 0) {
-    var chipStyle='display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--text-muted);';
+    var chipStyle='display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:10px 20px;font-size:15px;font-weight:600;color:var(--text-muted);';
     var chips = '<span style="'+chipStyle+'">&#128176; Income: <strong class="chip-val">'+fmt(CP.income)+'/mo</strong></span>';
     if (CP.otherDebts > 0) chips += '<span style="'+chipStyle+'">&#128179; Other Debts: <strong class="chip-val">'+fmt(CP.otherDebts)+'/mo</strong></span>';
     if (CP.rentalActive) chips += '<span style="'+chipStyle+'">&#127968; Rental Income: <strong class="chip-val">'+fmt(CP.grossRent)+'/mo (est.)</strong></span>';
