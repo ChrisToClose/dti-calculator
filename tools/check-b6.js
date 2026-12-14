@@ -60,6 +60,7 @@
       mini held upright (744px) keeps the phone layout; the lender screen still waits for 1000px.
   21. Lender title on phones (Dec 14, 2026): brand, version and LENDER ONLY on one row, the title on one line under
       them, inside the screen at 320–520px.
+  22. The phone's top bar color (theme-color) is the B6 page color (--b6-ground), one tag only.
    ============================================================ */
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -1278,6 +1279,15 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'lender title on phones: one line under the brand row, inside the screen', problems.join('\n          '));
+    }
+
+    // 22. The phone's top bar color (theme-color) is the page's own color (--b6-ground), so it blends in (Dec 14, 2026)
+    {
+      const metas = html.match(/<meta name="theme-color" content="([^"]+)"/g) || [];
+      const meta = (html.match(/<meta name="theme-color" content="([^"]+)"/) || [])[1] || '';
+      const ground = (html.match(/--b6-ground:\s*(#[0-9A-Fa-f]{6})/) || [])[1] || '';
+      report(metas.length === 1 && meta && ground && meta.toLowerCase() === ground.toLowerCase(), 'phone top bar color matches the page (' + ground + ')',
+        'theme-color is ' + (meta || 'missing') + ' (' + metas.length + ' tag(s)), the page color --b6-ground is ' + (ground || 'missing'));
     }
   } finally { await browser.close(); }
 
