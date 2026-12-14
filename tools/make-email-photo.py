@@ -18,7 +18,7 @@ OUT = os.path.join(HERE, '..', 'email', 'headshot-b6.png')
 N = 198                       # pixels across
 SS = 4                        # drawn 4 times larger, then shrunk: smooth edges
 S = N * SS
-RING = (156, 211, 255)        # the look's sky blue, #9CD3FF (same as tools/b6-skin.css and the PDF)
+RING = (156, 211, 255)        # the look's sky blue, #9CD3FF (same as the calculator's b6-skin style block and the PDF)
 ring_w = round(S * 0.047)     # about 3 of the 66 pixels it is shown at
 
 photo = Image.open(SRC).convert('RGB')

@@ -589,9 +589,9 @@ async function post(env, path, body) {
     check('email: lender block matches the page\'s lender settings', !same.length, 'differs: ' + same.join(', '));
     const lenderEmail = (src.match(/lenderEmail: '([^']+)'/) || [])[1];
     check('email: lender email matches the page', lenderEmail === pageLender.emailParts.join('@'), lenderEmail);
-    const b6Src = fs.readFileSync(path.join(ROOT, 'b6', 'index.html'), 'utf8');
+    const b6Src = fs.readFileSync(path.join(ROOT, 'preview', 'index.html'), 'utf8');   // the B6 look lives in the page since Dec 14, 2026
     const brand = (b6Src.match(/class="b6-brand"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '';
-    check('email: brand line matches the test page\'s header', L.brand && L.brand.join('') === brand.replace(/<[^>]+>/g, ''), JSON.stringify([L.brand, brand]));
+    check('email: brand line matches the page\'s header', L.brand && L.brand.join('') === brand.replace(/<[^>]+>/g, ''), JSON.stringify([L.brand, brand]));
     check('email: the photo address is the made photo file', /^https:\/\/calc\.christoclose\.com\/email\/headshot-b6\.png$/.test(L.photoUrl || '') && fs.existsSync(path.join(ROOT, 'email', 'headshot-b6.png')), L.photoUrl);
   }
 

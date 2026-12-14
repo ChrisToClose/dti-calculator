@@ -670,25 +670,27 @@ async function readScreen(page, pattern) {
     }
   }
 
-  /* SL. Sliders you can see (Chris, Nov 16-18, 2026): the page draws every slider itself — navy knob, white ring,
-         teal line filled up to the knob — instead of leaving it to the phone (iPhones drew white on pale grey). */
+  /* SL. Sliders you can see (Chris, Nov 16-18, 2026): the page draws every slider itself — a 28px knob and an 8px line
+         filled up to the knob — instead of leaving it to the phone (iPhones drew white on pale grey).
+         B6 look (Dec 14, 2026): the knob is white with a 4px bright-blue ring (one light look, so no night-mode knob).
+         The rules are read the way the browser stacks them: a later rule for the same part wins, property by property. */
   {
     const look = () => {
       const out = { rules: {}, sliders: [] };
       for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules; } catch (e) { continue; }
         for (const r of rules) { const sel = r.selectorText || '';
-          if (sel === 'input[type="range"]::-webkit-slider-thumb') out.rules.thumb = [r.style.width, r.style.height, r.style.background || r.style.backgroundColor].join(' ');
-          if (sel === 'input[type="range"]::-webkit-slider-runnable-track') out.rules.track = r.style.height + ' ' + (/var\(--fill/.test(r.style.background || r.style.backgroundImage) ? 'filled' : 'plain');
-          if (sel === 'body.dark-mode input[type="range"]::-webkit-slider-thumb') out.rules.darkThumb = r.style.background || r.style.backgroundColor;
+          const merge = (k, prop, v) => { if (v) { out.rules[k] = out.rules[k] || {}; out.rules[k][prop] = v; } };
+          if (sel === 'input[type="range"]::-webkit-slider-thumb') { merge('thumb', 'w', r.style.width); merge('thumb', 'h', r.style.height); merge('thumb', 'bg', r.style.background || r.style.backgroundColor); merge('thumb', 'ring', r.style.borderWidth || r.style.borderTopWidth || ((r.style.border || '').match(/\b(\d+px)\b/) || [])[1]); }   /* a border written with var() leaves the long forms empty */
+          if (sel === 'input[type="range"]::-webkit-slider-runnable-track') { merge('track', 'h', r.style.height); merge('track', 'fill', /var\(--fill/.test(r.style.background || r.style.backgroundImage) ? 'filled' : ''); }
         } }
       const expect = (e) => { const min = parseFloat(e.min) || 0, max = parseFloat(e.max); return Math.min(1, Math.max(0, (parseFloat(e.value) - min) / (max - min))).toFixed(4); };
       document.querySelectorAll('input[type="range"]').forEach((e) => out.sliders.push({ id: e.id, appearance: getComputedStyle(e).appearance || getComputedStyle(e).webkitAppearance, fill: e.style.getPropertyValue('--fill'), want: expect(e) }));
       return out;
     };
     const check = (where, L) => {
-      if (!L.rules.thumb || !/^28px 28px .*(navy|27, 58, 107)/.test(L.rules.thumb)) failures.push(`Sliders (${where}): the knob should be drawn by the page, 28px and navy (found: ${L.rules.thumb || 'no rule'})`);
-      if (L.rules.track !== '8px filled') failures.push(`Sliders (${where}): the line should be 8px tall and filled up to the knob (found: ${L.rules.track || 'no rule'})`);
-      if (!L.rules.darkThumb) failures.push(`Sliders (${where}): dark mode needs its own (light) knob so it shows on navy`);
+      const t = L.rules.thumb || {}, k = L.rules.track || {};
+      if (t.w !== '28px' || t.h !== '28px' || !t.bg || t.ring !== '4px') failures.push(`Sliders (${where}): the knob should be drawn by the page, 28px with a 4px ring (found: ${JSON.stringify(t)})`);
+      if (k.h !== '8px' || k.fill !== 'filled') failures.push(`Sliders (${where}): the line should be 8px tall and filled up to the knob (found: ${JSON.stringify(k)})`);
       if (!L.sliders.length) failures.push(`Sliders (${where}): no sliders found`);
       L.sliders.forEach((sl) => {
         if (sl.appearance !== 'none') failures.push(`Sliders (${where}): ${sl.id} is still drawn by the browser (appearance ${sl.appearance})`);
@@ -728,27 +730,15 @@ async function readScreen(page, pattern) {
       await wait(400); out.taxEnd = getComputedStyle(panel).opacity + '|' + getComputedStyle(panel).transform + '|' + panel.style.display;
       tog.click(); tog.click(); tog.click();            // close, open, close — fast
       out.taxFast = panel.style.display; await wait(350); out.taxFastLater = panel.style.display;
-      const ov = document.getElementById('help-overlay'), dr = document.getElementById('help-drawer');
-      document.getElementById('help-btn').click();
-      out.ovStart = ov.style.display + '|' + (getComputedStyle(ov).opacity < 1);
-      await wait(450); out.ovOpen = ov.style.display + '|' + getComputedStyle(ov).opacity + '|' + dr.style.transform;
-      const content = document.getElementById('help-content');
-      document.getElementById('help-next').click();
-      out.pageStart = getComputedStyle(content).opacity < 1; await wait(350); out.pageEnd = getComputedStyle(content).opacity;
-      document.getElementById('help-close').click();
-      out.closingBlocksTaps = getComputedStyle(ov).pointerEvents;
-      document.getElementById('help-btn').click();      // changed my mind mid-way
-      await wait(500); out.reopened = ov.style.display + '|' + getComputedStyle(ov).opacity + '|' + dr.style.transform + '|' + getComputedStyle(ov).pointerEvents;
-      document.getElementById('help-close').click(); await wait(500);
-      out.closed = ov.style.display + '|' + dr.style.transform;
+      /* B6 look (Dec 14, 2026): the "?" starts the tour instead of the old help drawer; the tour's motion and
+         stops are checked in tools/check-b6.js (3 and 11). */
       return out;
     });
     if (M.missing) failures.push('Motion: the fade helper is missing (help pages / tax lookup should fade in)');
     else {
       const want = (k, v) => { if (M[k] !== v) failures.push(`Motion: ${k} should be ${JSON.stringify(v)}, got ${JSON.stringify(M[k])}`); };
       want('taxStart', true); want('taxEnd', '1|none|block'); want('taxFast', 'none'); want('taxFastLater', 'none');
-      want('ovStart', 'block|true'); want('ovOpen', 'block|1|translateX(0px)'); want('pageStart', true); want('pageEnd', '1');
-      want('closingBlocksTaps', 'none'); want('reopened', 'block|1|translateX(0px)|auto'); want('closed', 'none|translateX(100%)');
+
     }
     const calm = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce', timezoneId: 'America/New_York', locale: 'en-US' });
     const cp = await calm.newPage();
@@ -795,8 +785,9 @@ async function readScreen(page, pattern) {
       return out;
     });
     const want = (k, v) => { if (JSON.stringify(L[k]) !== JSON.stringify(v)) failures.push(`Lender screen: ${k} should be ${JSON.stringify(v)}, got ${JSON.stringify(L[k])}`); };
-    want('order', 'The Borrower 1 2 3 4 5 The House 6 7 8');
-    want('where', 'client-name:2 income:2 down-slider:3 rate:3 rental-toggle:4 zip-input:6 price-slider:7 hoa:7');
+    /* B6 look (Dec 14, 2026): Part 1 / Part 2 headings, and the down payment sits with the price in Part 2 (Chris's B6 order, check-b6 #10) */
+    want('order', 'Part 1: The Borrower 1 2 3 4 5 Part 2: The House 6 7 8 9');
+    want('where', 'client-name:2 income:2 down-slider:7 rate:3 rental-toggle:4 zip-input:6 price-slider:7 hoa:7');
     want('termCard', '3'); want('termsLocked', false);
     want('tags0', 'true,true'); want('blocked0', false);
     want('msgs0', ['Set the down payment before making the client link', 'Set the purchase price before making the client link — your best guess is fine if there is no house yet']);
@@ -1117,30 +1108,21 @@ async function readScreen(page, pattern) {
   if (N.items.length !== 1 || !/4900 Brittany Dr S/.test(N.items[0])) failures.push(`ADDR1: typing should show the suggestion list (${JSON.stringify(N.items)})`);
   if (N.street !== '4900 Brittany Dr S' || N.city !== 'St. Petersburg' || N.county !== 'Pinellas' || N.unit !== '1808' || !N.listHidden) failures.push(`ADDR1: picking a suggestion should fill street, city, county and unit (${JSON.stringify(N)})`);
 
-  /* O. Help: the "?" button opens the full help guide (not the 3-page welcome), with no outdated text */
+  /* O. Help. B6 look (Dec 14, 2026): the "?" starts the tour (not the welcome card); the old help drawer is gone. The
+        tour's stops, words and ring are checked in tools/check-b6.js (3, 7, 8, 11). */
   await client.goto(BASE);
   const O = await client.evaluate(async () => {
     const ob = document.getElementById('client-onboard'); if (ob) ob.style.display = 'none';
     document.getElementById('help-btn').click();
-    await new Promise((r) => setTimeout(r, 50));
-    const pages = [];
-    const label = document.getElementById('help-step-label').textContent;
-    const total = parseInt((label.match(/of (\d+)/) || [])[1], 10) || 0;
-    for (let i = 0; i < total; i++) {
-      pages.push(document.getElementById('help-content').textContent);
-      if (i < total - 1) document.getElementById('help-next').click();
-    }
-    return { open: document.getElementById('help-drawer').style.transform === 'translateX(0px)' || document.getElementById('help-drawer').style.transform === 'translateX(0)',
-      welcomeShown: ob && ob.style.display !== 'none', label, total, text: pages.join(' | ') };
+    await new Promise((r) => setTimeout(r, 400));
+    const card = document.querySelector('.b6-tour-card');
+    const out = { touring: document.documentElement.classList.contains('b6-touring'), card: !!card && getComputedStyle(card).display !== 'none', welcomeShown: !!ob && ob.style.display !== 'none', words: card ? card.textContent.replace(/\s+/g, ' ').slice(0, 80) : '' };
+    const last = () => document.querySelector('.b6-tour-next');
+    for (let i = 0; i < 20 && document.documentElement.classList.contains('b6-touring') && last(); i++) { last().click(); await new Promise((r) => setTimeout(r, 120)); }
+    out.closedAtEnd = !document.documentElement.classList.contains('b6-touring');
+    return out;
   });
-  if (!O.open || O.welcomeShown) failures.push(`Help: "?" must open the full help guide, not the welcome popup (${JSON.stringify({ open: O.open, welcome: O.welcomeShown })})`);
-  if (O.total < 10) failures.push(`Help: the guide should have at least 10 pages, has ${O.total} ("${O.label}")`);
-  if (/Homestead Exemption box|Download PDF/i.test(O.text)) failures.push('Help: guide still mentions things that no longer exist (Homestead box / Download PDF)');
-  if (!/Look up the real tax bill/.test(O.text)) failures.push('Help: guide should cover the tax lookup');
-  if (/Back to My Quote/.test(O.text)) failures.push('Help: the guide still talks about the Back to My Quote tab, which is hidden for now');
-  // Guide v2: pages follow the screen top to bottom (price before down payment before tax before save before share)
-  const order = ['Purchase price', 'Down payment', 'Loan term', 'HOA fee', 'Homeowners insurance', 'Property tax', 'Look up the real tax bill', 'Save your scenario', 'Share with someone'].map((w) => O.text.indexOf(w));
-  if (order.some((x) => x < 0) || order.some((x, k) => k > 0 && x < order[k - 1])) failures.push(`Help: guide pages should follow the screen order (${order.join(',')})`);
+  if (!O.touring || !O.card || O.welcomeShown || !O.closedAtEnd) failures.push(`Help: "?" must start the tour (not the welcome card), and its last button closes it (${JSON.stringify(O)})`);
 
   /* P. UX Release B: Back button closes the guide/welcome, swipe closes the guide, skeletons show while loading */
   await client.goto(BASE);
@@ -1152,32 +1134,8 @@ async function readScreen(page, pattern) {
   await client.waitForTimeout(400);
   P.welcomeClosedByBack = await client.evaluate(() => document.getElementById('client-onboard').style.display === 'none');
   P.stillOnCalculator = /p=1/.test(client.url());
-  await client.evaluate(() => document.getElementById('help-btn').click());
-  await client.waitForTimeout(100);
-  P.helpOpen = await client.evaluate(() => document.getElementById('help-drawer').style.transform === 'translateX(0px)' || document.getElementById('help-drawer').style.transform === 'translateX(0)');
-  await client.goBack({ waitUntil: 'commit' }).catch(() => {});
-  await client.waitForTimeout(400);
-  P.helpClosedByBack = await client.evaluate(() => document.getElementById('help-drawer').style.transform === 'translateX(100%)');
-  P.stillOnCalculator2 = /p=1/.test(client.url());
-  // swipe right on the guide
-  const sw = await client.evaluate(async () => {
-    document.getElementById('help-btn').click();
-    const d = document.getElementById('help-drawer');
-    const t = (x) => new Touch({ identifier: 1, target: d, clientX: x, clientY: 300 });
-    d.dispatchEvent(new TouchEvent('touchstart', { touches: [t(60)], bubbles: true }));
-    d.dispatchEvent(new TouchEvent('touchmove', { touches: [t(120)], bubbles: true }));
-    d.dispatchEvent(new TouchEvent('touchmove', { touches: [t(220)], bubbles: true }));
-    d.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true }));
-    await new Promise((r) => setTimeout(r, 50));
-    const closed = d.style.transform === 'translateX(100%)';
-    // a short swipe springs back
-    document.getElementById('help-btn').click();
-    d.dispatchEvent(new TouchEvent('touchstart', { touches: [t(60)], bubbles: true }));
-    d.dispatchEvent(new TouchEvent('touchmove', { touches: [t(100)], bubbles: true }));
-    d.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true }));
-    await new Promise((r) => setTimeout(r, 50));
-    return { closed, sprangBack: d.style.transform === 'translateX(0)' || d.style.transform === 'translateX(0px)' };
-  });
+  /* (B6 look, Dec 14, 2026: the help drawer is gone, so its Back-button check went with it.) */
+  /* (B6 look: the swipe-to-close check went with the help drawer.) */
   // skeletons while loading
   const sk = await client.evaluate(async () => {
     let release; window.fetch = () => new Promise((r) => { release = () => r({ ok: true, status: 200, json: async () => ({ suggestions: [] }), text: async () => '{"annual_tax":1200,"county":"Pinellas","address_confirmed":"1 A ST","needs_confirmation":false}' }); });
@@ -1332,32 +1290,40 @@ async function readScreen(page, pattern) {
     const after = await readScreen(client, CLIENT_SCREEN);
     const diffs = Object.keys(Object.assign({}, before, after)).filter((k) => before[k] !== after[k]).map((k) => `${k}: "${before[k]}" → "${after[k]}"`);
     if (diffs.length) failures.push(`Q3: the shared link reopens different numbers — ${diffs.join('; ')}`);
-    if (!before['cbr-mi'] || before['cbr-pmi-badge'] !== 'EST') failures.push(`Q3 test setup: expected an estimated PMI (${JSON.stringify(before)})`);
+    if (!before['cbr-mi']) failures.push(`Q3 test setup: expected an estimated PMI (${JSON.stringify(before)})`);   /* B6 hides the page's own EST/QUOTED badge (check-b6 #16) */
   }
   if (!R.county) failures.push('Q3 test setup: could not pick Hillsborough');
   if (R.qrData !== R.url) failures.push(`Q3: the PDF QR code should open the same numbers as Share (QR ${R.qrData}, share ${R.url})`);
 
-  /* S. Bug hunt Nov 10: night-mode amounts readable, no stray tags in the payment card, stale rental line hides */
+  /* S. Bug hunt Nov 10: no stray tags in the payment card, stale rental line hides, the FHA note is readable.
+        B6 look (Dec 14, 2026): one light look, so the night-mode part checks nothing new; the FHA note is checked for
+        contrast against whatever card it sits on (at least 4.5:1). */
   await client.goto(PAGE + '?client=1&pp=350000&lt=FHA&dp=3.5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&hoa=300&fld=1&ren=1&grn=2500&pit=1800');
   await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
   const S2 = await client.evaluate(async () => {
-    applyMode(true); await new Promise((r) => setTimeout(r, 50));
+    const night = !document.getElementById('b6-skin');   /* the B6 look has no night mode */
+    if (night) { applyMode(true); await new Promise((r) => setTimeout(r, 50)); }
     const NAVY = 'rgb(27, 58, 107)';
-    const navyText = ['client-hoa-val', 'client-flood-val', 'client-rent-val', 'client-down-pct'].filter((id) => getComputedStyle(document.getElementById(id)).color === NAVY);
+    const navyText = !night ? [] : ['client-hoa-val', 'client-flood-val', 'client-rent-val', 'client-down-pct'].filter((id) => getComputedStyle(document.getElementById(id)).color === NAVY);
     const save = [...document.querySelectorAll('div')].find((e) => e.children.length === 0 && e.textContent.trim() === 'Save This Scenario');
-    if (save && getComputedStyle(save).color === NAVY) navyText.push('Save This Scenario');
+    if (night && save && getComputedStyle(save).color === NAVY) navyText.push('Save This Scenario');
     const grid = document.getElementById('client-compact-grid');
     const stray = ['cbr-pmi-badge', 'cbr-ufmip-note', 'cbr-rental-detail-row'].filter((id) => !grid.contains(document.getElementById(id)));
     const uf = document.getElementById('cbr-ufmip-note'); const ufColor = getComputedStyle(uf).color;
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = (c) => { const v = rgb(c).slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    let bgEl = uf, bg = 'rgb(255, 255, 255)';
+    while (bgEl) { const b = getComputedStyle(bgEl).backgroundColor; const a = rgb(b); if (a.length >= 3 && (a.length < 4 || a[3] > 0.5)) { bg = b; break; } bgEl = bgEl.parentElement; }
+    const L1 = lum(ufColor), L2 = lum(bg); const ufContrast = Math.round(((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)) * 10) / 10;
     const s = document.getElementById('client-rent-slider'); const set = async (v) => { s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 40)); };
     await set(0); const shownAt0 = document.getElementById('cbr-rental-detail-row').checkVisibility();
     await set(3000); const shownAt3000 = document.getElementById('cbr-rental-detail-row').checkVisibility(); const box3 = document.getElementById('client-fm0132-text').textContent; const noteAt3000 = /Rent covers this home.s payment/.test(box3) && /isn.t counted as extra income/.test(box3);
     applyMode(false);
-    return { navyText, stray, ufVisible: uf.checkVisibility(), ufColor, shownAt0, shownAt3000, noteAt3000 };
+    return { navyText, stray, ufVisible: uf.checkVisibility(), ufColor, ufBg: bg, ufContrast, shownAt0, shownAt3000, noteAt3000 };
   });
   if (S2.navyText.length) failures.push(`Night mode: these are still navy on navy — ${S2.navyText.join(', ')}`);
   if (S2.stray.length) failures.push(`Payment card: ${S2.stray.join(', ')} should sit inside the breakdown, not loose under the status pill`);
-  if (!S2.ufVisible || !/255, 255, 255/.test(S2.ufColor)) failures.push(`FHA note should be visible light text on the navy card (${JSON.stringify(S2)})`);
+  if (!S2.ufVisible || !(S2.ufContrast >= 4.5)) failures.push(`FHA note should be visible and readable on its card (contrast ${S2.ufContrast}:1, needs 4.5) (${JSON.stringify(S2)})`);
   if (!S2.shownAt0 || S2.shownAt3000) failures.push(`Rental "how the math works" line should show only while there is a shortfall (${JSON.stringify(S2)})`);
   if (!S2.noteAt3000) failures.push(`BH6: dragging the rent above the payment should show the plain-words note in How the math works (${JSON.stringify(S2)})`);
 
@@ -1577,7 +1543,7 @@ async function readScreen(page, pattern) {
     if (problems.length) failures.push('Debt boxes: the name, monthly payment and payoff must fit inside their boxes — ' + problems.join(' | '));
   }
 
-  /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
+  /* T. The floating ? (and the night/day button, which the B6 look hides) never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();
     pg.on('pageerror', (e) => pageErrors.push(`floating buttons ${w}x${h}: ` + e.message));
@@ -1592,7 +1558,7 @@ async function readScreen(page, pattern) {
       const ov = (a, b) => !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
       const look = () => {
         const card = document.getElementById('client-thermo-section').getBoundingClientRect();
-        const shown = ['help-btn', 'mode-toggle'].filter((id) => +getComputedStyle(document.getElementById(id)).opacity > 0.5);
+        const shown = ['help-btn', 'mode-toggle'].filter((id) => { const e = document.getElementById(id); return e.checkVisibility() && +getComputedStyle(e).opacity > 0.5; });   /* B6 hides the night/day button */
         return { shown, covering: shown.filter((id) => ov(document.getElementById(id).getBoundingClientRect(), card)), headerQ: !!(document.getElementById('help-btn-top') && document.getElementById('help-btn-top').checkVisibility()) };
       };
       scrollTo(0, 0); window.dispatchEvent(new Event('scroll')); await wait(350);
@@ -1601,12 +1567,12 @@ async function readScreen(page, pattern) {
       for (const y of [150, 300, 600, 1500]) { scrollTo(0, y); window.dispatchEvent(new Event('scroll')); await wait(300); const l = look(); if (l.covering.length) covered.push(y + ':' + l.covering.join('+')); }
       scrollTo(0, 0); window.dispatchEvent(new Event('scroll')); await wait(300);
       let opened = null;
-      if (document.getElementById('help-btn-top') && document.getElementById('help-btn-top').checkVisibility()) { document.getElementById('help-btn-top').click(); await wait(100); opened = /translateX\(0/.test(document.getElementById('help-drawer').style.transform); }
+      if (document.getElementById('help-btn-top') && document.getElementById('help-btn-top').checkVisibility()) { document.getElementById('help-btn-top').click(); await wait(300); opened = document.documentElement.classList.contains('b6-touring'); }   /* B6: the ? starts the tour */
       return { top, covered, opened };
     });
     if (T.top.covering.length || T.covered.length) failures.push(`${w}x${h}: floating buttons cover the payment card (${JSON.stringify(T)})`);
     if (!T.top.shown.includes('help-btn') && !T.top.headerQ) failures.push(`${w}x${h}: no ? button anywhere at the top of the page`);
-    if (T.opened === false) failures.push(`${w}x${h}: the header ? did not open the help guide`);
+    if (T.opened === false) failures.push(`${w}x${h}: the header ? did not start the tour`);
     await pg.close();
   }
 
@@ -1686,9 +1652,12 @@ async function readScreen(page, pattern) {
       const local = path.join(ROOT, u.replace('/dti-calculator/', ''));
       if (!fs.existsSync(local)) failures.push(`Fonts: ${u} is missing from the fonts folder`);
     }
-    /* No title-font jump: the three title fonts are fetched first, and never swapped in late */
+    /* No title-font jump: the title fonts are fetched first, and never swapped in late. B6 look (Dec 14, 2026): its own
+       fonts (Bricolage Grotesque for titles, DM Sans), and the old look's three title fonts are no longer fetched up front. */
     const preloads = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin>/g)].map((m) => m[1]);
-    for (const f of ['bebas-neue-latin-400-normal', 'raleway-latin-800-normal', 'montserrat-latin-800-normal']) {
+    for (const f of ['bebas-neue-latin-400-normal', 'raleway-latin-800-normal', 'montserrat-latin-800-normal'])
+      if (preloads.includes('/dti-calculator/fonts/' + f + '.woff2')) failures.push(`Fonts: ${f} (old look) is still fetched up front; the B6 look doesn't use it`);
+    for (const f of ['bricolage-grotesque-latin-800-normal', 'dm-sans-latin-500-normal', 'dm-sans-latin-700-normal']) {
       const href = '/dti-calculator/fonts/' + f + '.woff2';
       if (!preloads.includes(href)) failures.push(`Fonts: ${f} should be preloaded (title font jumps on first visit)`);
       else if (!fs.existsSync(path.join(ROOT, 'fonts', f + '.woff2'))) failures.push(`Fonts: preloaded ${f} is missing from the fonts folder`);
@@ -2137,8 +2106,6 @@ async function readScreen(page, pattern) {
   }
 
   if (!P.welcomeOpen || !P.welcomeClosedByBack || !P.stillOnCalculator) failures.push(`UX12: Back should close the welcome popup and stay on the calculator (${JSON.stringify(P)})`);
-  if (!P.helpOpen || !P.helpClosedByBack || !P.stillOnCalculator2) failures.push(`UX12: Back should close the help guide and stay on the calculator (${JSON.stringify(P)})`);
-  if (!sw.closed || !sw.sprangBack) failures.push(`UX10: swiping the guide right should close it; a short swipe should spring back (${JSON.stringify(sw)})`);
   if (!sk.during || !sk.after) failures.push(`UX1: the tax lookup should show a placeholder card while loading (${JSON.stringify(sk)})`);
 
   await browser.close();

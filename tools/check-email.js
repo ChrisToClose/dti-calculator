@@ -85,8 +85,9 @@ const BASE = {
   dti_status: 'Looks Good', prepared_date: 'December 6, 2026', tax_tag: 'EST', ins_tag: 'EST', mi_tag: 'EST',
   bar_ok: 78.2, bar_warn: 12.7, bar_over: 9.1, bar_pos: 69.2, dti_warn: 43, dti_max: 50,
 };
-// The lender, read from the test page's own settings (nothing of Chris's is typed here).
-const pageHtml = fs.readFileSync(path.join(ROOT, 'b6', 'index.html'), 'utf8');
+// The lender, read from the calculator page's own settings (nothing of Chris's is typed here). Since Dec 14, 2026 the
+// B6 look lives in preview/index.html (the /b6/ test page is retired).
+const pageHtml = fs.readFileSync(path.join(ROOT, 'preview', 'index.html'), 'utf8');
 const L = new Function('return ({' + pageHtml.match(/lender:\s*\{([\s\S]*?)\},\s*\/\*/)[1] + '})')();
 const brandBits = pageHtml.match(/class="b6-brand"[^>]*>([\s\S]*?)<\/div>/)[1].split(/<span class="b6-to">|<\/span>/);
 const PHOTO = 'data:image/png;base64,' + fs.readFileSync(PHOTO_FILE).toString('base64');

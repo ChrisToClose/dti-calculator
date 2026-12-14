@@ -32,7 +32,7 @@ real calculator. Doing it on the test page first would mean doing it twice.
 | Instagram | @ChrisToClose | In the lender settings |
 | Brand name and logo wording | ChrisToClose (logo shows "To" in a second color) | No |
 | Headshot | Built into the page; also `email/headshot.jpg`, `tools/b6-headshot.jpg` | No (the new email's round photo is made from any photo by `tools/make-email-photo.py`) |
-| Colors | Blues and navy | Yes on the test page: one block at the top of `tools/b6-skin.css` (the green / yellow / red DTI colors stay the same for everyone) |
+| Colors | Blues and navy | Yes: one block at the top of the `b6-skin` style block in the calculator page (the green / yellow / red DTI colors stay the same for everyone) |
 | Link preview (title, words, picture) | "ChrisToClose Home Calculator", `og-image-1200x630-3.png` | No |
 | Web address | calc.christoclose.com | No (each lender's own address, or a shared one) |
 | Disclaimer, Equal Housing and copyright lines | "Contact Chris for current pricing…", "© ChrisToClose" | No |
@@ -54,9 +54,8 @@ real calculator. Doing it on the test page first would mean doing it twice.
 - The lender tax tip ("ask Chris to run a Year 2 estimate")
 
 **Saved-scenario PDF**
-- On the live and preview pages: header lines (name, title, company, NMLS #, phone, email, website), "Prepared by Chris Greenidge", the disclaimer's "Contact Chris", and the file name ending "-ChrisToClose.pdf"
-- On the test page (`tools/b6-pdf.js`, Dec 6, 2026) these now come from the lender settings: name, title, company, NMLS #, phone, email, website, "Prepared by …", "Give … a call" and "Contact … for current pricing". The photo and the "ChrisToClose's" brand line are read from the page's own header, so they change when the header does.
-- Still typed in on the test page: the file name ending "-ChrisToClose.pdf", and "Equal Housing Opportunity • Proud to be Employee Owned" (company wording)
+- Since the B6 look moved into the calculator (preview v9.0.0, Dec 14, 2026; on live once published) these come from the lender settings: name, title, company, NMLS #, phone, email, website, "Prepared by …", "Give … a call" and "Contact … for current pricing". The photo and the "ChrisToClose's" brand line are read from the page's own header, so they change when the header does.
+- Still typed in: the file name ending "-ChrisToClose.pdf", and "Equal Housing Opportunity • Proud to be Employee Owned" (company wording)
 - The PDF's fonts (`fonts/*.ttf`) and colors belong to the look, not to a lender
 
 **Saved-scenario email** (`email/scenario-email-template.html`, `tax-worker.js`)
@@ -78,5 +77,5 @@ real calculator. Doing it on the test page first would mean doing it twice.
 - "Chris set this up for us", "ChrisToClose's Housing Payment Calculator"
 - The page's preview title and words, and `calc-worker.js` (the preview for short links)
 
-**Test page only**
-- `tools/make-b6.js`: the headshot file and the "Chris<span>To</span>Close" logo split
+**Built into the page (B6 look)**
+- The headshot (from `tools/b6-headshot.jpg`) and the "Chris<span>To</span>Close" logo split

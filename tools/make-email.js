@@ -77,7 +77,7 @@ const SERVICE_BLANKS = [
   'reopen_url', 'link_until',
 ];
 
-// The look's colors (the same values as tools/b6-skin.css and tools/b6-pdf.js).
+// The look's colors (the same values as the calculator page's b6-skin style block and its saved PDF).
 const INK = '#13213F', SKY = '#9CD3FF', PALE = '#DCE9F7', PANEL = '#EEF3F9', LINE = '#C3CEDD';
 const MUTED = '#4F5A73', FAINT = '#5B6780', GROUND = '#F4F7FB';
 // The DTI colors are the same for every lender.

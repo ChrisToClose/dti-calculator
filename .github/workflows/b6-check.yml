@@ -1,16 +1,14 @@
-# Checks the B6 test page (b6/index.html) whenever the preview page, the B6 tools or the test page change,
-# and the new saved-scenario email design (email/scenario-email-b6.html, not in use yet).
-# A red X means the test page is out of date (run: node tools/make-b6.js) or its startup code broke.
-# This is separate from "Math tests" and "Publish preview to live": it never blocks a publish.
-# When the B6 look moves into the preview page for real, this file, tools/check-b6.js and b6/ go away.
-name: B6 test page
+# Checks the B6 look in the calculator page (preview/index.html) whenever the page or the tools change, and the
+# new saved-scenario email design (email/scenario-email-b6.html, not in use yet).
+# Since Dec 14, 2026 the look lives in the page itself (the separate /b6/ test page is retired), so these
+# checks run on the preview page. This is separate from "Math tests" and "Publish preview to live".
+name: B6 look checks
 
 on:
   push:
     paths:
       - "preview/index.html"
       - "tools/**"
-      - "b6/**"
       - "email/**"
       - "tax-worker.js"
       - ".github/workflows/b6-check.yml"
@@ -33,7 +31,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install headless browser
         run: npx playwright install --with-deps chromium
-      - name: Check the B6 test page
+      - name: Check the B6 look on the preview page
         run: node tools/check-b6.js
       - name: Check the new email design
         run: node tools/check-email.js

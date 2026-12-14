@@ -1,12 +1,11 @@
 /* ============================================================
-   Checks on the B6 test page (Chris, Dec 1, 2026). Runs by itself on GitHub whenever
-   preview/index.html, tools/ or b6/ change (see .github/workflows/b6-check.yml), and by hand:
+   Checks on the B6 look (Chris, Dec 1, 2026). Since Dec 14, 2026 the look is in the calculator itself
+   (preview/index.html), so these run on the preview page. Runs on GitHub whenever the page or tools change
+   (see .github/workflows/b6-check.yml), and by hand:
 
      node tools/check-b6.js
 
-   1. b6/index.html is exactly what tools/make-b6.js would build right now.
-      (It is a built copy of the preview page. If preview changes and nobody rebuilds, the test
-      page quietly falls behind. This catches that.)
+   1. (Retired Dec 14, 2026: there is no separate built test page any more.)
    2. The startup steps are independent: with the first one broken on purpose, the later ones still run.
    3. The client tour (the "?" button) works on phones and computers: every stop is in full view and
       clear of the tour's words and of the pinned DTI bar, and the last button closes it. Its words never
@@ -96,15 +95,13 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
 
 (async () => {
   // 1. Is the saved test page current?
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'make-b6.js'), '--check'], { encoding: 'utf8' });
-  report(r.status === 0, 'b6/index.html matches a fresh build', r.status === 0 ? '' : (r.stderr || r.stdout || '').trim().split('\n').join('\n          '));
 
   // 2. Break the first startup step on purpose; the later steps must still run.
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
-    const html = fs.readFileSync(process.env.B6_FILE || path.join(ROOT, 'b6', 'index.html'), 'utf8');
+    const html = fs.readFileSync(process.env.B6_FILE || path.join(ROOT, 'preview', 'index.html'), 'utf8');
     const marker = '<script id="b6-boot">';
     if (!html.includes(marker)) throw new Error('the B6 startup script is missing from b6/index.html');
     const broken = html.replace(marker, '<script>applyMode = function(){ throw new Error("broken on purpose by check-b6"); };</script>\n' + marker);
@@ -949,7 +946,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         const sp = (r.sent && r.sent.params) || {};
         if (!r.sent) problems.push('Save did not reach the (stand-in) email service');
         else {
-          if (r.sent.page !== 'b6') problems.push(`the Save should say it came from the test page (page: 'b6'), got ${JSON.stringify(r.sent.page)}`);
+          if (r.sent.page !== 'live') problems.push(`the Save should say which page it came from ('live' here, 'preview' on /preview/), got ${JSON.stringify(r.sent.page)}`);
           const got = { tax: sp.tax_tag, ins: sp.ins_tag, mi: sp.mi_tag };
           if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`tags sent ${JSON.stringify(got)}, expected ${JSON.stringify(want)} (screen shows ${JSON.stringify(r.screen)})`);
           if (sp.scenario_label !== 'Test scenario' || !sp.back_dti || !/^[A-Za-z0-9]{10}$/.test(r.sent.linkId || '')) problems.push('the usual Save fields or the PDF\'s link are missing');
