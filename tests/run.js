@@ -19,6 +19,8 @@
      G. the version number shown on both screens comes from the single
         CONFIG.version setting, with no hand-typed copies left (P1.4)
      H. no-PDF fallback shows plain text (Q4)   I. outside scripts have SRI (Q8)
+     PT. the PDF tools download only when needed (Dec 14, 2026): not on open, yes near the Save card,
+         same files and integrity hashes; Save's PDF waits for them, plain text only if they never come
      J. client links (Q1): impossible values show the "link problem"
         screen (no payment), and real zeros stay zero
      K. Save Scenario (v8.57.3): sends the email (normal send, no human check),
@@ -2103,6 +2105,96 @@ async function readScreen(page, pattern) {
     } finally {
       for (const c of opened) await c.close().catch(() => {});
     }
+  }
+
+  /* PT. The PDF tools only when needed (Chris, Dec 14, 2026: "Yes, build it"). The PDF maker (jsPDF) and the QR maker no
+     longer download when the page opens (lender or client). They start when the Save card comes near the screen, with
+     the same files and integrity hashes as before; and Save's PDF waits for them (up to CONFIG.pdfToolsWaitMs) instead of
+     falling back to plain text while they are still on their way. */
+  {
+    const JS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    const JS_SRI = 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==';
+    const QR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+    const QR_SRI = 'sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==';
+    const F = (m) => failures.push('PDF TOOLS: ' + m);
+    const tools = (pg) => pg.evaluate(() => [...document.querySelectorAll('script[src*="cdnjs.cloudflare.com"]')].map((e) => ({ src: e.src, sri: e.getAttribute('integrity') || e.integrity, co: e.crossOrigin })));
+    // 1. Nothing on open: lender screen and client screen
+    if ((await tools(lender)).length) F('the lender screen loads the PDF tools on open (it never makes a PDF)');
+    const crypto = require('crypto'), os = require('os');
+    const STAND_IN = 'window.jspdf = { jsPDF: function(){ var d = new Proxy({}, { get: function(t, k){ if (k === "save") return function(){ window.__pdfSaved = Date.now(); }; if (k === "splitTextToSize") return function(x){ return [String(x)]; }; if (k === "getTextWidth") return function(){ return 10; }; if (k === "internal") return { pageSize: { getWidth: function(){ return 215.9; }, getHeight: function(){ return 279.4; } } }; return function(){ return d; }; } }); return d; } };';
+    const standInSri = 'sha512-' + crypto.createHash('sha512').update(STAND_IN).digest('base64');
+    const html = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    if (!html.includes("src: '" + JS_URL + "', sri: '" + JS_SRI + "'") || !html.includes("src: '" + QR_URL + "', sri: '" + QR_SRI + "'")) F('the PDF tools list must keep the same files and integrity hashes as before');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-'));
+    const tmpPage = path.join(tmpDir, 'index.html');
+    fs.writeFileSync(tmpPage, html.split(JS_SRI).join(standInSri));   // test copy only: lets the stand-in PDF maker pass the integrity check
+    const run = async (delayMs, waitMs) => {
+      const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, timezoneId: 'America/New_York', locale: 'en-US' });
+      const asked = [];
+      await ctx.route('**/*', async (r) => {
+        const u = r.request().url();
+        if (u.startsWith('file:')) return r.continue();
+        if (u === JS_URL) { asked.push('pdf'); if (delayMs < 0) return; await new Promise((ok) => setTimeout(ok, delayMs)); return r.fulfill({ status: 200, contentType: 'application/javascript', body: STAND_IN, headers: { 'access-control-allow-origin': '*' } }); }
+        if (u === QR_URL) { asked.push('qr'); return r.abort(); }
+        return r.abort();
+      });
+      const pg = await ctx.newPage();
+      try {
+        await pg.goto('file://' + tmpPage + '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Test', { timeout: 15000 });
+      } catch (e) {   // e.g. a page that still waits for the PDF tools before it can open
+        await ctx.close();
+        return { error: 'the page did not open (' + String(e.message || e).split('\n')[0] + ')', onOpen: [], asked, els: [], pdfAfter: null, fallbackAfter: null };
+      }
+      await pg.waitForTimeout(800);
+      const onOpen = await tools(pg);
+      const out = await pg.evaluate(async ({ waitMs }) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        if (waitMs) CONFIG.pdfToolsWaitMs = waitMs;
+        let tAnswer = 0, fallback = 0;
+        window.fetch = async () => { await wait(200); tAnswer = Date.now(); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+        window.open = () => { fallback = Date.now(); return { document: document.implementation.createHTMLDocument('x'), print: () => {} }; };
+        document.getElementById('save-email').value = 'a@example.com';
+        document.getElementById('save-label').value = 'x';
+        document.getElementById('save-address').value = '1 Main St';
+        const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
+        b.click();
+        for (let i = 0; i < 80 && !window.__pdfSaved && !fallback; i++) await wait(100);
+        const els = [...document.querySelectorAll('script[src*="cdnjs.cloudflare.com"]')].map((e) => ({ src: e.src, sri: e.getAttribute('integrity') || e.integrity, co: e.crossOrigin }));
+        return { pdfAfter: window.__pdfSaved ? window.__pdfSaved - tAnswer : null, fallbackAfter: fallback ? fallback - tAnswer : null, els };
+      }, { waitMs });
+      await ctx.close();
+      return Object.assign({ onOpen, asked }, out);
+    };
+    // 2. The PDF maker arrives 2.5 s late: Save waits for it and makes the real PDF (no plain-text fallback)
+    const late = await run(2500, 0);
+    if (late.error) F('PDF maker arriving late: ' + late.error);
+    if (late.onOpen.length) F(`the client screen loads the PDF tools on open: ${JSON.stringify(late.onOpen)}`);
+    if (!late.asked.includes('pdf') || !late.asked.includes('qr')) F(`Save should ask for both tools (asked: ${JSON.stringify(late.asked)})`);
+    const pdfEl = late.els.find((e) => e.src === JS_URL);
+    if (!pdfEl || pdfEl.co !== 'anonymous') F(`the PDF maker should be added with its integrity hash and crossorigin anonymous: ${JSON.stringify(late.els)}`);
+    if (late.fallbackAfter !== null) F(`Save fell back to plain text instead of waiting for the PDF maker (${late.fallbackAfter} ms after the answer)`);
+    if (late.pdfAfter === null || late.pdfAfter < 1800) F(`the PDF should be made once the PDF maker arrives, about 2.5 s after it was asked for (made ${late.pdfAfter} ms after the answer)`);
+    // 3. The PDF maker never arrives: after CONFIG.pdfToolsWaitMs the plain-text fallback opens (Save never hangs)
+    const never = await run(-1, 1500);
+    if (never.error) F('PDF maker never arriving: ' + never.error);
+    if (never.pdfAfter !== null) F('a PDF was made with no PDF maker');
+    if (never.fallbackAfter === null || never.fallbackAfter < 2000 || never.fallbackAfter > 4500) F(`with no PDF maker the plain-text fallback should open about 2.5 s after the answer (1 s + the 1.5 s wait); opened after ${never.fallbackAfter} ms`);
+    // 4. Coming near the Save card starts the downloads before any tap
+    {
+      const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } });
+      const asked = [];
+      await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith('file:')) return r.continue(); if (/cdnjs/.test(u)) asked.push(u === JS_URL ? 'pdf' : 'qr'); return r.abort(); });
+      const pg = await ctx.newPage();
+      await pg.goto(PAGE + '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Test');
+      await pg.waitForTimeout(800);
+      const before = asked.length;
+      await pg.evaluate(() => document.getElementById('btn-save-scenario').scrollIntoView());
+      await pg.waitForTimeout(800);
+      if (before) F(`the client screen asked for the PDF tools before the Save card came near (${before} request(s))`);
+      if (!asked.includes('pdf') || !asked.includes('qr')) F(`scrolling near the Save card should start both downloads (asked: ${JSON.stringify(asked)})`);
+      await ctx.close();
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   if (!P.welcomeOpen || !P.welcomeClosedByBack || !P.stillOnCalculator) failures.push(`UX12: Back should close the welcome popup and stay on the calculator (${JSON.stringify(P)})`);
