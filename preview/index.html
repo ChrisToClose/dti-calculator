@@ -589,7 +589,11 @@ body.dark-mode .mc-name { color: #fff; }
 #debt-list .debt-payoff-wrap input { width: 100%; padding-right: 118px; }
 .debt-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; color: var(--text-muted); pointer-events: none; }
 #debt-list .debt-row > .prefix-wrap { position: relative; }
-#debt-list .debt-row > .prefix-wrap .debt-input { padding-right: 38px; }
+/* the monthly payment box keeps a set width so its number always shows (Dec 13, 2026: on a computer the box shrank to
+   about 21px inside and hid the payment); the name box takes what's left */
+#debt-list .debt-row > .prefix-wrap:not(.debt-payoff-wrap) { flex: 0 0 112px; }
+#debt-list .debt-row > .prefix-wrap .debt-input { padding-right: 36px; }
+#debt-list .debt-row > .prefix-wrap .debt-unit { right: 9px; }
 #debt-list .debt-allow { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 6px 2px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; text-transform: none; letter-spacing: 0; }
 #debt-list .debt-allow input { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: #C9D1DE; position: relative; cursor: pointer; transition: background .15s; }
 #debt-list .debt-allow input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
@@ -2705,7 +2709,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.59.2',
+  version: '8.59.3',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',

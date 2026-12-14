@@ -1551,6 +1551,31 @@ async function readScreen(page, pattern) {
     finally { await rctx.close(); }
   }
 
+  /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
+     number once the name and payoff boxes came in). At phone, tablet and computer widths, "Store card", "1919" and "50000"
+     fit inside their boxes. */
+  {
+    const problems = [];
+    for (const [w, h] of [[320, 640], [393, 852], [820, 1180], [1280, 800], [2000, 1000]]) {
+      const pg = await context.newPage(); await pg.setViewportSize({ width: w, height: h });
+      try {
+        await pg.goto(PAGE); await pg.waitForFunction(() => typeof setDebtList === 'function');
+        const m = await pg.evaluate(() => {
+          setDebtList([1919, 900], ['Store card', 'Visa'], [true, true], [50000, 14200]);
+          const cv = document.createElement('canvas').getContext('2d');
+          const fits = (e) => { if (!e) return 'missing'; const c = getComputedStyle(e); cv.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily;
+            const room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); const need = cv.measureText(e.value).width;
+            return need + 2 <= room ? '' : `"${e.value}" needs ${Math.round(need)}px, has ${Math.round(room)}px`; };
+          const r = document.querySelector('#debt-list .debt-row');
+          return ['.debt-name', '.debt-input', '.debt-payoff'].map((sel) => fits(r.querySelector(sel))).filter(Boolean);
+        });
+        if (m.length) problems.push(`${w}px: ${m.join('; ')}`);
+      } catch (e) { problems.push(`${w}px: ${e.message.split('\n')[0]}`); }
+      await pg.close();
+    }
+    if (problems.length) failures.push('Debt boxes: the name, monthly payment and payoff must fit inside their boxes — ' + problems.join(' | '));
+  }
+
   /* T. The floating ? and night/day buttons never cover the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();

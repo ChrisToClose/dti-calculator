@@ -54,6 +54,8 @@
       90px of empty space sits under the last footer line, and the floating "?" covers none of the footer's words.
   18. Income and Other Debts (Chris, Dec 13, 2026: "make the income and debts pills bigger"): on phones, bigger pills
       (15px label, 17px amount), Income above Other Debts; on wide screens they stay one slim line in the DTI card.
+  19. Debt boxes on the lender screen (Dec 13, 2026): "Store card", "1919" and "50000" fit inside the name, monthly
+      payment and payoff boxes at phone, tablet and computer widths.
 
    This never blocks a publish to live. It only protects the test page.
    When the B6 look moves into the preview page for real, this file and b6/ go away.
@@ -1163,6 +1165,30 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'Income and Other Debts: bigger stacked pills on phones, slim line on wide screens', problems.join('\n          '));
+    }
+
+    // 19. The lender's debt boxes show their numbers at every width
+    {
+      const problems = [];
+      for (const [vw, vh] of [[320, 640], [393, 852], [820, 1180], [1280, 800], [2000, 1000]]) {
+        const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/'); await p.waitForTimeout(900);
+        const m = await p.evaluate(() => {
+          document.querySelectorAll('#setup-page').forEach((e) => { e.style.display = ''; });
+          setDebtList([1919, 900], ['Store card', 'Visa'], [true, true], [50000, 14200]);
+          const cv = document.createElement('canvas').getContext('2d');
+          const fits = (e) => { if (!e) return 'missing'; const c = getComputedStyle(e); cv.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily;
+            const room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), need = cv.measureText(e.value).width;
+            return need + 2 <= room ? '' : '"' + e.value + '" needs ' + Math.round(need) + 'px, has ' + Math.round(room) + 'px'; };
+          const r = document.querySelector('#debt-list .debt-row');
+          return ['.debt-name', '.debt-input', '.debt-payoff'].map((sel) => fits(r.querySelector(sel))).filter(Boolean);
+        });
+        if (m.length) problems.push(vw + 'px: ' + m.join('; '));
+        await ctx.close();
+      }
+      report(!problems.length, 'lender debt boxes: name, monthly payment and payoff fit at every width', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 
