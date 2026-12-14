@@ -33,7 +33,7 @@ real calculator. Doing it on the test page first would mean doing it twice.
 | Brand name and logo wording | ChrisToClose (logo shows "To" in a second color) | No |
 | Headshot | Built into the page; also `email/headshot.jpg`, `tools/b6-headshot.jpg` | No (the new email's round photo is made from any photo by `tools/make-email-photo.py`) |
 | Colors | Blues and navy | Yes: one block at the top of the `b6-skin` style block in the calculator page (the green / yellow / red DTI colors stay the same for everyone) |
-| Link preview (title, words, picture) | "ChrisToClose Home Calculator", `og-image-1200x630-3.png` | No |
+| Link preview (title, words, picture) | "ChrisToClose Home Calculator", `og-image-b6-1200x630.png` on the preview page since v9.1.1 (made from `tools/og-image/og-image-b6.html`: change the name, title, company, NMLS # and photo per LO); client short links get theirs from `calc-worker.js` DEFAULT_IMAGE (still the old `og-image-1200x630-3.png` until publish day) | No |
 | Web address | calc.christoclose.com | No (each lender's own address, or a shared one) |
 | Disclaimer, Equal Housing and copyright lines | "Contact Chris for current pricing…", "© ChrisToClose" | No |
 | Lender PIN | Chris's own | Already per lender: a secret in Cloudflare |
