@@ -58,6 +58,8 @@
   20. Upright tablets (Chris, Dec 14, 2026: "B: two columns"): from 760px wide the client screen has two columns
       (numbers left, never pinned; controls right), the tour treats it as wide, nothing spills sideways; an iPad
       mini held upright (744px) keeps the phone layout; the lender screen still waits for 1000px.
+  21. Lender title on phones (Dec 14, 2026): brand, version and LENDER ONLY on one row, the title on one line under
+      them, inside the screen at 320–520px.
    ============================================================ */
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -1249,6 +1251,33 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
         await ctx.close();
       }
       report(!problems.length, 'upright tablets: client two columns from 760px (iPad mini stays one column), lender unchanged', problems.join('\n          '));
+    }
+
+    // 21. Lender title on phones (Chris, Dec 14, 2026): brand, version and LENDER ONLY on one row, the title on one line
+    //     under them, nothing past the screen's edge. Wider screens keep their header.
+    {
+      const problems = [];
+      for (const [vw, vh] of [[320, 640], [360, 740], [375, 667], [393, 852], [520, 900]]) {
+        const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
+        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        const p = await ctx.newPage();
+        await p.goto('http://localhost/b6/'); await p.waitForTimeout(900);
+        const m = await p.evaluate(() => {
+          const r = (e) => e.getBoundingClientRect();
+          const t = document.querySelector('.setup-header-inner .b6-ltitle'), b = document.querySelector('.setup-header-inner .b6-lbrand');
+          const v = document.querySelector('.setup-header-inner .app-version'), badge = document.querySelector('.setup-header-inner .setup-header-badge');
+          const lh = parseFloat(getComputedStyle(t).lineHeight) || parseFloat(getComputedStyle(t).fontSize) * 1.12;
+          return { lines: Math.round(r(t).height / lh), titleR: r(t).right, titleW: t.scrollWidth - t.clientWidth, brandMid: (r(b).top + r(b).bottom) / 2,
+            badgeMid: (r(badge).top + r(badge).bottom) / 2, badgeR: r(badge).right, vMid: (r(v).top + r(v).bottom) / 2, belowBrand: r(t).top >= r(b).bottom - 1, w: innerWidth };
+        });
+        const at = vw + 'px';
+        if (m.lines !== 1) problems.push(`${at}: the title takes ${m.lines} lines (should be 1)`);
+        if (!m.belowBrand) problems.push(`${at}: the title should sit under the brand row`);
+        if (Math.abs(m.badgeMid - m.brandMid) > 6 || Math.abs(m.vMid - m.brandMid) > 6) problems.push(`${at}: LENDER ONLY and the version should share the brand's row`);
+        if (m.titleR > m.w - 8 || m.badgeR > m.w - 8 || m.titleW > 0) problems.push(`${at}: the header runs too close to or past the screen's edge (title right ${Math.round(m.titleR)}, badge right ${Math.round(m.badgeR)})`);
+        await ctx.close();
+      }
+      report(!problems.length, 'lender title on phones: one line under the brand row, inside the screen', problems.join('\n          '));
     }
   } finally { await browser.close(); }
 

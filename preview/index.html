@@ -1895,6 +1895,17 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
 }
 #setup-page-header .app-version { color: var(--text-muted) !important; }
 .setup-header-badge { background: var(--b6-ink) !important; color: #fff !important; letter-spacing: 0.06em; }
+/* Phones (Chris, Dec 14, 2026, mockup "Lender-title-small-phones"): the brand, the version and LENDER ONLY share the
+   top row, and the title gets its own line under them, so it no longer wraps to three lines (header 131px → 86px). */
+@media (max-width: 520px) {
+  .setup-header-inner { display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; row-gap: 2px !important; }
+  .setup-header-inner > div:first-child { display: contents; }
+  .setup-header-inner .b6-lbrand { grid-column: 1; grid-row: 1; }
+  .setup-header-inner .app-version { grid-column: 2; grid-row: 1; margin-right: 0 !important; }
+  .setup-header-inner .setup-header-badge { grid-column: 3; grid-row: 1; margin: 0 !important; }
+  .setup-header-inner .b6-ltitle { grid-column: 1 / -1; grid-row: 2; white-space: nowrap; }
+}
+@media (max-width: 360px) { .setup-header-inner .b6-ltitle { font-size: 20px !important; } }   /* the smallest phones: never touches the edge */
 
 /* ── The DTI bar that stays at the top while you work: white panel, dark text, three-zone bar ── */
 #lender-thermo-wrap {
@@ -3331,7 +3342,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.1.1',
+  version: '9.1.2',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
