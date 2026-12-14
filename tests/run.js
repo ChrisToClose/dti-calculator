@@ -57,6 +57,7 @@
      W. Short client links (S5): lender PIN, short link = same screen, Share + PDF QR short, long links + unknown ids expired;
         D3 Option B: Share + Save send the link the page came from; shares of shares work; links not from Chris can't Save/Share;
         lender lock screen (plain visit without the PIN sees no setup; wrong/old PIN stays locked)
+     FX 11. Face ID devices (Dec 13, 2026): folded list, a new device signs in with the phone and sets up, Remove needs Face ID
      PD. Paid-off debts (Chris, Dec 13, 2026): debt names + "client can mark this paid off" on the lender screen; the
         client's "pay off a debt?" question, list, DTI change, pulse at 40%+, Share/Save/email/PDF; odd links ignored
      FX. Face ID for the lender screen (Chris, Dec 13, 2026): the real page at calc.christoclose.com talks to the REAL
@@ -2079,6 +2080,54 @@ async function readScreen(page, pattern) {
     const offOk = await unlocked(O.page); await O.page.waitForTimeout(500);
     const s10 = await store(O.page);
     if (offFace || !offOk || s10.pin !== 'right-pin' || s10.session || await vis(O.page, 'faceid-offer')) failures.push(`Face ID off: the PIN should unlock and be remembered as before, with no Face ID parts (${JSON.stringify({ offFace, offOk, pin: !!s10.pin, session: !!s10.session })})`);
+
+    // 11. Face ID devices (item 1, Dec 13, 2026): a folded list with "this device"; a NEW device signs in with the phone
+    //     (QR code), gets "Set up Face ID on this device too?", and sets up; Remove needs Face ID; a code-only device
+    //     can't add one (no offer) but sees the list.
+    {
+      const envD = mkEnv(true);
+      const F1 = await context(envD);
+      await F1.page.goto(SITE); await F1.page.waitForTimeout(800);
+      await F1.page.fill('#gate-pin', 'right-pin'); await F1.page.click('#gate-unlock'); await unlocked(F1.page);
+      await F1.page.waitForSelector('#faceid-setup', { timeout: 4000 }); await F1.page.click('#faceid-setup');
+      await F1.page.waitForFunction(() => { const d = document.getElementById('faceid-devices'); return d && /\(1\)/.test(d.querySelector('summary').textContent); }, null, { timeout: 5000 }).catch(() => {});
+      const d1 = await F1.page.evaluate(() => { const d = document.getElementById('faceid-devices'); return d ? { open: d.open, sum: d.querySelector('summary').textContent, here: !!d.querySelector('.faceid-here'), rows: d.querySelectorAll('.faceid-dev').length } : null; });
+      if (!d1 || d1.open || d1.sum !== 'Face ID devices (1)' || !d1.here || d1.rows !== 1) failures.push(`Face ID devices: after setup, a folded "Face ID devices (1)" line with "This device" (${JSON.stringify(d1)})`);
+      const { credentials } = await F1.cdp.send('WebAuthn.getCredentials', { authenticatorId: F1.authenticatorId });
+      // a new computer: its own (empty) Face ID, plus the phone nearby that holds the first device's passkey
+      const F2 = await context(envD);
+      const { authenticatorId: phone } = await F2.cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'cable', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      for (const c of credentials) await F2.cdp.send('WebAuthn.addCredential', { authenticatorId: phone, credential: c });
+      await F2.page.goto(SITE); await F2.page.waitForSelector('#gate-faceid', { timeout: 4000 }).catch(() => {});
+      await F2.page.click('#gate-faceid'); await unlocked(F2.page);
+      await F2.page.waitForSelector('#faceid-offer', { timeout: 4000 }).catch(() => {});
+      const offer = await F2.page.evaluate(() => { const o = document.getElementById('faceid-offer'); return o ? o.textContent : ''; });
+      if (!/Set up Face ID on this device too\?/.test(offer) || !/You just signed in with your phone/.test(offer) || !/Set up this device/.test(offer)) failures.push(`Face ID devices: a new device that signed in with the phone should offer "Set up Face ID on this device too?" (${offer.slice(0, 120)})`);
+      await F2.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: phone });   // the phone goes back in the pocket
+      if (offer) { await F2.page.click('#faceid-setup'); await F2.page.waitForFunction(() => /is set up/.test((document.getElementById('faceid-offer') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {}); }
+      const keys2 = JSON.parse(envD.LOOKUP_KV.m.get('lo-passkeys') || '[]');
+      await F2.page.waitForFunction(() => { const d = document.getElementById('faceid-devices'); return d && /\(2\)/.test(d.querySelector('summary').textContent); }, null, { timeout: 5000 }).catch(() => {});
+      const d2 = await F2.page.evaluate(() => { const d = document.getElementById('faceid-devices'); return d ? { sum: d.querySelector('summary').textContent, here: Array.from(d.querySelectorAll('.faceid-dev')).map((r) => !!r.querySelector('.faceid-here')) } : null; });
+      if (keys2.length !== 2 || !d2 || d2.sum !== 'Face ID devices (2)' || d2.here.join() !== 'false,true') failures.push(`Face ID devices: the new device should be set up (2 devices, "This device" on the new one) (${keys2.length}, ${JSON.stringify(d2)})`);
+      // Remove the first device from the new one: confirm, Face ID, gone
+      await F2.page.evaluate(() => { document.getElementById('faceid-devices').open = true; });
+      await F2.page.locator('#faceid-devices .faceid-remove').first().click();
+      await F2.page.waitForSelector('.faceid-confirm', { timeout: 3000 }).catch(() => {});
+      const ask = await F2.page.evaluate(() => (document.querySelector('.faceid-confirm') || {}).textContent || '');
+      await F2.page.waitForTimeout(600);   // the Face ID check is fetched before the tap
+      await F2.page.click('.faceid-yes').catch(() => {});
+      await F2.page.waitForFunction(() => { const d = document.getElementById('faceid-devices'); return d && /\(1\)/.test(d.querySelector('summary').textContent); }, null, { timeout: 5000 }).catch(() => {});
+      const keys3 = JSON.parse(envD.LOOKUP_KV.m.get('lo-passkeys') || '[]');
+      const f1Ended = await F1.page.evaluate(() => linkCall('/session-check', { session: getSession() }).then((r) => r.status));
+      if (!/^Remove iPhone\?|^Remove Computer\?|^Remove .+\?/.test(ask) || !/confirm with Face ID first/.test(ask) || keys3.length !== 1 || f1Ended !== 401) failures.push(`Face ID devices: Remove should ask, check Face ID, remove the device and end its sign-in (${ask.slice(0, 80)} | ${keys3.length} | ${f1Ended})`);
+      // A device that only has the backup code: sees the list, but no offer to add itself
+      const F3 = await context(envD);
+      await F3.page.goto(SITE); await F3.page.waitForSelector('#gate-use-code', { timeout: 4000 }).catch(() => {});
+      await F3.page.click('#gate-use-code'); await F3.page.fill('#gate-pin', 'right-pin'); await F3.page.click('#gate-unlock'); await unlocked(F3.page);
+      await F3.page.waitForTimeout(1500);
+      const d3 = await F3.page.evaluate(() => ({ offer: !!document.getElementById('faceid-offer'), list: !!document.getElementById('faceid-devices') }));
+      if (d3.offer || !d3.list) failures.push(`Face ID devices: with only the backup code, no "Set up Face ID" offer (the Worker refuses it), but the list shows (${JSON.stringify(d3)})`);
+    }
     } catch (e) {
       failures.push('Face ID: the test could not finish — ' + String(e.message || e).split('\n')[0]);
     } finally {

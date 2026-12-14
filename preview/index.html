@@ -2712,7 +2712,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '8.59.4',
+  version: '8.60.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -5013,15 +5013,17 @@ function FaceIdOptions(path, body){
 
 /* Face ID sign-in: the Worker's options (already fetched) → the device → the Worker. Resolves with the sign-in. */
 function faceIdSignIn(o){
+  var attachment = '';
   return navigator.credentials.get({ publicKey: {
     challenge: b64uToBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: 'required',
     allowCredentials: (o.allowCredentials || []).map(function(c){ return { type: 'public-key', id: b64uToBuf(c.id) }; })
   } }).then(function(cred){
     var r = cred.response;
+    attachment = cred.authenticatorAttachment || '';   /* 'cross-platform' = signed in with a phone nearby (QR code) */
     return linkCall('/passkey-signin', { step: 'finish', credentialId: bufToB64u(cred.rawId), clientDataJSON: bufToB64u(r.clientDataJSON),
       authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature) });
   }).then(function(res){
-    if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); return res.body; }
+    if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); return Object.assign({ attachment: attachment }, res.body); }
     throw new Error((res.body && res.body.error) || (faceWord() + ' didn’t work. Try again.'));
   });
 }
@@ -5049,20 +5051,21 @@ function faceIdSetup(o){
 }
 
 /* After a backup code / PIN unlock: offer Face ID for next time (once; "Not now" hides it for 30 days) */
-function offerFaceId(){
+function offerFaceId(fromPhone){   /* fromPhone: this device just signed in with Face ID from a phone (QR code) */
   if (!faceIdOk() || !getSession() || document.getElementById('faceid-offer')) return;
-  try { if (+localStorage.getItem(FACEID_LATER_KEY) > Date.now() - 30 * 86400000) return; } catch(e){}
+  if (!fromPhone) { try { if (+localStorage.getItem(FACEID_LATER_KEY) > Date.now() - 30 * 86400000) return; } catch(e){} }
   var word = faceWord();
   var prep = new FaceIdOptions('/passkey-setup', function(){ return Object.assign(lenderAuth(), { step: 'options' }); });
   prep.refresh().then(function(o){
     if (!o) { prep.stop(); return; }
     var card = document.createElement('div'); card.id = 'faceid-offer';
     card.style.cssText = 'margin:12px 16px;padding:14px 16px;border-radius:12px;background:var(--surface);border:2px solid var(--amber);color:var(--text);font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,0.08);';
-    var h = document.createElement('div'); h.style.cssText = 'font-weight:800;font-size:15px;margin-bottom:4px;'; h.innerHTML = FACEFACE_SVG; h.appendChild(document.createTextNode('Unlock with ' + word + ' next time?'));
+    var h = document.createElement('div'); h.style.cssText = 'font-weight:800;font-size:15px;margin-bottom:4px;'; h.innerHTML = FACEFACE_SVG; h.appendChild(document.createTextNode(fromPhone ? 'Set up ' + word + ' on this device too?' : 'Unlock with ' + word + ' next time?'));
     var t = document.createElement('div'); t.id = 'faceid-offer-text'; t.style.cssText = 'font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;';
-    t.textContent = 'Set it up once on this device. You’ll stay signed in for 12 hours, then one ' + (word === 'Touch ID' ? 'touch' : 'look at your phone') + ' signs you back in.';
+    t.textContent = fromPhone ? 'You just signed in with your phone. Set up this device in the next 5 minutes so it can unlock on its own next time.'
+      : 'Set it up once on this device. You’ll stay signed in for 12 hours, then one ' + (word === 'Touch ID' ? 'touch' : 'look at your phone') + ' signs you back in.';
     var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;';
-    var go = document.createElement('button'); go.type = 'button'; go.id = 'faceid-setup'; go.textContent = 'Set up ' + word;
+    var go = document.createElement('button'); go.type = 'button'; go.id = 'faceid-setup'; go.textContent = fromPhone ? 'Set up this device' : 'Set up ' + word;
     go.style.cssText = 'flex:1;padding:10px;border-radius:8px;border:none;background:var(--yellow);color:#1B3A6B;font-weight:800;font-family:inherit;font-size:14px;cursor:pointer;';
     var later = document.createElement('button'); later.type = 'button'; later.id = 'faceid-later'; later.textContent = 'Not now';
     later.style.cssText = 'flex:1;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-weight:700;font-family:inherit;font-size:14px;cursor:pointer;';
@@ -5073,7 +5076,7 @@ function offerFaceId(){
       if (!o2) { t.textContent = 'One moment… then tap Set up ' + word + ' again.'; prep.refresh(); return; }
       go.disabled = true; prep.opts = null;
       faceIdSetup(o2).then(function(){
-        prep.stop(); h.innerHTML = '✓ ' + word + ' is set up';
+        prep.stop(); h.innerHTML = '✓ ' + word + ' is set up'; renderFaceIdDevices();
         t.textContent = 'Next time, tap “Unlock with ' + word + '.”'; row.innerHTML = '';
         var ok = document.createElement('button'); ok.type = 'button'; ok.id = 'faceid-done'; ok.textContent = 'OK'; ok.style.cssText = later.style.cssText; ok.onclick = close; row.appendChild(ok);
       }).catch(function(e){ go.disabled = false; t.textContent = faceIdErrorText(e); prep.refresh(); });
@@ -5083,6 +5086,79 @@ function offerFaceId(){
     var hdr = document.getElementById('setup-page-header');
     if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(card, hdr.nextSibling); else close();
   }).catch(function(){ prep.stop(); });
+}
+
+/* FACE ID DEVICES (Face ID item 1, Chris Dec 13, 2026; his mock "Face-ID-devices-mockup" OK'd, "Folded at top"):
+   one folded line under the header, "Face ID devices (2)"; open it to see each device (date added, last used, this device)
+   and Remove it. Removing asks to confirm, then a fresh Face ID sign-in (the Worker requires one, lock design rule 5). */
+function devWhen(t){
+  var d = new Date(t), now = new Date(), time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'today, ' + time;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + time;
+}
+function renderFaceIdDevices(){
+  if (!faceIdOk() || !getSession()) return;
+  linkCall('/passkeys', { action: 'list', session: getSession() }).then(function(res){
+    var old = document.getElementById('faceid-devices'), wasOpen = old && old.open;
+    if (old) { if (old._face) old._face.stop(); old.remove(); }
+    var list = res.status === 200 && res.body && res.body.devices;
+    if (!list || !list.length) return;
+    var word = faceWord();
+    var box = document.createElement('details'); box.id = 'faceid-devices'; box.open = !!wasOpen;
+    box.style.cssText = 'margin:12px 16px;padding:12px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:inherit;';
+    var sum = document.createElement('summary'); sum.style.cssText = 'cursor:pointer;font-weight:800;font-size:14.5px;';
+    sum.innerHTML = FACEFACE_SVG; sum.appendChild(document.createTextNode(word + ' devices (' + list.length + ')'));
+    box.appendChild(sum);
+    var sub = document.createElement('div'); sub.style.cssText = 'font-size:12.5px;color:var(--text-muted);margin:6px 0 8px;'; sub.textContent = 'Devices that can unlock this screen.';
+    box.appendChild(sub);
+    var BTN = 'padding:7px 12px;border-radius:8px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-weight:700;font-family:inherit;font-size:13px;cursor:pointer;';
+    list.forEach(function(d){
+      var row = document.createElement('div'); row.className = 'faceid-dev'; row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border);';
+      var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0;';
+      var nm = document.createElement('div'); nm.style.cssText = 'font-weight:700;font-size:14.5px;'; nm.textContent = d.name || 'Device';
+      if (d.here) { var tag = document.createElement('span'); tag.className = 'faceid-here'; tag.textContent = 'This device'; tag.style.cssText = 'margin-left:6px;font-size:11px;font-weight:800;color:#2E7D4F;background:rgba(46,125,79,.12);padding:2px 7px;border-radius:999px;text-transform:uppercase;'; nm.appendChild(tag); }
+      var when = document.createElement('div'); when.style.cssText = 'font-size:12.5px;color:var(--text-muted);';
+      when.textContent = 'Added ' + new Date(d.added).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' + (d.used ? 'Last used ' + devWhen(d.used) : 'Not used to unlock yet');
+      info.appendChild(nm); info.appendChild(when);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'faceid-remove'; rm.textContent = 'Remove'; rm.style.cssText = BTN;
+      row.appendChild(info); row.appendChild(rm); box.appendChild(row);
+      rm.onclick = function(){
+        if (box.querySelector('.faceid-confirm')) return;
+        /* the Face ID check is fetched now, before the tap on "Yes, remove" (iPhones only allow Face ID inside a tap) */
+        var face = new FaceIdOptions('/passkey-signin', function(){ return { step: 'options' }; }); box._face = face; face.refresh().catch(function(){});
+        var c = document.createElement('div'); c.className = 'faceid-confirm';
+        c.style.cssText = 'margin:0 0 8px;padding:10px 12px;border-radius:10px;background:rgba(231,76,60,.08);border:1px solid rgba(231,76,60,.35);font-size:13px;line-height:1.45;';
+        var q = document.createElement('div'); var b = document.createElement('b'); b.textContent = 'Remove ' + (d.name || 'this device') + '?'; q.appendChild(b);
+        q.appendChild(document.createTextNode(' It won\u2019t unlock this screen until it\u2019s set up again. You\u2019ll confirm with ' + word + ' first.'));
+        var m = document.createElement('div'); m.className = 'faceid-confirm-msg'; m.style.cssText = 'color:#C0392B;font-weight:700;margin-top:6px;';
+        var r2 = document.createElement('div'); r2.style.cssText = 'display:flex;gap:8px;margin-top:8px;';
+        var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'faceid-yes'; yes.textContent = 'Yes, remove'; yes.style.cssText = 'flex:1;padding:8px;border-radius:8px;border:none;background:#C0392B;color:#fff;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer;';
+        var no = document.createElement('button'); no.type = 'button'; no.className = 'faceid-cancel'; no.textContent = 'Cancel'; no.style.cssText = 'flex:1;' + BTN;
+        r2.appendChild(yes); r2.appendChild(no); c.appendChild(q); c.appendChild(m); c.appendChild(r2);
+        row.parentNode.insertBefore(c, row.nextSibling);
+        no.onclick = function(){ face.stop(); c.remove(); };
+        yes.onclick = function(){
+          var o = face.fresh();
+          if (!o) { m.textContent = 'One moment\u2026 then tap Yes, remove again.'; face.refresh(); return; }
+          yes.disabled = true; m.textContent = ''; face.opts = null;
+          faceIdSignIn(o).then(function(r){
+            return linkCall('/passkeys', { action: 'remove', id: d.id, session: r.session });
+          }).then(function(res){
+            face.stop();
+            if (res.status !== 200) throw new Error((res.body && res.body.error) || 'Couldn\u2019t remove it. Try again.');
+            if (d.here) { setSession(null); lockLender('This device was removed \u2014 unlock again.'); return; }
+            renderFaceIdDevices();
+          }).catch(function(e){ yes.disabled = false; m.textContent = faceIdErrorText(e); face.refresh(); });
+        };
+      };
+    });
+    var help = document.createElement('div'); help.style.cssText = 'font-size:12px;color:var(--text-muted);line-height:1.5;border-top:1px solid var(--border);padding-top:8px;';
+    var hb = document.createElement('b'); hb.textContent = 'Add a device: '; help.appendChild(hb);
+    help.appendChild(document.createTextNode('open this page on it, tap \u201cUnlock with ' + word + ',\u201d choose your phone and scan the code. Each add or remove emails you.'));
+    box.appendChild(help);
+    var hdr = document.getElementById('setup-page-header');
+    if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(box, hdr.nextSibling);
+  }).catch(function(){});
 }
 
 /* Small PIN box for Chris (once per device). Resolves with the PIN, or null if cancelled. */
@@ -5434,7 +5510,7 @@ function gateFaceId(box, me, lab, row, msg, inp, first){
       var opts = face.fresh();
       if (!opts) { msg.textContent = 'One moment\u2026 then tap Unlock with ' + word + ' again.'; face.refresh(); return; }
       btn.disabled = true; msg.textContent = ''; face.opts = null;
-      faceIdSignIn(opts).then(function(){ face.stop(); box.remove(); unlockLender(); })
+      faceIdSignIn(opts).then(function(r){ face.stop(); box.remove(); unlockLender(); if (r && r.attachment === 'cross-platform') offerFaceId(true); })
         .catch(function(e){ btn.disabled = false; msg.textContent = faceIdErrorText(e); face.refresh(); });
     };
     me.insertBefore(btn, msg); me.insertBefore(toCode, msg); me.insertBefore(toFace, msg);
@@ -5447,6 +5523,7 @@ function unlockLender(){
   setParamsLocked(true);
   refreshAll();
   loadMyClients();
+  renderFaceIdDevices();
 }
 
 /* ============================================================
@@ -5502,14 +5579,14 @@ function unlockLender(){
     /* A Face ID sign-in (12 hours) is re-checked quietly; if it has ended, lock again */
     linkCall('/session-check', { session: getSession() }).then(function(res){
       if (res.status === 401) { setSession(null); lockLender('Your sign-in ended \u2014 please unlock again.'); }
-      else loadMyClients();
+      else { loadMyClients(); renderFaceIdDevices(); }
     }).catch(function(){});
   } else if (!LOCAL_TEST) {
     /* A remembered PIN is re-checked quietly; if it's no longer right, lock again. When the Worker hands back
        a sign-in (Face ID switched on), the device keeps that instead and forgets the PIN (Face ID, Dec 13, 2026). */
     linkCall('/pin-check', { pin: getLenderPin() }).then(function(res){
       if (res.status === 401) { setLenderPin(''); lockLender('Your PIN changed \u2014 please enter it again.'); }
-      else { if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); offerFaceId(); } loadMyClients(); }
+      else { if (res.status === 200 && res.body.session) { setSession(res.body); setLenderPin(''); offerFaceId(); } loadMyClients(); renderFaceIdDevices(); }
     }).catch(function(){});
   }
 })();
