@@ -1347,7 +1347,7 @@ body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
      3. Pieces both screens share (type, buttons, sliders, the DTI bar)
      4. Client screen: phone, then wide screens, then short laptops
      5. Lender screen: phone, then wide screens
-   Pieces named b6-… (b6-brand, b6-dti-row, …) get their names from make-b6.js.
+   Pieces named b6-… (b6-brand, b6-dti-row, …) get their names from the b6-boot script at the end of the page.
    ============================================================ */
 
 /* ── 1. FONTS ── */
@@ -1476,7 +1476,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }
 
 /* THE DTI BAR, client and lender: three zones (good / heads up / over) and a marker where the borrower is.
-   The marker sits at the same spot the old colored fill ended. make-b6.js copies the two limit positions
+   The marker sits at the same spot the old colored fill ended. The b6-boot script copies the two limit positions
    from the page's own marks into --b6-warn and --b6-max. */
 #client-thermo-track, #client-thermo-section.is-sticky #client-thermo-track, #lender-thermo-bar-wrap {
   overflow: visible !important;
@@ -1517,7 +1517,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 .client-banner-wrap > img { border-color: var(--b6-blue) !important; width: 96px !important; height: 96px !important; background: var(--b6-pale); }
 .client-banner-wrap > div { color: var(--text-muted) !important; text-shadow: none !important; }
 /* "ChrisToClose's" is written like the brand name, blue with a navy "To", so it stands out from the navy
-   title under it. make-b6.js wraps the "To" so it can take its own color. (Chris picked this one) */
+   title under it. The "To" has its own span so it can take its own color. (Chris picked this one) */
 .client-banner-wrap > .b6-brand { font-family: var(--b6-display) !important; font-size: 23px !important; font-weight: 800 !important; letter-spacing: -0.01em !important; text-transform: none !important; color: var(--b6-blue) !important; margin-bottom: 2px !important; }
 .b6-to { color: var(--b6-ink); }
 .client-banner-wrap > .b6-title { font-family: var(--b6-display) !important; font-size: 30px !important; color: var(--b6-ink) !important; letter-spacing: -0.01em !important; }
@@ -1558,7 +1558,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 #client-thermo-section.is-sticky #client-housing-label, #client-thermo-section.is-sticky #client-housing-total { color: var(--b6-ink) !important; }
 #client-housing-total { font-family: var(--b6-display); font-size: 18px !important; }
 /* Pinned to the top while scrolling: the same information, small. (The status message keeps its
-   green / yellow / red there: make-b6.js removes the old white-on-navy rule for it.) */
+   green / yellow / red there: the old white-on-navy rule for it is gone.) */
 #client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
@@ -1651,7 +1651,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 /* ── CLIENT, WIDE SCREENS (laptop, desktop, tablet held sideways) — Chris, Dec 1, 2026
    Two columns: the numbers on the left stay in view, the controls scroll on the right.
    Under 1000px wide (phones, upright tablets) nothing here applies: the skinny layout stays.
-   make-b6.js stops the "pin to the top" behavior on wide screens, because the left column
+   The b6-boot script stops the "pin to the top" behavior on wide screens, because the left column
    already stays put by itself. ── */
 @media (min-width: 1000px) {
   /* No empty band under the footer: that room exists on phones so the floating "?" never covers the last lines */
@@ -1694,7 +1694,7 @@ input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px
 
   /* Income and debts: one slim strip inside the DTI card, under the message. They are what the DTI number
      is built from and the client cannot change them, so they stay in view on the left.
-     make-b6.js moves the strip into the card on wide screens and back out on narrow ones. */
+     The b6-boot script moves the strip into the card on wide screens and back out on narrow ones. */
   #client-thermo-section:not(.is-sticky) > .b6-dti::before { grid-row: 1 / 5; }
   #client-thermo-section #client-compact-grid { grid-row: 5 !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
@@ -1922,7 +1922,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
 
 /* ── LENDER, WIDE SCREENS — numbers on the left and always in view, the steps on the right.
    On a screen that is also tall enough, the "Generate Client Link" card sits on the left too,
-   under the numbers, so the link button is always within reach (make-b6.js moves it there). ── */
+   under the numbers, so the link button is always within reach (the b6-boot script moves it there). ── */
 @media (min-width: 1000px) {
   .setup-header-inner { max-width: 1232px !important; padding: 20px 84px 18px !important; box-sizing: border-box; }
   .setup-header-inner .b6-lbrand { font-size: 20px !important; }
@@ -7785,8 +7785,7 @@ function initClientView(p) {
 
   /* ============================================================
      CLIENT: GENERATE PDF, in the B6 look (Chris, Dec 6, 2026)
-     This whole block comes from tools/b6-pdf.js. tools/make-b6.js puts it in place of the page's
-     own PDF drawing. It only changes how the saved PDF looks: every figure on it is the same
+     Since v9.0.0 this is the page's only PDF drawing. It only decides how the saved PDF looks: every figure on it is the same
      "params" the email gets, and no number is worked out here.
 
      The page, top to bottom: a navy header (photo, brand, lender), the scenario name, the DTI
@@ -7851,7 +7850,7 @@ function initClientView(p) {
     var isOver = ok && result.overallStatus === 'over';
     var isWarn = ok && result.overallStatus === 'warn';
 
-    /* The look's colors (tools/b6-skin.css) */
+    /* The look's colors (the same ones as the b6-skin style block) */
     var ink = [19,33,63], blue = [31,95,191], sky = [156,211,255], pale = [220,233,247];
     var panel2 = [238,243,249], line = [195,206,221], muted = [79,90,115], faint = [91,103,128], white = [255,255,255];
     var good = [39,174,96], headsUp = [245,176,65], over = [231,76,60], overText = [192,57,43], overBg = [253,240,240];
@@ -8652,7 +8651,7 @@ function initClientView(p) {
 
   /* Welcome card: the lender's photo and first name, and "Show me around" starts the tour in its place.
      "I'll explore on my own" closes it the page's usual way. If the tour could not start, both just close it. */
-  /* Saved-scenario PDF (Dec 6, 2026): the PDF is drawn in the look's fonts (tools/b6-pdf.js). The PDF library
+  /* Saved-scenario PDF (Dec 6, 2026): the PDF is drawn in the look's fonts (see GENERATE PDF above). The PDF library
      cannot read the page's web fonts, so the same three fonts are also kept as .ttf files. They are fetched
      quietly when the Save card comes near the screen (the lender screen never shows it), or when someone
      starts filling it in. Until they arrive, or if they never do, the PDF uses its built-in font. */
