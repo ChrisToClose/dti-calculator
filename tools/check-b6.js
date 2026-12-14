@@ -58,8 +58,9 @@
   20. Upright tablets (Chris, Dec 14, 2026: "B: two columns"): from 760px wide the client screen has two columns
       (numbers left, never pinned; controls right), the tour treats it as wide, nothing spills sideways; an iPad
       mini held upright (744px) keeps the phone layout; the lender screen still waits for 1000px.
-  21. Lender title on phones (Dec 14, 2026): brand, version and LENDER ONLY on one row, the title on one line under
-      them, inside the screen at 320–520px.
+  21. Lender title on phones (Dec 14, 2026): brand, version and LENDER ONLY on one row, the title under them: one
+      line with the page's font; without it (and with a wider stand-in font) it wraps but never spills; inside the
+      screen at 320–520px.
   22. The phone's top bar color (theme-color) is the B6 page color (--b6-ground), one tag only.
    ============================================================ */
 const { spawnSync } = require('child_process');
@@ -1254,31 +1255,45 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       report(!problems.length, 'upright tablets: client two columns from 760px (iPad mini stays one column), lender unchanged', problems.join('\n          '));
     }
 
-    // 21. Lender title on phones (Chris, Dec 14, 2026): brand, version and LENDER ONLY on one row, the title on one line
-    //     under them, nothing past the screen's edge. Wider screens keep their header.
+    // 21. Lender title on phones (Chris, Dec 14, 2026): brand, version and LENDER ONLY on one row, the title under them.
+    //     With the page's own font the title is one line; with no web font (a slow or blocked font) it may wrap to
+    //     two lines but never spills past the edge. Nothing ever runs past the screen.
     {
       const problems = [];
-      for (const [vw, vh] of [[320, 640], [360, 740], [375, 667], [393, 852], [520, 900]]) {
+      for (const realFont of [true, false]) for (const [vw, vh] of [[320, 640], [360, 740], [375, 667], [393, 852], [520, 900]]) {
         const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
-        await ctx.route('**/*', (route) => { const u = new URL(route.request().url()); return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: html }) : route.abort(); });
+        await ctx.route('**/*', (route) => {
+          const u = new URL(route.request().url());
+          if (u.host === 'localhost' && u.pathname === '/b6/') return route.fulfill({ status: 200, contentType: 'text/html', body: html });
+          const font = realFont && u.host === 'localhost' && u.pathname.startsWith('/dti-calculator/fonts/') ? path.join(ROOT, 'fonts', path.basename(u.pathname)) : '';
+          return font && fs.existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+        });
         const p = await ctx.newPage();
         await p.goto('http://localhost/b6/'); await p.waitForTimeout(900);
-        const m = await p.evaluate(() => {
+        // without the web font, also stand in for a wider fallback font (each machine's own fallback differs:
+        // GitHub's is wider than most), so "never spills" is tested the same way everywhere
+        if (!realFont) await p.addStyleTag({ content: '.setup-header-inner .b6-ltitle { letter-spacing: 0.12em !important; }' });
+        const m = await p.evaluate(async () => {
+          await document.fonts.ready;
           const r = (e) => e.getBoundingClientRect();
           const t = document.querySelector('.setup-header-inner .b6-ltitle'), b = document.querySelector('.setup-header-inner .b6-lbrand');
           const v = document.querySelector('.setup-header-inner .app-version'), badge = document.querySelector('.setup-header-inner .setup-header-badge');
           const lh = parseFloat(getComputedStyle(t).lineHeight) || parseFloat(getComputedStyle(t).fontSize) * 1.12;
-          return { lines: Math.round(r(t).height / lh), titleR: r(t).right, titleW: t.scrollWidth - t.clientWidth, brandMid: (r(b).top + r(b).bottom) / 2,
-            badgeMid: (r(badge).top + r(badge).bottom) / 2, badgeR: r(badge).right, vMid: (r(v).top + r(v).bottom) / 2, belowBrand: r(t).top >= r(b).bottom - 1, w: innerWidth };
+          const range = document.createRange(); range.selectNodeContents(t); const textR = range.getBoundingClientRect().right;
+          return { lines: Math.round(r(t).height / lh), textR, spill: t.scrollWidth - t.clientWidth, brandMid: (r(b).top + r(b).bottom) / 2,
+            badgeMid: (r(badge).top + r(badge).bottom) / 2, badgeR: r(badge).right, vMid: (r(v).top + r(v).bottom) / 2, belowBrand: r(t).top >= r(b).bottom - 1,
+            w: innerWidth, sideways: document.documentElement.scrollWidth - innerWidth,
+            font: document.fonts.check('800 22px "Bricolage Grotesque"') };
         });
-        const at = vw + 'px';
-        if (m.lines !== 1) problems.push(`${at}: the title takes ${m.lines} lines (should be 1)`);
+        const at = vw + 'px' + (realFont ? '' : ' (no web font)');
+        if (realFont && !m.font) problems.push(`${at}: the page's title font did not load in the test`);
+        if (realFont ? m.lines !== 1 : m.lines > 3) problems.push(`${at}: the title takes ${m.lines} lines (should be ${realFont ? '1' : '3 at most'})`);
         if (!m.belowBrand) problems.push(`${at}: the title should sit under the brand row`);
         if (Math.abs(m.badgeMid - m.brandMid) > 6 || Math.abs(m.vMid - m.brandMid) > 6) problems.push(`${at}: LENDER ONLY and the version should share the brand's row`);
-        if (m.titleR > m.w - 8 || m.badgeR > m.w - 8 || m.titleW > 0) problems.push(`${at}: the header runs too close to or past the screen's edge (title right ${Math.round(m.titleR)}, badge right ${Math.round(m.badgeR)})`);
+        if (m.spill > 0 || m.textR > m.w - 8 || m.badgeR > m.w - 8 || m.sideways > 0) problems.push(`${at}: the header runs past its edge (title text right ${Math.round(m.textR)}, badge right ${Math.round(m.badgeR)}, spill ${m.spill}, page sideways ${m.sideways})`);
         await ctx.close();
       }
-      report(!problems.length, 'lender title on phones: one line under the brand row, inside the screen', problems.join('\n          '));
+      report(!problems.length, 'lender title on phones: one line under the brand row (wraps, never spills, without the web font)', problems.join('\n          '));
     }
 
     // 22. The phone's top bar color (theme-color) is the page's own color (--b6-ground), so it blends in (Dec 14, 2026)
