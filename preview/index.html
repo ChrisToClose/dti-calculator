@@ -3342,7 +3342,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.2.0',
+  version: '9.2.1',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -7624,7 +7624,6 @@ function initClientView(p) {
     });
 
     var dtiStatus = result&&!result.error ? (result.overallStatus==='over'?'OVER LIMIT':result.overallStatus==='warn'?'Approaching Limit':'Looks Good') : 'N/A';
-    var watermarkNote = (result&&result.overallStatus==='over') ? 'DTI OVER LIMIT — see figures below' : '';
     var now=new Date();
     var dateStr=now.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
 
@@ -7657,7 +7656,7 @@ function initClientView(p) {
       front_dti:        result&&!result.error?fmtDTI(result.frontDTI):'N/A',
       back_dti:         result&&!result.error?fmtDTI(result.backDTI):'N/A',
       dti_status:       dtiStatus,
-      pdf_note:         CS.paidOff.length ? payoffWarning() : watermarkNote,   /* the email's red line under the DTI bar */
+      pdf_note:         CS.paidOff.length ? payoffWarning() : '',   /* the email's flag box: only for a paid-off debt (over the limit, the status already says so; Dec 15, 2026) */
       prepared_date:    dateStr,
       disclaimer:       'Rate, payment estimates, and qualification figures are subject to change and do not constitute a loan commitment. Contact Chris for current pricing and a formal pre-approval.',
     };

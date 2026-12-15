@@ -1487,6 +1487,32 @@ async function readScreen(page, pattern) {
     if (!SV.pdf.includes(FLAG)) P(`the PDF should flag the payoff and the DTI without it under the DTI bar (${JSON.stringify(SV.pdf)})`);
     if (!/\(including taxes & insurance\), assuming we pay off Car\. You can adjust/.test(SV.shareText || '')) P(`the share text should say "assuming we pay off Car" (${SV.shareText})`);
     if (!SV.pdf.some((x) => x === 'Assumes paid off before closing: Car ($919/mo, payoff about $50,000)')) P(`the PDF should say what was assumed paid off (${JSON.stringify(SV.pdf)})`);
+    /* v9.2.1 (Chris, Dec 15, 2026: "lets build it"): over the limit with nothing paid off, the email's flag box (pdf_note) stays
+       empty. The B6 email's status pill already says "DTI is over the limit", so the box said it twice. */
+    await pg.goto(PAGE + Q); await pg.waitForFunction(() => /%/.test(document.getElementById('client-back-dti').textContent));
+    const OV = await pg.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const sent = [];
+      window.fetch = (u, o) => { if (/send-scenario/.test(String(u))) sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) }); };
+      const doc = new Proxy({}, { get(t, k) {
+        if (k === 'splitTextToSize') return (x) => [String(x)];
+        if (k === 'getTextWidth' || k === 'getStringUnitWidth' || k === 'getFontSize') return () => 10;
+        if (k === 'getNumberOfPages') return () => 1;
+        if (k === 'internal') return { pageSize: { getWidth: () => 215.9, getHeight: () => 279.4, width: 215.9, height: 279.4 }, getFontSize: () => 10, scaleFactor: 2.83 };
+        if (k === 'output') return () => 'blob:x';
+        if (typeof k === 'symbol') return undefined;
+        return () => doc;
+      } });
+      window.jspdf = { jsPDF: function(){ return doc; } };
+      CONFIG.turnstileSiteKey = '';
+      document.getElementById('save-email').value = 'a@example.com';
+      document.getElementById('save-label').value = 'x';
+      document.getElementById('save-address').value = '1 Main St';
+      const b = document.getElementById('btn-save-scenario'); b.disabled = false; b.style.display = '';
+      b.click(); await wait(2500);
+      return sent[0] ? { status: sent[0].params.dti_status, note: sent[0].params.pdf_note } : null;
+    });
+    if (!OV || OV.status !== 'OVER LIMIT' || OV.note !== '') P(`over the limit with nothing paid off, the email's flag box stays empty: the status already says it (${JSON.stringify(OV)})`);
 
     // 4. Links: a shared link opens with the choice checked; odd lists or choices are ignored, never shown as markup
     const open = async (q) => { await pg.goto(PAGE + q); await pg.waitForFunction(() => /%/.test(document.getElementById('client-back-dti').textContent)); return pg.evaluate(() => {
