@@ -222,6 +222,29 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   try {
+    // 2b. The "only when" / "unless" blocks stay put when a browser reads the unfilled file (Dec 15, 2026: EmailJS's own
+    // preview showed the Reopen block's tags above the header, because tags between table rows get moved out of the table).
+    {
+      const page = await browser.newPage();
+      await page.setContent(tpl, { waitUntil: 'domcontentloaded' });
+      const seen = await page.evaluate(() => {
+        const out = [], re = /\{\{[#^/][a-z_]+\}\}/g;
+        const walk = (n) => {
+          if (n.nodeType === 1) { for (const a of n.attributes) out.push(...(a.value.match(re) || [])); }
+          if (n.nodeType === 3 || n.nodeType === 8) out.push(...(n.nodeValue.match(re) || []));
+          for (const c of n.childNodes) walk(c);
+        };
+        walk(document.documentElement);
+        return out;
+      });
+      await page.close();
+      const want = tpl.match(/\{\{[#^/][a-z_]+\}\}/g) || [];
+      const ok = seen.join() === want.join();
+      let at = 0; while (at < want.length && seen[at] === want[at]) at++;
+      report(ok, 'the "only when" and "unless" blocks stay in place when a browser reads the file',
+        ok ? '' : 'first moved tag: ' + (want[at] || seen[at]) + ' (tag ' + (at + 1) + ' of ' + want.length + ')');
+    }
+
     // 3, 4, 5. Each test case, on a computer and on a phone
     const filled = await serviceParams(CASES);
     CASES.forEach((c, i) => { c.data = filled[i]; });

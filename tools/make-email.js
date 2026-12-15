@@ -262,9 +262,10 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
       <td valign="middle" align="right" style="white-space:nowrap;padding-left:10px;">${hold(words(blank('housing_payment'), 26, { lh: 1.1, align: 'right', extra: 'white-space:nowrap;' }))}</td>
     </tr></table>`, '16px 18px')}</td></tr>
 
-  <!-- REOPEN YOUR SCENARIO (only when the link was saved) -->${only('reopen_url', `
-  <tr><td align="center" style="padding-top:18px;">${button('gm-button', BRIGHT, blank('reopen_url'), 'Reopen your scenario')}</td></tr>
-  ${only('link_until', `<tr><td align="center" style="padding-top:7px;">${hold(words('Link works until ' + blank('link_until'), 11, { ink: FAINT, normal: true, align: 'center', lh: 1.5 }))}</td></tr>`)}`)}
+  <!-- REOPEN YOUR SCENARIO (only when the link was saved). The "only when" blocks sit INSIDE the cell: between table
+       rows, a browser moves them out of the table (EmailJS's own preview showed them above the header). -->
+  <tr><td align="center">${only('reopen_url', `<div style="padding-top:18px;">${button('gm-button', BRIGHT, blank('reopen_url'), 'Reopen your scenario')}</div>`
+    + only('link_until', `<div style="padding-top:7px;">${hold(words('Link works until ' + blank('link_until'), 11, { ink: FAINT, normal: true, align: 'center', lh: 1.5 }))}</div>`))}</td></tr>
 
   <!-- MONTHLY PAYMENT BREAKDOWN -->
   <tr><td style="padding-top:18px;">${card('gm-card', CARD, breakdown)}</td></tr>
