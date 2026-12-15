@@ -34,9 +34,11 @@ const EMAILJS_SETTINGS = {
   templateId: 'template_y4abscl', // new PDF-style template (email/scenario-email-template.html), Nov 9, 2026. Old template_9m8q81g was deleted.
   publicKey: 'NyULYxc1h8OKkvdOA',
   lenderEmail: 'cgreenidge@apmortgage.com', // always CC'd; cannot be changed by the browser
-  // Dec 6, 2026: a second EmailJS design, used ONLY for Saves made on the B6 test page (calc.christoclose.com/b6/),
-  // so the new email (email/scenario-email-b6.html) can be tried without changing live emails. Empty = the B6 page
-  // uses the normal design above. On publish day the new design replaces the normal one and this goes back to ''.
+  // Dec 6, 2026: a second EmailJS design for the new email (email/scenario-email-b6.html). Since Dec 14, 2026 it is
+  // used ONLY for Saves made on the preview page (calc.christoclose.com/preview/, which has the B6 look since
+  // v9.0.0), so the new email can be tried without changing live emails. Saves from the live page always use the
+  // normal design above. Empty = every page uses the normal design. On publish day the new design replaces the
+  // normal one (templateId above) and this goes back to ''.
   testTemplateId: 'template_gl2uyw4', // "Calculator email TEST (B6)" in EmailJS, made Dec 6, 2026 as a copy of the normal one
   // Dec 13, 2026: a plain EmailJS design for security alerts (To = {{to_email}}, Subject = {{subject}},
   // body = {{message}}). Empty = no alert email; the alert is only written to the Worker log.
@@ -103,7 +105,8 @@ const EMAIL_STATUS = {
   'OVER LIMIT':        { words: 'DTI is over the limit. Give {first} a call.', bg: '#FDF0F0', ink: '#C0392B' },
 };
 // Which calculator page a Save came from (the page says so; anything else counts as the live page).
-// Only decides where the "Reopen your scenario" button goes and, for 'b6', the test design above.
+// Only decides where the "Reopen your scenario" button goes and, for 'preview' (and the retired 'b6' test page,
+// which now forwards to the preview page), the test design above.
 const EMAIL_PAGES = { live: '', preview: 'preview/', b6: 'b6/' };
 
 // ── Short client links (S5, Chris Nov 10) ──
@@ -542,7 +545,8 @@ async function handleSendScenario(request, env, json) {
   // Fields for the B6-look email design (the current design ignores them)
   const page = typeof body.page === 'string' && Object.prototype.hasOwnProperty.call(EMAIL_PAGES, body.page) ? body.page : 'live';
   Object.assign(params, emailDetails(params, incoming, page, savedLink));
-  const templateId = page === 'b6' && EMAILJS_SETTINGS.testTemplateId ? EMAILJS_SETTINGS.testTemplateId : EMAILJS_SETTINGS.templateId;
+  const testPage = page === 'preview' || page === 'b6';
+  const templateId = testPage && EMAILJS_SETTINGS.testTemplateId ? EMAILJS_SETTINGS.testTemplateId : EMAILJS_SETTINGS.templateId;
 
   let resp;
   try {

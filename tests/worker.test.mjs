@@ -677,7 +677,7 @@ async function post(env, path, body) {
   tp = (lastEmail && lastEmail.template_params) || {};
   check('email: link not saved → sent without the Reopen button', r.status === 200 && tp.reopen_url === '' && tp.link_until === '', JSON.stringify([r, tp.reopen_url]));
 
-  // The test design: used only for Saves from the test page
+  // The test design: used only for Saves from the preview page (and the retired /b6/ test page), Dec 14, 2026
   const tsrc = src.replace(/testTemplateId: '[^']*'/, "testTemplateId: 'template_test01'");
   check('email: the service has a test design setting', tsrc !== src);
   const tmp2 = path.join(path.dirname(tmp), 'worker-test-design.mjs');
@@ -691,7 +691,20 @@ async function post(env, path, body) {
   };
   const normal = (src.match(/templateId: '([^']+)'/) || [])[1];
   const [b6Id, liveId, prevId, noneId] = [await via('b6'), await via('live'), await via('preview'), await via(null)];
-  check('email: test design only for the test page', b6Id === 'template_test01' && liveId === normal && prevId === normal && noneId === normal, JSON.stringify([b6Id, liveId, prevId, noneId]));
+  check('email: test design only for the preview and test pages, never the live page', b6Id === 'template_test01' && prevId === 'template_test01' && liveId === normal && noneId === normal, JSON.stringify([b6Id, liveId, prevId, noneId]));
+  // With no test design set, every page (preview included) uses the normal design
+  const nsrc = src.replace(/testTemplateId: '[^']*'/, "testTemplateId: ''");
+  const tmp3 = path.join(path.dirname(tmp), 'worker-no-test-design.mjs');
+  fs.writeFileSync(tmp3, nsrc);
+  const noTestWorker = (await import(pathToFileURL(tmp3).href)).default;
+  const viaNone = async (pg) => {
+    lastEmail = null;
+    await noTestWorker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.5' },
+      body: JSON.stringify({ params: params('e18l@example.com'), turnstileToken: 'tok', from: LENDER_LINK, page: pg }) }), fresh(), {});
+    return lastEmail && lastEmail.template_id;
+  };
+  const [np, nl] = [await viaNone('preview'), await viaNone('live')];
+  check('email: no test design set → preview and live both use the normal design', np === normal && nl === normal, JSON.stringify([np, nl]));
 }
 
 /* 21. Per-link address cap (Chris, Dec 6, 2026): each of his links, with every link made from it, can email
