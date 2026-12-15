@@ -15,21 +15,23 @@
       button shows only with a saved link, "For:" only with names, and the status words follow the DTI.
    4. White label: with the lender renamed, nothing of Chris's shows anywhere (name, phone, NMLS #, email,
       website, company, brand, tagline). "Equal Housing Opportunity" is always there.
-   5. On a computer the payment breakdown sits beside the loan details; on a phone they stack; nothing
-      makes the email scroll sideways; the photo shows at 66 x 66.
+   5. One column on a computer and on a phone (Chris's Dec 15 mockup): the payment breakdown card sits above
+      the loan details card at the same width; nothing makes the email scroll sideways (not even a paid-off
+      debt's long "Other Monthly Debts" value); the photo shows at 66 x 66.
    6. The photo (email/headshot-b6.png): 198 x 198, see-through corners, and the sky ring is OUTSIDE the
       photo (Chris spotted the first version's ring sitting inside the photo's edge on his phone).
    7. Dark mode, in a rough model of the Gmail iPhone app (which recolors every plain color and leaves
-      one-color "gradients" and pictures alone; Chris's phone, Dec 6, 2026):
+      one-color "gradients" and pictures alone; Chris's phone, Dec 6, 2026). Chris, Dec 15, 2026: "I dont want
+      the email susceptible to light/dark mode", "Dark blue, white text", sides "guaranteed white". As written,
+      in Gmail light and in Gmail dark, every piece keeps its own color and its white words:
+      - the white sides, the dark navy panel, the header, the scenario card, the DTI card, the total payment,
+        the status pill, the Reopen button, a breakdown row, a total row and the Questions button;
       - the DTI bar keeps its true green, yellow and red;
-      - the header stays navy with white words (Chris chose "try to keep it navy");
-      - if the small style block is dropped on the way, the header falls back to Gmail's recoloring and
-        its words stay readable (the navy and the word fix come from that one block on purpose);
+      - if the small style block is dropped on the way, Gmail recolors colors and words together and every
+        piece stays readable (the colors and the word fix come from that one block on purpose);
       - the brand line is all white in Gmail, light and dark, and keeps its sky-blue letters elsewhere
-        (punch 5, Dec 12, 2026: real Gmail turned the sky letters peach);
-      - the "Reopen your scenario" button stays navy with white words, and stays readable if the style
-        block is lost (punch 6, Dec 12, 2026: real Gmail turned it pale lavender).
-      The real Gmail app is confirmed on Chris's phone before this design goes live (step 3).
+        (punch 5, Dec 12, 2026: real Gmail turned the sky letters peach).
+      The real Gmail app is confirmed on Chris's phone before this design goes live.
 
    To prove a check catches a problem, point it at a broken copy:
      EMAIL_FILE=/path/broken.html PHOTO_FILE=/path/old.png node tools/check-email.js
@@ -160,7 +162,7 @@ const CASES = [
   { name: 'FHA', page: Object.assign({}, BASE, { loan_type: 'FHA', down_payment: '3.5% ($14,000)', mi_tag: '' }),
     has: ['Mortgage Insurance', 'FHA back-end DTI limits'], not: ['QUOTED'], tags: { EST: 2 } },
   // Paid-off debts (Dec 13, 2026): when the client checks a debt as paid off, the lender flag line shows under the status
-  { name: 'paid off', page: Object.assign({}, BASE, { other_debts: '$1,100', pdf_note: 'Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is 55.571% (over the limit).' }),
+  { name: 'paid off', page: Object.assign({}, BASE, { other_debts: '$1,100 (assumes paid off: Car, Student loan)', pdf_note: 'Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is 55.571% (over the limit).' }),
     has: ['Assumes Car paid off before closing (payoff about $50,000). Without that, back-end DTI is 55.571% (over the limit).'] },
   { name: 'no saved link', page: BASE, link: false, not: ['Reopen your scenario', 'Link works until'] },
   { name: 'no names', page: Object.assign({}, BASE, { client_names: '' }), not: ['For:'] },
@@ -233,8 +235,13 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
         if (process.env.EMAIL_PICTURES) await page.screenshot({ path: path.join(process.env.EMAIL_PICTURES, c.name.replace(/\W+/g, '-') + '-' + width + '.png'), fullPage: true });
         const got = await page.evaluate(() => {
           const img = document.querySelector('img');
-          const cols = [...document.querySelectorAll('div')].filter((d) => /inline-block/.test(d.getAttribute('style') || '') && /min-width:50%/.test(d.getAttribute('style') || ''))
-            .map((d) => { const r = d.getBoundingClientRect(); return [r.left, r.top, r.width, r.bottom]; });
+          // the breakdown card and the loan details card: [left, top, width, bottom]
+          const cols = ['Monthly payment breakdown', 'Loan details'].map((h) => {
+            const d = [...document.querySelectorAll('div')].find((x) => x.children.length === 0 && x.textContent.trim() === h);
+            const t = d && d.closest('table.gm-card');
+            if (!t) return null;
+            const r = t.getBoundingClientRect(); return [r.left, r.top, r.width, r.bottom];
+          }).filter(Boolean);
           return { text: document.body.innerText.replace(/\s+/g, ' '), sideways: document.documentElement.scrollWidth - innerWidth,
             img: img ? [img.naturalWidth, img.getBoundingClientRect().width, img.getBoundingClientRect().height] : null, cols };
         });
@@ -256,10 +263,9 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
             report(!leaks.length, where + ': nothing of Chris\'s shows (white label)', leaks.length ? 'Found: ' + leaks.join(' | ') : '');
           }
         }
-        const side = width === 700 ? got.cols.length === 2 && Math.abs(got.cols[0][1] - got.cols[1][1]) < 1 && got.cols[1][0] > got.cols[0][0]
-          : got.cols.length === 2 && got.cols[1][1] >= got.cols[0][3] - 1;
+        const side = got.cols.length === 2 && got.cols[1][1] >= got.cols[0][3] - 1 && Math.abs(got.cols[0][2] - got.cols[1][2]) < 1;
         report(got.sideways <= 0 && side && got.img && got.img[0] > 0 && Math.round(got.img[1]) === 66 && Math.round(got.img[2]) === 66,
-          where + ': ' + (width === 700 ? 'two columns' : 'one column') + ', no sideways scrolling, photo at 66 x 66',
+          where + ': one column (breakdown above loan details), no sideways scrolling, photo at 66 x 66',
           'sideways by ' + got.sideways + ' px; columns ' + JSON.stringify(got.cols.map((x) => x.map(Math.round))) + '; photo ' + JSON.stringify(got.img));
       }
     }
@@ -292,20 +298,41 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
     // 7. Dark mode, in the rough Gmail iPhone model
     {
       const html = render(tpl, CASES[0].data);
+      // Each piece: how to find it, the color it must keep, where to read its color, where its words are.
+      // bg 'edge' = just inside the left end, halfway down (pills and rows); 'corner' = just inside the top right corner (cards).
+      const PIECES = [
+        { name: 'header', color: '#13213F', find: 'td.gmail-navy', bg: 'corner', text: 'Housing Payment Calculator' },
+        { name: 'scenario card', color: '#1E3A5F', find: 'table.gm-card', bg: 'corner', text: 'Test scenario' },
+        { name: 'DTI card', color: '#1E3A5F', find: 'table.gm-card', has: 'BACK-END DTI', bg: 'corner', text: '38.062%' },
+        { name: 'total payment', color: '#2F6FB5', find: 'table.gm-total', bg: 'corner' },
+        { name: 'status pill', color: '#17803F', find: 'table.gm-status', bg: 'edge', locked: true },
+        { name: 'Reopen button', color: '#2A73D6', find: 'table.gm-button', bg: 'edge' },
+        { name: 'breakdown row', color: '#264A73', find: 'table.gm-row', bg: 'edge' },
+        { name: 'total row', color: '#13213F', find: 'table.gm-navy', bg: 'edge' },
+        { name: 'Questions button', color: '#1E3A5F', find: 'table.gm-card[align="center"]', bg: 'edge' },
+      ];
       const look = async (doc, label) => {
         const page = await browser.newPage({ viewport: { width: 700, height: 900 } });
         await page.setContent(doc, { waitUntil: 'load' });
-        const boxes = await page.evaluate(() => {
-          const title = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Housing Payment Calculator');
-          const head = title && title.closest('td[bgcolor]');
-          const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const boxes = await page.evaluate((pieces) => {
+          const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, width: r.width, height: r.height }; };
+          const leaf = (root, t) => [...root.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent.trim() === t);
+          const out = {};
+          for (const p of pieces) {
+            const el = [...document.querySelectorAll(p.find)].find((e) => !p.has || e.textContent.includes(p.has));
+            if (!el) { out[p.name] = null; continue; }
+            const words = p.text ? leaf(el, p.text) : el;
+            out[p.name] = { box: box(el), words: words ? box(words) : box(el) };
+          }
+          const panel = document.querySelector('table.gm-panel');
+          const head = document.querySelector('td.gmail-navy');
           const brand = head && head.querySelector('div[style*="font-size:13px"]');
-          const reopen = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Reopen your scenario');
-          return { title: title && box(title), head: head && box(head), bar: [...document.querySelectorAll('td[height="10"]')].map(box),
-            brand: brand && box(brand), reopen: reopen && box(reopen) };
-        });
+          return { pieces: out, panel: panel && box(panel), page: { width: innerWidth, height: document.documentElement.scrollHeight },
+            bar: [...document.querySelectorAll('td[height="10"]')].map(box), brand: brand && box(brand), head: head && box(head) };
+        }, PIECES);
         const shot = async (clip) => {
-          const png = await page.screenshot({ clip: { x: Math.round(clip.x), y: Math.round(clip.y), width: Math.max(1, Math.round(clip.width)), height: Math.max(1, Math.round(clip.height)) } });
+          const png = await page.screenshot({ fullPage: true, clip: { x: Math.round(clip.x), y: Math.round(clip.y), width: Math.max(1, Math.round(clip.width)), height: Math.max(1, Math.round(clip.height)) } });
           const p2 = await browser.newPage();
           const px = await p2.evaluate(async (b64) => {
             const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
@@ -315,46 +342,66 @@ const SKY = rgb('#9CD3FF'), NAVY = rgb('#13213F'), ZONES = [['green', rgb('#27AE
           await p2.close();
           const out = []; for (let i = 0; i < px.length; i += 4) out.push([px[i], px[i + 1], px[i + 2]]); return out;
         };
-        const head = boxes.head ? (await shot({ x: boxes.head.x + boxes.head.width - 14, y: boxes.head.y + 6, width: 6, height: 6 }))[0] : [255, 255, 255];
-        const titlePx = boxes.title ? await shot(boxes.title) : [];
-        const words = titlePx.reduce((best, p) => (contrast(p, head) > contrast(best, head) ? p : best), head);
-        const bar = [];
-        for (const b of boxes.bar) bar.push((await shot({ x: b.x + b.width / 2 - 1, y: b.y + b.height / 2 - 1, width: 2, height: 2 }))[0]);
-        // the brand line: how many of its pixels are sky blue, and its brightest letters
-        const brandPx = boxes.brand ? await shot(boxes.brand) : [];
-        const skyPx = brandPx.filter((p) => near(p, SKY, 40)).length;
-        const brandWords = brandPx.reduce((best, p) => (contrast(p, head) > contrast(best, head) ? p : best), head);
-        // the Reopen button: its color just inside the left end, and its words
-        let reopen = null;
-        if (boxes.reopen) {
-          const r = boxes.reopen;
-          const bg = (await shot({ x: r.x + 10, y: r.y + r.height / 2 - 1, width: 2, height: 2 }))[0];
-          const txt = await shot({ x: r.x + 30, y: r.y + 4, width: Math.max(1, r.width - 60), height: Math.max(1, r.height - 8) });
-          const w = txt.reduce((best, p) => (contrast(p, bg) > contrast(best, bg) ? p : best), bg);
-          reopen = { bg, words: w, ratio: contrast(bg, w) };
+        const dot = async (x, y) => (await shot({ x: x - 1, y: y - 1, width: 2, height: 2 }))[0];
+        const result = { label, pieces: {} };
+        // the white sides: halfway down, between the window's left edge and the panel
+        result.sides = boxes.panel ? await dot(Math.max(2, boxes.panel.x / 2), boxes.panel.y + boxes.panel.height / 2) : null;
+        // the navy panel: just inside its left edge, halfway down (a gap between the cards)
+        result.panel = boxes.panel ? await dot(boxes.panel.x + 4, boxes.panel.y + boxes.panel.height / 2) : null;
+        for (const p of PIECES) {
+          const b = boxes.pieces[p.name];
+          if (!b) { result.pieces[p.name] = null; continue; }
+          const B = b.box;
+          const bg = p.bg === 'edge' ? await dot(B.x + 4, B.y + B.height / 2) : await dot(B.x + B.width - 8, B.y + 8);
+          const txt = await shot(b.words);
+          const w = txt.reduce((best, q) => (contrast(q, bg) > contrast(best, bg) ? q : best), bg);
+          result.pieces[p.name] = { bg, words: w, ratio: contrast(bg, w) };
         }
+        result.bar = [];
+        for (const b of boxes.bar) result.bar.push(await dot(b.x + b.width / 2, b.y + b.height / 2));
+        // the brand line: how many of its pixels are sky blue, and its brightest letters against the header
+        const brandPx = boxes.brand ? await shot(boxes.brand) : [];
+        const headBg = result.pieces.header ? result.pieces.header.bg : [0, 0, 0];
+        result.skyPx = brandPx.filter((q) => near(q, SKY, 40)).length;
+        result.brandWords = brandPx.reduce((best, q) => (contrast(q, headBg) > contrast(best, headBg) ? q : best), headBg);
         await page.close();
-        return { label, head, words, ratio: contrast(head, words), bar, skyPx, brandWords, reopen };
+        return result;
       };
-      const light = await look(html, 'as written');
-      const dark = await look(gmailDark(html, false), 'Gmail dark');
+      const views = [await look(html, 'as written'), await look(gmailLight(html), 'Gmail light'), await look(gmailDark(html, false), 'Gmail dark')];
       const dropped = await look(gmailDark(html, true), 'Gmail dark, style block lost');
-      const fmt = (r) => r.label + ': header ' + r.head.join(',') + ', words ' + r.words.join(',') + ', contrast ' + r.ratio.toFixed(1) + ':1, bar ' + r.bar.map((c) => c.join(',')).join(' / ');
-      report(near(light.head, NAVY, 12) && light.ratio >= 7, 'as written: navy header with white words', fmt(light));
+      const [light, gLight, dark] = views;
+      const WHITE = [255, 255, 255];
+      for (const v of views) {
+        report(!!v.sides && near(v.sides, WHITE, 6) && !!v.panel && near(v.panel, rgb('#0D1830'), 12),
+          v.label + ': white sides around the dark navy panel', 'sides ' + (v.sides || []).join(',') + ', panel ' + (v.panel || []).join(','));
+        const bad = PIECES.filter((p) => { const r = v.pieces[p.name]; return !r || !near(r.bg, rgb(p.color), 12) || lum(r.words) < 0.75 || r.ratio < 4.5; })
+          .map((p) => { const r = v.pieces[p.name]; return p.name + (r ? ' (color ' + r.bg.join(',') + ', words ' + r.words.join(',') + ', ' + r.ratio.toFixed(1) + ':1)' : ' (not found)'); });
+        report(!bad.length, v.label + ': every piece keeps its color and its white words (header, cards, total, status, buttons, rows)', bad.join(' | '));
+      }
       const barOk = (r) => r.bar.length === 3 && r.bar.every((c, i) => near(c, ZONES[i][1], 12));
-      report(barOk(light) && barOk(dark), 'Gmail dark mode: the DTI bar keeps its true green, yellow and red', fmt(dark));
-      report(near(dark.head, NAVY, 12) && dark.ratio >= 7 && lum(dark.words) > 0.75, 'Gmail dark mode: the header stays navy with white words', fmt(dark));
-      report(dropped.ratio >= 4.5, 'Gmail dark mode with the style block lost: the header\'s words stay readable', fmt(dropped));
+      report(barOk(light) && barOk(dark), 'Gmail dark mode: the DTI bar keeps its true green, yellow and red',
+        light.bar.map((c) => c.join(',')).join(' / ') + ' | ' + dark.bar.map((c) => c.join(',')).join(' / '));
+      // style block lost: colors and words recolored together. The status pill's color is written on the pill
+      // itself (it carries meaning), so its words, recolored dark, sit on the true color: 3:1 is the floor there.
+      const unreadable = PIECES.filter((p) => { const r = dropped.pieces[p.name]; return !r || r.ratio < (p.locked ? 3 : 4.5); })
+        .map((p) => { const r = dropped.pieces[p.name]; return p.name + (r ? ' ' + r.ratio.toFixed(1) + ':1' : ' (not found)'); });
+      report(!unreadable.length, 'Gmail dark mode with the style block lost: every piece stays readable', unreadable.join(' | '));
       // punch 5: the brand line
-      const gLight = await look(gmailLight(html), 'Gmail light');
       const fb = (r) => r.label + ': ' + r.skyPx + ' sky-blue pixels, brightest letters ' + r.brandWords.join(',');
       report(light.skyPx > 20, 'other mail apps: the brand line keeps its sky-blue letters', fb(light));
       report([gLight, dark].every((r) => r.skyPx === 0 && lum(r.brandWords) > 0.75), 'Gmail, light and dark: the brand line is all white', fb(gLight) + ' | ' + fb(dark));
-      // punch 6: the Reopen button
-      const fr = (r) => r.label + ': ' + (r.reopen ? 'button ' + r.reopen.bg.join(',') + ', words ' + r.reopen.words.join(',') + ', contrast ' + r.reopen.ratio.toFixed(1) + ':1' : 'no button');
-      report(!!light.reopen && near(light.reopen.bg, NAVY, 12) && light.reopen.ratio >= 7, 'as written: the Reopen button is navy with white words', fr(light));
-      report(!!dark.reopen && near(dark.reopen.bg, NAVY, 12) && lum(dark.reopen.words) > 0.75 && dark.reopen.ratio >= 7, 'Gmail dark mode: the Reopen button stays navy with white words', fr(dark));
-      report(!!dropped.reopen && dropped.reopen.ratio >= 4.5, 'Gmail dark mode with the style block lost: the Reopen button stays readable', fr(dropped));
+      // By hand only: EMAIL_PICTURES also saves the four views of the usual case
+      if (process.env.EMAIL_PICTURES) {
+        const docs = [['as-written', html], ['gmail-light', gmailLight(html)], ['gmail-dark', gmailDark(html, false)], ['gmail-dark-style-lost', gmailDark(html, true)]];
+        for (const [n, d] of docs) {
+          for (const width of [700, 375]) {
+            const page = await browser.newPage({ viewport: { width, height: 900 } });
+            await page.setContent(d, { waitUntil: 'load' });
+            await page.screenshot({ path: path.join(process.env.EMAIL_PICTURES, 'view-' + n + '-' + width + '.png'), fullPage: true });
+            await page.close();
+          }
+        }
+      }
     }
   } finally {
     await browser.close();
