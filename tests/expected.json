@@ -515,7 +515,7 @@
       "client-tax-badge": "EST"
     }
   },
-  "conv-jumbo": {
+  "conv-near-limit": {
     "engine": {
       "loanAmt": 850000,
       "ufmip": 0,
@@ -528,7 +528,7 @@
       "frontDTI": 25.77,
       "backDTI": 32.43,
       "overallStatus": "ok",
-      "isJumbo": true
+      "isJumbo": false
     },
     "lenderScreen": {
       "lender-front-dti": "25.765%",
@@ -543,7 +543,6 @@
       "pmi-card-title": "PMI Estimator",
       "pmi-est-val": "$135/mo",
       "pmi-est-sub": "Based on $850,000 loan, 15% down, FICO 760+",
-      "jumbo-limit-text": "832,750",
       "price-val": "$1,000,000",
       "down-pct-display": "15%",
       "down-amt-display": "($150,000)",
@@ -579,6 +578,73 @@
       "client-location-label": "Pinellas County",
       "client-tax-label": "Est. Property Tax",
       "client-tax-val": "$1,380/mo",
+      "client-tax-badge": "EST"
+    }
+  },
+  "conv-jumbo": {
+    "engine": {
+      "loanAmt": 935000,
+      "ufmip": 0,
+      "pi": 6378.35,
+      "monthlyTax": 1525.13,
+      "monthlyIns": 458.33,
+      "monthlyMI": 148.04,
+      "housingPayment": 8509.85,
+      "rentalShortfall": 0,
+      "frontDTI": 28.37,
+      "backDTI": 35.03,
+      "overallStatus": "ok",
+      "isJumbo": true
+    },
+    "lenderScreen": {
+      "lender-front-dti": "28.366%",
+      "lender-back-dti": "35.033%",
+      "lbr-pi": "$6,378",
+      "lbr-tax": "$1,525",
+      "lbr-ins": "$458",
+      "lbr-mi-label": "Mortgage Insurance",
+      "lbr-mi": "$148",
+      "lbr-debts": "$2,000",
+      "lbr-housing": "$8,510",
+      "pmi-card-title": "PMI Estimator",
+      "pmi-est-val": "$148/mo",
+      "pmi-est-sub": "Based on $935,000 loan, 15% down, FICO 760+",
+      "jumbo-limit-text": "855,400",
+      "price-val": "$1,100,000",
+      "down-pct-display": "15%",
+      "down-amt-display": "($165,000)",
+      "down-min-label": "3%",
+      "tax-val": "$1,525/mo",
+      "tax-badge": "EST",
+      "ins-val": "$458/mo",
+      "ins-badge": "EST"
+    },
+    "linkAllowed": true,
+    "clientLink": "?client=1&pp=1100000&inc=30000&dbt=2000&rt=7.25&cn=Pinellas&mr=17.43&ts=Oct+28%2C+2026&dp=15&nm=Test",
+    "clientScreen": {
+      "client-onboard-next": "Show me around",
+      "client-apply-link": "Apply Now →",
+      "client-front-dti": "28.366%",
+      "client-back-dti": "35.033%",
+      "cbr-pi": "$6,378",
+      "cbr-tax": "$1,525",
+      "cbr-ins": "$458",
+      "cbr-mi-label": "Mortgage Ins.",
+      "cbr-mi": "$148",
+      "client-housing-label": "Total Monthly Housing Payment",
+      "client-housing-total": "$8,510",
+      "client-status-badge": "Debt-to-Income looks great!",
+      "client-unlock-msg": "✓ You're all set — Chris loaded your numbers. Start exploring.",
+      "client-price-val": "$1,100,000",
+      "client-down-pct": "15%",
+      "client-down-amt": "($165,000)",
+      "client-down-min-label": "3%",
+      "client-hoa-val": "$0/mo",
+      "client-ins-val": "$458/mo",
+      "client-ins-badge": "EST",
+      "client-location-label": "Pinellas County",
+      "client-tax-label": "Est. Property Tax",
+      "client-tax-val": "$1,525/mo",
       "client-tax-badge": "EST"
     }
   },
