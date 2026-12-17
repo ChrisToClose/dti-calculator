@@ -153,7 +153,7 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
       const opened = await p.evaluate(() => { const t = document.getElementById('b6-tour'); return !!t && !t.hidden; });
       if (!opened) problems.push('the "?" did not start the tour');
       else {
-        if (await p.evaluate(() => getComputedStyle(document.getElementById('help-drawer')).display !== 'none')) problems.push('the old help guide is showing');
+        if (await p.evaluate(() => { const d = document.getElementById('help-drawer'); return !!d && getComputedStyle(d).display !== 'none'; })) problems.push('the old help guide is showing');   // gone since v9.3.1
         const stops = await p.evaluate(() => parseInt(document.querySelector('#b6-tour .b6-tour-count').textContent.split(' of ')[1], 10));
         if (stops !== 8) problems.push('expected 8 stops, found ' + stops);
         for (let i = 0; i < stops; i++) {
