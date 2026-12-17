@@ -127,7 +127,7 @@ async function serviceParams(cases) {
     for (const c of cases) {
       const env = { EMAILJS_PRIVATE_KEY: 'x', TURNSTILE_SECRET: 's', EMAIL_LIMITS_KV: kv(), LOOKUP_KV: kv(), EMAIL_LIMITER: { limit: async () => ({ success: true }) } };
       await env.LOOKUP_KV.put('link:LenderLnk1', JSON.stringify({ p: { pp: '400000', inc: '11000', rt: '7' }, by: 'lender', created: Date.now() }));
-      const body = { params: Object.assign({ to_email: 'test@example.com' }, c.page), turnstileToken: 'tok', from: 'LenderLnk1', page: 'b6' };
+      const body = { params: Object.assign({ to_email: 'test@example.com' }, c.page), turnstileToken: 'tok', from: 'LenderLnk1', page: 'preview' };   // a preview-page Save (the 'b6' page name was retired Dec 17, 2026)
       if (c.link !== false) Object.assign(body, { linkId: 'AbCdEfGhJk', linkParams: { pp: '400000', inc: '11000', rt: '7' } });
       captured = null;
       const r = await (c.lender === 'pat' ? pat : chris).fetch(new Request('https://w.example/send-scenario', { method: 'POST',
@@ -146,7 +146,7 @@ const CASES = [
     has: ['For: Sarah', 'Reopen your scenario', 'Link works until ' + UNTIL, 'Ratios look good!', 'Property tax is an estimate.',
       'Ask ' + CHRIS_FIRST + ' about it.', 'Mortgage Insurance', 'Equal Housing Opportunity', 'Prepared by ' + L.name, 'You: 38.062%'],
     not: ['Flood Insurance', 'HOA', 'Community Fee', 'Interest Rate', 'Rental Property Shortfall', 'Current home', 'ACTUAL', 'QUOTED', 'paid off before closing', '{{', '}}'],
-    tags: { EST: 3 }, link: 'https://calc.christoclose.com/b6/?s=AbCdEfGhJk' },
+    tags: { EST: 3 }, link: 'https://calc.christoclose.com/preview/?s=AbCdEfGhJk' },
   { name: 'red zone', page: Object.assign({}, BASE, { dti_status: 'OVER LIMIT', back_dti: '52.336%', front_dti: '42.336%', bar_pos: 95.2 }),
     has: ['DTI is over the limit. Give ' + CHRIS_FIRST + ' a call.', '52.336%'], not: ['Ratios look good!'] },
   { name: 'yellow zone', page: Object.assign({}, BASE, { dti_status: 'Approaching Limit', back_dti: '45.100%', bar_pos: 82.0 }),
