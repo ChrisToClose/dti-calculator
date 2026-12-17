@@ -154,13 +154,11 @@ html.lender-locked #help-btn, html.lender-locked #client-page { display:none !im
   font-size:18px; font-weight:800; color:var(--navy);
   margin-bottom:8px; line-height:1.3;
 }
-body.dark-mode .onboarding-title { color:var(--yellow); }
 .onboarding-body {
   font-size:14px; color:var(--text-muted);
   line-height:1.7; margin-bottom:20px;
 }
 .onboarding-body strong { color:var(--navy); }
-body.dark-mode .onboarding-body strong { color:var(--yellow); }
 .onboarding-btn {
   width:100%; height:50px;
   background:var(--navy); color:#fff;
@@ -178,7 +176,6 @@ body.dark-mode .onboarding-body strong { color:var(--yellow); }
   transition:all 0.3s;
 }
 .onboarding-dot.active { background:var(--navy); width:20px; border-radius:4px; }
-body.dark-mode .onboarding-dot.active { background:var(--yellow); }
 
 /* ============================================================
    UX FOUNDATION — Release A (Chris, Nov 9 2026)
@@ -194,12 +191,11 @@ h1, h2, h3, .help-title { text-wrap: balance; }
 #help-close { position: relative; }
 #help-close::after { content: ''; position: absolute; inset: -6px; }
 /* UX14: keep floating buttons clear of the iPhone notch and home bar */
-#mode-toggle { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; right: calc(16px + env(safe-area-inset-right, 0px)) !important; }
 #help-btn { bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important; right: calc(16px + env(safe-area-inset-right, 0px)) !important; }
-/* Floating ? and night/day buttons never sit on the payment card: on short screens they
-   wait until the card is clear of the bottom corner; meanwhile the ? lives in the header. */
-#help-btn, #mode-toggle { transition: opacity 0.25s ease, transform 0.25s ease; }
-body.float-wait #help-btn, body.float-wait #mode-toggle { opacity: 0; transform: scale(0.8); pointer-events: none; }
+/* The floating ? never sits on the payment card: on short screens it
+   waits until the card is clear of the bottom corner; meanwhile the ? lives in the header. */
+#help-btn { transition: opacity 0.25s ease, transform 0.25s ease; }
+body.float-wait #help-btn { opacity: 0; transform: scale(0.8); pointer-events: none; }
 #help-btn-top { display: none; position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
   background: rgba(255,255,255,0.18); color: #fff; border: 1.5px solid rgba(255,255,255,0.55); font-size: 19px; font-weight: 800; cursor: pointer;
   align-items: center; justify-content: center; font-family: inherit; line-height: 1; }
@@ -238,8 +234,6 @@ body.float-wait #help-btn-top { display: flex; }
 #client-thermo-section.is-sticky #client-housing-label {
   color: #fff !important;
 }
-body.dark-mode .client-val-text { color: #fff !important; }
-body.dark-mode .chip-val { color: #fff !important; }
 /* Income and Other Debts pills (Chris, Dec 13, 2026: "make the income and debts pills bigger"): bigger, income above debts */
 #client-chips .chip-val { font-size: 17px; }
 /* PAID-OFF DEBTS (Chris, Dec 13, 2026) */
@@ -259,42 +253,20 @@ body.dark-mode .chip-val { color: #fff !important; }
 .payoff-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; margin: 8px 0 2px; border-radius: 10px; background: rgba(46,125,79,.10); font-size: 14px; font-weight: 800; color: #1F5C3A; }
 .payoff-total[hidden] { display: none; }
 .payoff-total span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
-body.dark-mode .payoff-total { color: #9BE3B5; background: rgba(127,214,160,.13); }
 .payoff-tag { display: none; margin-left: 6px; font-size: 11px; font-weight: 800; color: #2E7D4F; background: rgba(46,125,79,.12); padding: 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 .payoff-row.paid .payoff-tag { display: inline-block; }
 .payoff-amt { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .payoff-row.paid .payoff-amt { color: var(--text-muted); text-decoration: line-through; }
 .payoff-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
-body.dark-mode .payoff-row.paid .payoff-tag { color: #7FD6A0; background: rgba(127,214,160,.15); }
 @keyframes payoff-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31,95,191,0); border-color: var(--border); } 50% { box-shadow: 0 0 0 6px rgba(31,95,191,.22); border-color: #1F5FBF; } }
 .payoff-ask.pulse { animation: payoff-pulse 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .payoff-ask.pulse { animation: none; } }
-/* B11: down-payment % was navy on navy in dark mode */
-body.dark-mode #client-down-pct { color: #fff !important; }
-/* Tax lookup result card + public-record guidance (C6) — readable in dark mode */
-body.dark-mode #realie-result-tax { color: #fff !important; }
-body.dark-mode #realie-result-title { color: var(--yellow) !important; }
-body.dark-mode #realie-use-btn { color: var(--yellow) !important; border-color: var(--yellow) !important; }
-/* B10: PMI popup 'Got It' was navy on the navy popup card in dark mode */
-/* Night mode: example text in boxes readable but dimmer than typed text; number-box arrows dark */
-body.dark-mode input::placeholder, body.dark-mode textarea::placeholder { color: rgba(255,255,255,0.55); opacity: 1; }
-body.dark-mode input[type="number"] { color-scheme: dark; }
-body.dark-mode #pmi-drift-close { background: var(--yellow) !important; color: var(--navy) !important; }
-body.dark-mode #btn-save-scenario { background:#fff !important; color:var(--navy) !important; border:2px solid #fff !important; outline:2px solid var(--navy) !important; }
-body.dark-mode #btn-share-scenario { background:var(--navy); color:#fff !important; border-color:rgba(255,255,255,0.4) !important; }
 /* Client content max-width for mobile margins */
 #client-location-section,
 #client-sliders-section > div,
 #client-rental-section > div:not(:first-child),
 .save-section-inner { max-width: 600px; margin-left: auto; margin-right: auto; }
-body.dark-mode .cbr-total-row { background: rgba(255,255,255,0.08); color: #fff; }
-body.dark-mode #client-housing-total { color: #fff; }
-body.dark-mode .lbr-total { color: #fff; }
-body.dark-mode .breakdown-row.subtotal { color: #fff; }
-body.dark-mode .breakdown-row.subtotal .breakdown-val { color: #fff; }
-#client-onboard-card h2 { color: #fff; } /* welcome popup is navy in both light and dark mode */
-/* Dark mode: compact thermo bar always uses navy bg — no overrides needed */
-
+#client-onboard-card h2 { color: #fff; }
 /* Location pulse animation when no county set */
 @keyframes location-pulse {
   0%,100%{ box-shadow:0 0 0 0 rgba(43,127,164,0.4); }
@@ -315,11 +287,6 @@ body.dark-mode .breakdown-row.subtotal .breakdown-val { color: #fff; }
 .cbr-row span:last-child { font-weight:700; color:var(--text); white-space:nowrap; }
 .cbr-row #cbr-pmi-badge { margin:0 5px; flex-shrink:0; }
 #cbr-mi-row #cbr-pmi-badge { margin:0 2px; }
-body.dark-mode .cbr-row { background:#243d65; border-bottom:1px solid rgba(255,255,255,0.22) !important; }
-body.dark-mode .cbr-row:nth-child(even) { background:#1e3459; }
-body.dark-mode .cbr-row span:last-child { color:#fff; }
-body.dark-mode .compact-breakdown { border-color:rgba(255,255,255,0.3); }
-body.dark-mode .cbr-total-row { background:rgba(255,255,255,0.12) !important; }
 
 /* Client term button */
 .client-term-btn.active {
@@ -327,15 +294,7 @@ body.dark-mode .cbr-total-row { background:rgba(255,255,255,0.12) !important; }
   background:var(--navy) !important;
   color:#fff !important;
 }
-body.dark-mode .client-term-btn { color:#fff !important; border-color:rgba(255,255,255,0.3) !important; }
-body.dark-mode .client-term-btn.active {
-  border-color:#fff !important;
-  background:#fff !important;
-  color:var(--navy) !important;
-}
 .client-loc-tab.active { background:var(--navy) !important; color:#fff !important; }
-body.dark-mode .client-loc-tab { color:#fff !important; }
-body.dark-mode .client-loc-tab.active { background:#fff !important; color:var(--navy) !important; }
 
 /* Thermometer pulse animations */
 @keyframes thermo-pulse-warn { 0%,100%{opacity:1;} 50%{opacity:0.55;} }
@@ -414,21 +373,6 @@ body {
   --toggle-float-color: #fff;
 }
 
-/* DARK MODE */
-body.dark-mode {
-  --bg: #0f1e32;
-  --surface: #1B3A6B;
-  --surface2: #162d55;
-  --border: #2a4a7f;
-  --text: #ffffff;
-  --text-muted: #b8cce0;
-  --text-light: #7a9ab8;
-  --header-bg: #0f1e32;
-  --gauge-track: #2a4a7f;
-  --toggle-float-bg: #f0f3f7;
-  --toggle-float-color: var(--navy);
-  --yellow: #F5A623;
-}
 
 /* ============================================================
    SECTION: RESET
@@ -445,7 +389,7 @@ body {
 }
 input, select, textarea, button { font-family: inherit; font-size: inherit; }
 /* ZOOM1 (Nov 16, 2026): an iPhone zooms the whole page in when you tap a box whose text is
-   smaller than 16px, and stays zoomed — the right edge and the round ? / dark-mode buttons
+   smaller than 16px, and stays zoomed — the right edge and the round ? button
    end up off the screen. On touch screens every box you can type in is 16px. Needs
    !important because many boxes set their own size inline. Desktop is not affected. */
 @media (any-pointer: coarse) {
@@ -503,16 +447,9 @@ input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; back
 input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--navy); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--navy), 0 2px 6px rgba(0,0,0,.3); cursor: pointer; }
 input[type="range"]:focus { outline: none; }
 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--navy), 0 0 0 5px rgba(43,127,164,.45); }
-body.dark-mode input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, #7CC4E3 calc(14px + (100% - 28px) * var(--fill, 0)), rgba(255,255,255,.22) calc(14px + (100% - 28px) * var(--fill, 0))); }
-body.dark-mode input[type="range"]::-webkit-slider-thumb { background: #fff; border-color: var(--teal); box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.5); }
-body.dark-mode input[type="range"]::-moz-range-track { background: rgba(255,255,255,.22); }
-body.dark-mode input[type="range"]::-moz-range-progress { background: #7CC4E3; }
-body.dark-mode input[type="range"]::-moz-range-thumb { background: #fff; border-color: var(--teal); box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.5); }
 /* LENDER SPLIT (Chris, Nov 18, 2026): the lender screen is in two parts — The Borrower, then The House */
 .lender-part { margin: 22px 2px 10px; padding-left: 12px; border-left: 4px solid var(--yellow); }
 .lender-part-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .05em; color: var(--navy); line-height: 1.1; }
-body.dark-mode .lender-part-title { color: #fff; }
 .lender-part-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.45; }
 #setup-page .slider-block-header { flex-wrap: wrap; row-gap: 4px; }
 #setup-page .slider-block-lhs { flex-wrap: wrap; min-width: 0; }
@@ -534,7 +471,7 @@ body.dark-mode .lender-part-title { color: #fff; }
 .house-confirm { margin-top: 10px; padding: 12px; background: #fff8e1; border: 1.5px solid #f59e0b; border-radius: var(--radius-sm); color: #1B3A6B; font-size: 13px; line-height: 1.5; }
 .house-result { margin-top: 10px; padding: 12px; border: 1.5px solid #22c55e; border-radius: var(--radius-sm); background: var(--surface); }
 .house-result-title { font-size: 12px; font-weight: 700; color: #15803d; text-transform: uppercase; letter-spacing: .04em; }
-body.dark-mode .house-result-title { color: #4ade80; }   /* the darker green is hard to read on navy */
+   /* the darker green is hard to read on navy */
 .house-result-address { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 4px; overflow-wrap: anywhere; }
 .house-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 12px; }
 .house-facts .k { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 700; }
@@ -558,7 +495,6 @@ body.dark-mode .house-result-title { color: #4ade80; }   /* the darker green is 
 .mc-load:hover { border-color: var(--teal); }
 .mc-item.active .mc-load { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(43,127,164,.25); }
 .mc-name { display: block; font-weight: 800; font-size: 15px; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.dark-mode .mc-name { color: #fff; }
 .mc-sub { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .mc-del { flex: none; width: 44px; border: 1.5px solid var(--border); border-radius: 10px; background: transparent; color: var(--text-muted); font-size: 20px; cursor: pointer; }
 .mc-del:hover { color: var(--red); border-color: var(--red); }
@@ -598,7 +534,6 @@ body.dark-mode .mc-name { color: #fff; }
 #debt-list .debt-allow input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .debt-allow-note { display: none; color: #B26B00; font-weight: 700; }
 .debt-row.needs-name .debt-allow-note { display: inline; }
-body.dark-mode .debt-row.needs-name .debt-allow-note { color: #FFD27A; }
 .debt-row .prefix-wrap { flex: 1; min-width: 0; }
 .debt-row .prefix-wrap input { width: 100%; min-width: 0; }
 .debt-remove { flex: none; width: 36px; height: 36px; border: 1px solid var(--border); background: transparent; border-radius: 8px; color: var(--text-muted); font-size: 20px; line-height: 1; cursor: pointer; }
@@ -606,9 +541,7 @@ body.dark-mode .debt-row.needs-name .debt-allow-note { color: #FFD27A; }
 #debt-list.single .debt-remove { visibility: hidden; }
 .debt-add { display: block; width: 100%; margin: 2px 0 6px; padding: 8px 10px; background: transparent; border: 1px dashed var(--teal); border-radius: 8px; color: var(--teal); font-size: 13px; font-weight: 700; cursor: pointer; }
 .debt-add:disabled { opacity: .45; cursor: default; }
-body.dark-mode .debt-add { color: #fff; border-color: rgba(255,255,255,.5); }
 .debt-total { font-size: 13px; font-weight: 800; color: var(--navy); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
-body.dark-mode .debt-total { color: #fff; }
 .suffix-wrap { position: relative; }
 .suffix-wrap input { padding-right: 28px; }
 .suffix {
@@ -683,21 +616,8 @@ body.dark-mode .debt-total { color: #fff; }
   transition: height 0.15s ease;
   overflow: hidden;
 }
-body.dark-mode #lender-thermo-wrap {
-  background: #ffffff;
-  border-top: 3px solid var(--yellow);
-  border-bottom: 3px solid var(--yellow);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-}
-body.dark-mode #client-mini-bar {
-  background: #ffffff !important;
-  border-top: 3px solid var(--yellow) !important;
-  border-bottom: 3px solid var(--yellow) !important;
-}
-body.dark-mode #client-mini-bar * { color: var(--navy) !important; }
 
 /* Tax lookup toggle button — text color by theme */
-body.dark-mode #tax-lookup-toggle { color: #fff; }
 
 /* Tax lookup toggle button — gentle pulse to draw attention */
 @keyframes tax-btn-pulse {
@@ -707,34 +627,7 @@ body.dark-mode #tax-lookup-toggle { color: #fff; }
 #tax-lookup-toggle:not(.open) {
   animation: tax-btn-pulse 2.2s ease-in-out infinite;
 }
-/* Night mode: white text + brighter outline (the button's own inline colour used to win — hence !important) */
-body.dark-mode #tax-lookup-toggle { color: #ffffff !important; border-color: #5DB4D8 !important; }
-body.dark-mode #tax-lookup-toggle.open { background: var(--teal) !important; }
-/* Help guide: readable "Next" button in night mode */
-body.dark-mode #help-next { background: var(--yellow) !important; color: #1B3A6B !important; }
-/* Help guide last page: Call / Email Chris buttons readable in night mode */
-body.dark-mode .help-cta-call { background: var(--yellow) !important; color: #1B3A6B !important; }
-body.dark-mode .help-cta-email { border-color: #ffffff !important; color: #ffffff !important; }
 
-/* Dark mode: thermometer track — swap white-on-navy to dark-on-white */
-body.dark-mode #mini-thermo-track { background: rgba(0,0,0,0.1) !important; }
-/* Dark mode: divider above breakdown grid */
-body.dark-mode #mini-breakdown-grid { border-top-color: rgba(0,0,0,0.12) !important; }
-/* Dark mode: divider above Total Housing Payment row */
-body.dark-mode #mini-lbr-total-row { border-top-color: rgba(0,0,0,0.25) !important; }
-/* Dark mode: DTI bar tick marks — override white to dark so they're visible on the light mini-bar and dark client bar */
-body.dark-mode #mini-warn-tick { background: rgba(0,0,0,0.35) !important; }
-body.dark-mode #mini-max-tick  { background: rgba(0,0,0,0.25) !important; }
-body.dark-mode #client-warn-tick { background: rgba(0,0,0,0.4) !important; }
-body.dark-mode #client-max-tick  { background: rgba(0,0,0,0.3) !important; }
-body.dark-mode #lender-thermo-wrap .lender-thermo-dti-label { color: rgba(0,0,0,0.6); }
-body.dark-mode #lender-thermo-wrap .lender-thermo-front { color: var(--navy); }
-body.dark-mode #lender-thermo-wrap .lender-thermo-back { color: var(--navy); }
-body.dark-mode #lender-thermo-wrap #lender-thermo-bar-wrap { background: rgba(0,0,0,0.08); }
-body.dark-mode #lender-thermo-wrap .lbr-row { color: rgba(0,0,0,0.5); }
-body.dark-mode #lender-thermo-wrap .lbr-row span:last-child { color: #1B3A6B; }
-body.dark-mode #lender-thermo-wrap .lbr-total { color: #1B3A6B; border-top-color: rgba(0,0,0,0.12); }
-body.dark-mode #lender-thermo-wrap #lender-breakdown-wrap { border-top-color: rgba(0,0,0,0.1); }
 .lender-thermo-dti-row {
   display: flex; justify-content: center; align-items: center;
   gap: 16px; margin-bottom: 5px;
@@ -810,23 +703,12 @@ body.dark-mode #lender-thermo-wrap #lender-breakdown-wrap { border-top-color: rg
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; gap: 8px;
 }
-body.dark-mode .card-title { color: var(--yellow); }
-body.dark-mode .field label { color: var(--text-muted); }
-body.dark-mode .field-hint { color: var(--text-light); }
-body.dark-mode .prefix { color: var(--text-muted); }
-body.dark-mode input[type="number"], body.dark-mode input[type="text"], body.dark-mode input[type="email"] { color: #fff; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
-body.dark-mode .dti-readout-val { color: #fff; }
-body.dark-mode .breakdown-title { color: var(--yellow); }
-body.dark-mode .breakdown-row.total { color: #fff; }
-body.dark-mode .breakdown-row.total .breakdown-val { color: #fff; }
-body.dark-mode .gauge-card-title { color: var(--yellow); }
 .card-step {
   width: 22px; height: 22px;
   background: var(--navy); border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   color: #fff; font-size: 11px; font-weight: 800; flex-shrink: 0;
 }
-body.dark-mode .card-step { background: var(--yellow); color: var(--navy); }
 
 /* ============================================================
    SECTION: FORM FIELDS
@@ -875,9 +757,7 @@ body.dark-mode .card-step { background: var(--yellow); color: var(--navy); }
   transition: all 0.15s; line-height: 1; padding: 0;
   vertical-align: middle;
 }
-body.dark-mode .info-btn { background: var(--yellow); border-color: var(--yellow); color: var(--navy); }
 .info-btn:hover { background: var(--navy); color: var(--yellow); border-color: var(--navy); }
-body.dark-mode .info-btn:hover { background: #fff; color: var(--navy); border-color: #fff; }
 
 .tooltip-popup {
   display: none;
@@ -949,9 +829,7 @@ body.dark-mode .info-btn:hover { background: #fff; color: var(--navy); border-co
 .slider-block-lhs { display: flex; align-items: center; gap: 6px; }
 .slider-block-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .slider-block-val { font-size: 15px; font-weight: 800; color: var(--navy); }
-body.dark-mode .slider-block-val { color: #fff; }
 .down-pct  { font-size: 15px; font-weight: 800; color: var(--navy); }
-body.dark-mode .down-pct { color: #fff; }
 .down-amt  { font-size: 13px; font-weight: 400; color: var(--text-muted); margin-left: 4px; }
 .slider-block input[type="range"] { width: 100%; height: 5px; accent-color: var(--teal); cursor: pointer; }
 .slider-hint { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-light); margin-top: 4px; }
@@ -969,9 +847,6 @@ body.dark-mode .down-pct { color: #fff; }
 }
 .loan-btn:hover { border-color: var(--teal); color: var(--teal); background: var(--surface); }
 .loan-btn.active { border-color: var(--navy); background: var(--navy); color: #fff; }
-body.dark-mode .loan-btn { color: #fff; border-color: rgba(255,255,255,0.3); }
-body.dark-mode .loan-btn:hover { border-color: var(--yellow); color: var(--yellow); }
-body.dark-mode .loan-btn.active { border-color: #fff; background: #fff; color: var(--navy); }
 
 .term-group { display: flex; gap: 8px; }
 .term-btn {
@@ -985,9 +860,6 @@ body.dark-mode .loan-btn.active { border-color: #fff; background: #fff; color: v
 }
 .term-btn:hover { border-color: var(--teal); color: var(--teal); background: var(--surface); }
 .term-btn.active { border-color: var(--navy); background: var(--navy); color: #fff; }
-body.dark-mode .term-btn { color: #fff; border-color: rgba(255,255,255,0.3); }
-body.dark-mode .term-btn:hover { border-color: var(--yellow); color: var(--yellow); }
-body.dark-mode .term-btn.active { border-color: #fff; background: #fff; color: var(--navy); }
 
 /* ============================================================
    SECTION: TOGGLE (checkbox style)
@@ -1011,18 +883,7 @@ body.dark-mode .term-btn.active { border-color: #fff; background: #fff; color: v
 .toggle input:checked + .toggle-track { background: var(--teal); }
 .toggle input:checked + .toggle-track::after { transform: translateX(20px); }
 
-/* Dark mode toggle */
-body.dark-mode .toggle-track { background: rgba(255,255,255,0.25); }
-body.dark-mode .toggle-track::after { background: #fff; }
-body.dark-mode .toggle input:checked + .toggle-track { background: var(--yellow); }
-body.dark-mode input[type="range"] { accent-color: #fff; }
-body.dark-mode input[type="checkbox"] { accent-color: #fff; }
-body.dark-mode .toggle input:checked + .toggle-track::after { background: var(--bg); transform: translateX(20px); }
 
-/* Dark mode needle override - white base color, dynamic colors still apply via JS */
-body.dark-mode #gauge-needle-poly { fill: #ffffff; }
-body.dark-mode #gauge-hub { fill: #ffffff; }
-body.dark-mode #gauge-hub-inner { fill: #1e2a3a; }
 .locked-overlay {
   display: none;
   background: var(--surface2);
@@ -1059,7 +920,6 @@ body.dark-mode #gauge-hub-inner { fill: #1e2a3a; }
   text-align: center; line-height: 1.2;
 }
 .fico-opt input:checked + label { border-color: var(--navy); background: var(--navy); color: #fff; }
-body.dark-mode .fico-opt input:checked + label { border-color: #fff; background: #fff; color: var(--navy); }
 .fico-opt label:hover { border-color: var(--teal); color: var(--teal); background: var(--surface); }
 
 /* ============================================================
@@ -1074,7 +934,6 @@ body.dark-mode .fico-opt input:checked + label { border-color: #fff; background:
 }
 .tax-ins-display { display: flex; align-items: baseline; gap: 6px; }
 .tax-ins-val { font-size: 16px; font-weight: 800; color: var(--navy); }
-body.dark-mode .tax-ins-val { color: #fff; }
 .tax-ins-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.06em; }
 .badge-est    { background: #e8f4fd; color: var(--teal); }
 .badge-actual { background: #e8f7ee; color: var(--green); }
@@ -1115,8 +974,6 @@ body.dark-mode .tax-ins-val { color: #fff; }
   border: none; cursor: pointer; transition: all 0.15s;
 }
 .loc-tab.active { background: var(--navy); color: #fff; }
-body.dark-mode .loc-tab { color: #fff; }
-body.dark-mode .loc-tab.active { background: #fff; color: var(--navy); }
 .loc-panel { display: none; }
 .loc-panel.visible { display: block; }
 .county-search-wrap { position: relative; }
@@ -1153,7 +1010,6 @@ body.dark-mode .loc-tab.active { background: #fff; color: var(--navy); }
 .rent-slider-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .rent-slider-row input[type="range"] { flex: 1; height: 4px; accent-color: var(--teal); cursor: pointer; }
 .rent-slider-val { min-width: 80px; text-align: right; font-weight: 800; color: var(--navy); font-size: 14px; }
-body.dark-mode .rent-slider-val { color: #fff; }
 
 /* ============================================================
    SECTION: PMI / MI BOXES
@@ -1164,7 +1020,6 @@ body.dark-mode .rent-slider-val { color: #fff; }
 }
 .pmi-box-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
 .pmi-box-value { font-size: 24px; font-weight: 800; color: var(--navy); }
-body.dark-mode .pmi-box-value { color: #fff; }
 .pmi-box-sub { font-size: 12px; color: var(--text-light); margin-top: 3px; }
 .jumbo-badge { display: none; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; margin-left: 8px; }
 .mi-note {
@@ -1187,8 +1042,6 @@ body.dark-mode .pmi-box-value { color: #fff; }
 }
 .btn-primary:hover { background: var(--navy-light); }
 .btn-primary:active { transform: scale(0.99); }
-body.dark-mode .btn-primary { background: #fff; color: var(--navy); }
-body.dark-mode .btn-primary:hover { background: #e8f0f8; }
 .btn-secondary {
   width: 100%; height: 54px;
   background: transparent; border: 2px solid var(--teal); color: var(--teal);
@@ -1197,17 +1050,10 @@ body.dark-mode .btn-primary:hover { background: #e8f0f8; }
   display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .btn-secondary:hover { background: var(--teal); color: #fff; }
-body.dark-mode .btn-secondary { border-color: #fff; color: #fff; }
-body.dark-mode .btn-secondary:hover { background: #fff; color: var(--navy); }.copy-confirm { display: none; text-align: center; font-size: 13px; color: var(--green); font-weight: 700; padding: 6px 0; }
+.copy-confirm { display: none; text-align: center; font-size: 13px; color: var(--green); font-weight: 700; padding: 6px 0; }
 .rate-check-label { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
 .rate-check-label input { accent-color: var(--teal); cursor: pointer; }
 
-/* ============================================================
-   SECTION: DARK MODE FLOATING TOGGLE
-   ============================================================ */
-#mode-toggle { position: fixed; bottom: 20px; right: 16px; width: 44px; height: 44px; border-radius: 50%; background: var(--toggle-float-bg); color: var(--toggle-float-color); border: none; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,0.25); z-index: 900; transition: background 0.3s, color 0.3s, transform 0.15s; }
-#mode-toggle .moon-icon { display: inline-block; transform: rotate(35deg); line-height: 1; }
-#mode-toggle:hover { transform: scale(1.1); }
 
 /* ============================================================
    SECTION: DTI GAUGE PANEL
@@ -1222,7 +1068,6 @@ body.dark-mode .btn-secondary:hover { background: #fff; color: var(--navy); }.co
   letter-spacing: 0.09em; color: var(--navy);
   margin-bottom: 16px; text-align: center;
 }
-body.dark-mode .gauge-card-title { color: var(--yellow); }
 .gauge-svg-wrap { display: flex; justify-content: center; margin-bottom: 4px; }
 
 .dti-readout { display: flex; gap: 8px; margin: 12px 0 8px; }
@@ -1237,7 +1082,6 @@ body.dark-mode .gauge-card-title { color: var(--yellow); }
   display: flex; align-items: center; justify-content: center; gap: 4px;
 }
 .dti-readout-val { font-size: 20px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
-body.dark-mode .dti-readout-val { color: #fff; }
 .dti-readout-val.awaiting { font-size: 14px; color: var(--text-light); }
 
 .dti-status-badge {
@@ -1265,7 +1109,6 @@ body.dark-mode .dti-readout-val { color: #fff; }
   margin: 14px 0 10px; padding-top: 14px;
   border-top: 1px solid var(--border);
 }
-body.dark-mode .breakdown-title { color: var(--yellow); }
 .breakdown-row {
   display: flex; justify-content: space-between; align-items: baseline;
   padding: 5px 0; font-size: 13px; color: var(--text-muted);
@@ -1281,10 +1124,8 @@ body.dark-mode .breakdown-title { color: var(--yellow); }
   border-top: 2px solid var(--border); border-bottom: none;
   margin-top: 4px; padding-top: 8px;
 }
-body.dark-mode .breakdown-row.total { color: var(--yellow); }
 .breakdown-val { font-weight: 700; color: var(--text); font-size: 13px; }
 .breakdown-row.total .breakdown-val { color: var(--navy); font-size: 14px; }
-body.dark-mode .breakdown-row.total .breakdown-val { color: var(--yellow); }
 .rental-detail {
   background: var(--surface2); border-radius: var(--radius-sm);
   padding: 7px 9px; margin: 3px 0;
@@ -1425,8 +1266,7 @@ html body button, html body input, html body select, html body textarea { font-f
 #client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3,
 .ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
 
-/* One look for everyone: the night/day button is gone on this page */
-#mode-toggle { display: none !important; }
+/* The floating "?" button */
 #help-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; background: var(--b6-ink) !important; color: #fff !important; }
 
 /* A small tag so nobody mistakes this page for the real calculator */
@@ -2030,7 +1870,6 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
 </div>
 
 <!-- Dark/Light mode floating toggle -->
-<button id="mode-toggle" title="Toggle dark/light mode"><span class="moon-icon">&#9790;</span></button>
 <!-- Help button — client view only, stacked below mode toggle -->
 <button id="help-btn" title="How to use this calculator" style="
   display:none;
@@ -3342,7 +3181,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.2.2',
+  version: '9.3.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3397,8 +3236,6 @@ var CONFIG = {
   /* ── TIMING ──────────────────────────────────────────────── */
   watermarkDelayLender:10000,   /* ms — lender view watermark delay */
   watermarkDelayClient:5000,    /* ms — client view watermark delay */
-  lightModeStart:      7,       /* hour — light mode starts */
-  lightModeEnd:        19,      /* hour — dark mode starts */
 };
 
 document.querySelectorAll('.app-version').forEach(function(el){ el.textContent = 'v' + CONFIG.version; });
@@ -3407,26 +3244,6 @@ document.querySelectorAll('.app-version').forEach(function(el){ el.textContent =
 document.getElementById('footer-email').textContent =
   CONFIG.lender.emailParts[0]+'@'+CONFIG.lender.emailParts[1];
 
-/* ============================================================
-   SECTION: DARK / LIGHT MODE
-   ============================================================ */
-function isDayTime() {
-  var h = new Date().getHours();
-  return h >= CONFIG.lightModeStart && h < CONFIG.lightModeEnd;
-}
-function applyMode(dark) {
-  document.body.classList.toggle('dark-mode', dark);
-  document.getElementById('mode-toggle').innerHTML = dark
-    ? '\u2600'
-    : '<span class="moon-icon">\u263D</span>';
-}
-/* Auto-detect on load */
-applyMode(!isDayTime());
-
-document.getElementById('mode-toggle').addEventListener('click', function() {
-  var isDark = document.body.classList.contains('dark-mode');
-  applyMode(!isDark);
-});
 
 /* ============================================================
    SECTION: COUNTY DATA — All 67 Florida Counties + Mill Rates
@@ -4287,21 +4104,19 @@ function renderGauge(result) {
     var ndeg=Math.min((result.backDTI/dispMax)*180,185);
     needleGroup.style.transform='rotate('+(ndeg-90)+'deg)';
 
-    /* Dynamic needle color — white base in dark mode */
-    var isDark=document.body.classList.contains('dark-mode');
+    /* Dynamic needle color */
     var nColor;
     if (result.overallStatus==='over') { nColor='#e74c3c'; }
     else if (result.overallStatus==='warn') { nColor='#f39c12'; }
-    else { nColor=isDark?'#ffffff':'#1B3A6B'; }
+    else { nColor='#1B3A6B'; }
     needlePoly.setAttribute('fill', nColor);
     hub.setAttribute('fill', nColor);
-    hubInner.setAttribute('fill', isDark?'#1e2a3a':'#ffffff');
+    hubInner.setAttribute('fill', '#ffffff');
   } else {
-    var isDark2=document.body.classList.contains('dark-mode');
     needleGroup.style.transform='rotate(-90deg)';
-    needlePoly.setAttribute('fill',isDark2?'#ffffff':'#1B3A6B');
-    hub.setAttribute('fill',isDark2?'#ffffff':'#1B3A6B');
-    hubInner.setAttribute('fill',isDark2?'#1e2a3a':'#ffffff');
+    needlePoly.setAttribute('fill','#1B3A6B');
+    hub.setAttribute('fill','#1B3A6B');
+    hubInner.setAttribute('fill','#ffffff');
   }
 }
 
@@ -6033,7 +5848,6 @@ function readClientLink(p) {
 /* Shown instead of the calculator when a client link has a problem.
    Built with textContent only — nothing from the link is shown. */
 function showLinkProblem(problems, kind) {
-  applyMode(!isDayTime());
   var cp = document.getElementById('client-page');
   if (cp) cp.style.display = 'none';
   var hb = document.getElementById('help-btn');
@@ -6383,9 +6197,6 @@ function initClientView(p) {
       if(e.target === modal && ackBox.checked) modal.style.display = 'none';
     });
   }
-
-  /* -- Dark mode -- */
-  applyMode(!isDayTime());
 
   /* -- Email link -- */
   var emailEl = document.getElementById('client-email-link');
@@ -7571,8 +7382,8 @@ function initClientView(p) {
   var helpTop = document.getElementById('help-btn-top');
   if (helpTop && helpBtn) helpTop.addEventListener('click', function(){ helpBtn.click(); });
 
-  /* Keep the floating ? and night/day buttons off the payment card (bug hunt, Nov 10):
-     they show only while the card's bottom edge is above the button corner. */
+  /* Keep the floating ? off the payment card (bug hunt, Nov 10):
+     it shows only while the card's bottom edge is above the button corner. */
   (function(){
     var card = document.getElementById('client-thermo-section');
     if (!card) return;
@@ -8325,12 +8136,6 @@ function initClientView(p) {
       else if (el.parentNode !== home) home.insertBefore(el, next);
     });
   }
-
-  /* One light theme for everyone: it is always "day" here, and the night/day button is hidden. */
-  step('light look only', function(){
-    isDayTime = function(){ return true; };
-    applyMode(false);
-  });
 
   step('client DTI bar zones', function(){ mirrorMarks('client-thermo-track', 'client-warn-tick', 'client-max-tick'); });
   step('lender DTI bar zones', function(){ mirrorMarks('lender-thermo-bar-wrap', 'lender-warn-tick', 'lender-max-tick'); });

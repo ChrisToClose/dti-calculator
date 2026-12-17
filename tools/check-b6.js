@@ -108,13 +108,19 @@ function report(ok, what, detail) { console.log((ok ? '  ok    ' : '  FAIL  ') +
     const html = fs.readFileSync(process.env.B6_FILE || path.join(ROOT, 'preview', 'index.html'), 'utf8');
     const marker = '<script id="b6-boot">';
     if (!html.includes(marker)) throw new Error('the B6 startup script is missing from b6/index.html');
-    const broken = html.replace(marker, '<script>applyMode = function(){ throw new Error("broken on purpose by check-b6"); };</script>\n' + marker);
+    // The first step ("client DTI bar zones") looks up the client's DTI bar; make that one lookup fail while the
+    // startup script runs (and only then). Until v9.3.0 this broke the night/day switch, which no longer exists.
+    const breakIt = '<script>(function(){ var g = document.getElementById; document.getElementById = function(id){ if (id === "client-thermo-track") throw new Error("broken on purpose by check-b6"); return g.call(document, id); }; window.__fixGetById = function(){ document.getElementById = g; }; })();</script>\n';
+    const at = html.indexOf('</script>', html.indexOf(marker)) + '</script>'.length;
+    const broken = html.slice(0, at).replace(marker, breakIt + marker) + '\n<script>window.__fixGetById();</script>' + html.slice(at);
     await page.route('**/*', (route) => {
       const u = new URL(route.request().url());
       return u.host === 'localhost' && u.pathname === '/b6/' ? route.fulfill({ status: 200, contentType: 'text/html', body: broken }) : route.abort();
     });
+    const warned = []; page.on('console', (m) => { if (/did not run/.test(m.text())) warned.push(m.text()); });
     await page.goto('http://localhost/b6/');
     await page.waitForTimeout(1200);
+    if (!warned.some((w) => w.includes('client DTI bar zones'))) report(false, 'the step broken on purpose really failed', 'no "did not run" warning for "client DTI bar zones": ' + JSON.stringify(warned));
     const linkCardOnLeft = await page.evaluate(() => {
       const btn = document.getElementById('btn-copy-link'); const card = btn && btn.closest('.card');
       return !!card && card.parentNode.id === 'lender-thermo-wrap';

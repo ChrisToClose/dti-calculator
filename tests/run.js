@@ -38,7 +38,8 @@
      Q. Q2: Chris's PMI quote scales with the client's price and down payment
      R. Q3: Share link + PDF QR reopen exactly the client's screen
      S. Bug hunt: night-mode amounts, no stray payment-card tags, rental line hides
-     T. Floating ? / night-day buttons never cover the payment card; header ? on small phones
+     T. The floating ? never covers the payment card; header ? on small phones
+     NM. Night mode is gone (v9.3.0): at 11:30 PM nothing turns night on; no button, switch or night styles
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1298,17 +1299,11 @@ async function readScreen(page, pattern) {
   if (R.qrData !== R.url) failures.push(`Q3: the PDF QR code should open the same numbers as Share (QR ${R.qrData}, share ${R.url})`);
 
   /* S. Bug hunt Nov 10: no stray tags in the payment card, stale rental line hides, the FHA note is readable.
-        B6 look (Dec 14, 2026): one light look, so the night-mode part checks nothing new; the FHA note is checked for
+        B6 look (Dec 14, 2026): one light look (v9.3.0 removed night mode; see test NM); the FHA note is checked for
         contrast against whatever card it sits on (at least 4.5:1). */
   await client.goto(PAGE + '?client=1&pp=350000&lt=FHA&dp=3.5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&hoa=300&fld=1&ren=1&grn=2500&pit=1800');
   await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
   const S2 = await client.evaluate(async () => {
-    const night = !document.getElementById('b6-skin');   /* the B6 look has no night mode */
-    if (night) { applyMode(true); await new Promise((r) => setTimeout(r, 50)); }
-    const NAVY = 'rgb(27, 58, 107)';
-    const navyText = !night ? [] : ['client-hoa-val', 'client-flood-val', 'client-rent-val', 'client-down-pct'].filter((id) => getComputedStyle(document.getElementById(id)).color === NAVY);
-    const save = [...document.querySelectorAll('div')].find((e) => e.children.length === 0 && e.textContent.trim() === 'Save This Scenario');
-    if (night && save && getComputedStyle(save).color === NAVY) navyText.push('Save This Scenario');
     const grid = document.getElementById('client-compact-grid');
     const stray = ['cbr-pmi-badge', 'cbr-ufmip-note', 'cbr-rental-detail-row'].filter((id) => !grid.contains(document.getElementById(id)));
     const uf = document.getElementById('cbr-ufmip-note'); const ufColor = getComputedStyle(uf).color;
@@ -1320,10 +1315,8 @@ async function readScreen(page, pattern) {
     const s = document.getElementById('client-rent-slider'); const set = async (v) => { s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 40)); };
     await set(0); const shownAt0 = document.getElementById('cbr-rental-detail-row').checkVisibility();
     await set(3000); const shownAt3000 = document.getElementById('cbr-rental-detail-row').checkVisibility(); const box3 = document.getElementById('client-fm0132-text').textContent; const noteAt3000 = /Rent covers this home.s payment/.test(box3) && /isn.t counted as extra income/.test(box3);
-    applyMode(false);
-    return { navyText, stray, ufVisible: uf.checkVisibility(), ufColor, ufBg: bg, ufContrast, shownAt0, shownAt3000, noteAt3000 };
+    return { stray, ufVisible: uf.checkVisibility(), ufColor, ufBg: bg, ufContrast, shownAt0, shownAt3000, noteAt3000 };
   });
-  if (S2.navyText.length) failures.push(`Night mode: these are still navy on navy — ${S2.navyText.join(', ')}`);
   if (S2.stray.length) failures.push(`Payment card: ${S2.stray.join(', ')} should sit inside the breakdown, not loose under the status pill`);
   if (!S2.ufVisible || !(S2.ufContrast >= 4.5)) failures.push(`FHA note should be visible and readable on its card (contrast ${S2.ufContrast}:1, needs 4.5) (${JSON.stringify(S2)})`);
   if (!S2.shownAt0 || S2.shownAt3000) failures.push(`Rental "how the math works" line should show only while there is a shortfall (${JSON.stringify(S2)})`);
@@ -1546,6 +1539,42 @@ async function readScreen(page, pattern) {
     finally { await rctx.close(); }
   }
 
+  /* NM. Night mode is gone (v9.3.0, Chris, Dec 17, 2026: "yea lets work steps 0-4", step 1 of removing the old layer).
+     The B6 look is one light look, but the old page still switched to night at 7 PM and the B6 startup script switched
+     it back a few milliseconds later. At 11:30 PM, on a client link and on the lender screen: the page never turns night
+     on, there is no night/day button, no night switch in the code, and no night rule in the styles. */
+  {
+    const problems = [];
+    for (const q of ['?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah', '']) {
+      const nctx = await browser.newContext({ timezoneId: 'America/New_York', locale: 'en-US' });
+      await nctx.addInitScript(() => {
+        const RealDate = Date, late = new RealDate(); late.setHours(23, 30, 0, 0);
+        const off = late.getTime() - RealDate.now();
+        window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + off); } static now() { return RealDate.now() + off; } };
+        window.__night = 0;
+        const toggle = DOMTokenList.prototype.toggle, add = DOMTokenList.prototype.add;
+        DOMTokenList.prototype.toggle = function (n, f) { if (n === 'dark-mode' && f !== false) window.__night++; return toggle.apply(this, arguments); };
+        DOMTokenList.prototype.add = function (...n) { if (n.includes('dark-mode')) window.__night++; return add.apply(this, arguments); };
+      });
+      const np = await nctx.newPage();
+      try {
+        await np.goto(PAGE + q); await np.waitForTimeout(800);
+        const r = await np.evaluate(() => ({
+          night: window.__night, nowDark: document.body.classList.contains('dark-mode'),
+          button: !!document.getElementById('mode-toggle'), code: typeof window.applyMode !== 'undefined' || typeof window.isDayTime !== 'undefined',
+          css: Array.from(document.querySelectorAll('style')).some((st) => /dark-mode|#mode-toggle/.test(st.textContent)),
+        }));
+        const where = q ? 'client link' : 'lender screen';
+        if (r.night || r.nowDark) problems.push(`${where}: night mode switched on ${r.night} time(s) at 11:30 PM`);
+        if (r.button) problems.push(`${where}: the night/day button is still in the page`);
+        if (r.code) problems.push(`${where}: the night/day switch (applyMode / isDayTime) is still in the code`);
+        if (r.css) problems.push(`${where}: night-mode style rules are still in the page`);
+      } catch (e) { problems.push('could not finish: ' + e.message.split('\n')[0]); }
+      finally { await nctx.close(); }
+    }
+    if (problems.length) failures.push('NM. Night mode should be gone — ' + problems.join(' | '));
+  }
+
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
      number once the name and payoff boxes came in). At phone, tablet and computer widths, "Store card", "1919" and "50000"
      fit inside their boxes. */
@@ -1571,7 +1600,7 @@ async function readScreen(page, pattern) {
     if (problems.length) failures.push('Debt boxes: the name, monthly payment and payoff must fit inside their boxes — ' + problems.join(' | '));
   }
 
-  /* T. The floating ? (and the night/day button, which the B6 look hides) never cover the payment card (small phones use the header ?) */
+  /* T. The floating ? never covers the payment card (small phones use the header ?) */
   for (const [w, h] of [[375, 548], [360, 640], [390, 664], [1280, 720]]) {
     const pg = await context.newPage();
     pg.on('pageerror', (e) => pageErrors.push(`floating buttons ${w}x${h}: ` + e.message));
@@ -1586,7 +1615,7 @@ async function readScreen(page, pattern) {
       const ov = (a, b) => !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
       const look = () => {
         const card = document.getElementById('client-thermo-section').getBoundingClientRect();
-        const shown = ['help-btn', 'mode-toggle'].filter((id) => { const e = document.getElementById(id); return e.checkVisibility() && +getComputedStyle(e).opacity > 0.5; });   /* B6 hides the night/day button */
+        const shown = ['help-btn'].filter((id) => { const e = document.getElementById(id); return e.checkVisibility() && +getComputedStyle(e).opacity > 0.5; });   /* B6 hides the night/day button */
         return { shown, covering: shown.filter((id) => ov(document.getElementById(id).getBoundingClientRect(), card)), headerQ: !!(document.getElementById('help-btn-top') && document.getElementById('help-btn-top').checkVisibility()) };
       };
       scrollTo(0, 0); window.dispatchEvent(new Event('scroll')); await wait(350);
