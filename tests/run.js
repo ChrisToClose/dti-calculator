@@ -41,6 +41,7 @@
      T. The floating ? never covers the payment card; header ? on small phones
      NM. Night mode is gone (v9.3.0): at 11:30 PM nothing turns night on; no button, switch or night styles
      HG. The old help guide is gone (v9.3.1): no drawer, no code, no pictures; the ? still starts the tour
+     FO. The old look's fonts are gone (v9.3.2): no font rules for Bebas Neue, Montserrat, Raleway; no text set in them
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1606,6 +1607,35 @@ async function readScreen(page, pattern) {
     } catch (e) { problems.push('could not finish: ' + e.message.split('\n')[0]); }
     finally { await gp.close(); }
     if (problems.length) failures.push('HG. The old help guide should be gone — ' + problems.join(' | '));
+  }
+
+  /* FO. The old look's fonts are gone (v9.3.2, Chris, Dec 17, 2026: "yea lets work steps 0-4", step 1 of removing the
+     old layer). Bebas Neue, Montserrat and Raleway had 8 font rules, but every B6 screen sets its own fonts, so no text
+     used them and no browser fetched them. Now: no font rule for them, and on the client and lender screens (phone and
+     computer) no text is set in them, so removing the rules cannot change a letter. */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const rules = [...src.matchAll(/@font-face\s*{[^}]*font-family:\s*'([^']+)'/g)].map((m) => m[1]).filter((f) => /Bebas|Montserrat|Raleway/.test(f));
+    if (rules.length) problems.push(rules.length + ' font rule(s) still in the page (' + [...new Set(rules)].join(', ') + ')');
+    for (const [q, w] of [['?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah', 390], ['?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah', 1280], ['', 390], ['', 1280]]) {
+      const fp = await context.newPage(); await fp.setViewportSize({ width: w, height: 900 });
+      try {
+        await fp.goto(PAGE + q); await fp.waitForTimeout(800);
+        const used = await fp.evaluate(() => {
+          const out = [];
+          for (const e of document.querySelectorAll('body *')) {
+            if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+            const fam = getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim();
+            if (/Bebas|Montserrat|Raleway/.test(fam)) out.push((e.id || String(e.className) || e.tagName).slice(0, 30) + ' (' + fam + ')');
+          }
+          return out;
+        });
+        if (used.length) problems.push(`${q ? 'client' : 'lender'} ${w}px: text set in an old-look font: ${used.slice(0, 5).join(', ')}`);
+      } catch (e) { problems.push('could not finish: ' + e.message.split('\n')[0]); }
+      finally { await fp.close(); }
+    }
+    if (problems.length) failures.push("FO. The old look's fonts should be gone — " + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
