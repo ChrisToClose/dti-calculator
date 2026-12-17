@@ -209,7 +209,7 @@ body.float-wait #help-btn-top { display: flex; }
 @keyframes skel-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel-bar { animation: none; } }
 
-/* Frozen thermometer — navy background in light mode when sticky */
+/* Frozen thermometer — navy background when sticky */
 #client-thermo-section.is-sticky {
   position: fixed !important;
   top: 0 !important;
@@ -341,7 +341,7 @@ body.float-wait #help-btn-top { display: flex; }
 </style>
 <style>
 /* ============================================================
-   SECTION: DESIGN TOKENS — Light & Dark Mode
+   SECTION: DESIGN TOKENS
    ============================================================ */
 :root {
   --navy: #1B3A6B;
@@ -358,7 +358,7 @@ body.float-wait #help-btn-top { display: flex; }
   --shadow-lg: 0 4px 20px rgba(27,58,107,0.16);
 }
 
-/* LIGHT MODE (default) */
+/* Page colors */
 body {
   --bg: #f4f6f9;
   --surface: #ffffff;
@@ -457,7 +457,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
 .req-tag.done { display: none; }
 .req-msg { font-size: 12px; color: var(--red); font-weight: 600; margin: 4px 0 8px; }
 /* LENDER-ADDR (Chris, Dec 1, 2026): an optional specific house on the lender screen, and the
-   "home you're looking at" strip on the client screen. Colors come from the theme, so day and night both work. */
+   "home you're looking at" strip on the client screen. Colors come from the theme. */
 .house-box { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 14px; background: var(--surface2); }
 .house-box input[type="text"] { width: 100%; height: 42px; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 0 12px; background: var(--surface); color: var(--text); font-size: 16px; font-family: inherit; }
 .house-row { display: flex; gap: 8px; margin-top: 8px; }
@@ -1869,8 +1869,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
   <div class="watermark-text">DTI OVER LIMIT</div>
 </div>
 
-<!-- Dark/Light mode floating toggle -->
-<!-- Help button — client view only, stacked below mode toggle -->
+<!-- Help button (the floating ?) — client view only; it starts the tour -->
 <button id="help-btn" title="How to use this calculator" style="
   display:none;
   position:fixed; bottom:72px; right:16px;
