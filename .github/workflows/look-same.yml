@@ -1,0 +1,37 @@
+# Does the preview page look exactly like the live page? (Chris, Dec 17, 2026: removing the old layer, steps 0-4)
+# Runs only when started by hand (Actions → "Look matches live" → Run workflow), because a preview with an
+# intended visual change is supposed to differ. When it differs, the before / after / difference pictures are
+# attached to the run ("look-pictures").
+name: Look matches live
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    # Same pin as "Math tests": Playwright 1.56.0 cannot install on Ubuntu 26.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install test tools
+        run: npm ci --no-audit --no-fund
+      - name: Install headless browser
+        run: npx playwright install --with-deps chromium
+      - name: Compare preview/index.html with index.html, screen by screen
+        run: node tools/check-look-same.js
+        env:
+          LOOK_PICTURES: look-pictures
+      - name: Keep the pictures of any screen that differs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look-pictures
+          path: look-pictures
+          retention-days: 14
