@@ -42,6 +42,7 @@
      NM. Night mode is gone (v9.3.0): at 11:30 PM nothing turns night on; no button, switch or night styles
      HG. The old help guide is gone (v9.3.1): no drawer, no code, no pictures; the ? still starts the tour
      FO. The old look's fonts are gone (v9.3.2): no font rules for Bebas Neue, Montserrat, Raleway; no text set in them
+     CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1636,6 +1637,25 @@ async function readScreen(page, pattern) {
       finally { await fp.close(); }
     }
     if (problems.length) failures.push("FO. The old look's fonts should be gone — " + problems.join(' | '));
+  }
+
+  /* CL. One color list (v9.4.0, Chris, Dec 17, 2026: "yea lets work steps 0-4", step 2 section 1). Until v9.3.2 the
+     old look's colors (:root and body) were painted over by the B6 brand settings at the end of <head>, so most
+     color names were set twice. Now every color name (and radius, shadow and font name) is set once, in
+     FONTS + BRAND SETTINGS, and the B6 fonts are declared there too. A white-label lender changes one list. */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const seen = {};
+    for (const m of css.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)) seen[m[1]] = (seen[m[1]] || 0) + 1;
+    const twice = Object.keys(seen).filter((k) => seen[k] > 1);
+    if (twice.length) problems.push('set more than once: ' + twice.join(', '));
+    if (!seen['--b6-ink'] || !seen['--navy']) problems.push('the brand list is missing');
+    const tokens = src.indexOf('SECTION: FONTS + BRAND SETTINGS'), skin = src.indexOf('<style id="b6-skin">');
+    if (tokens < 0 || (skin >= 0 && src.slice(skin).includes('@font-face'))) problems.push('fonts are not declared in FONTS + BRAND SETTINGS');
+    if (/html body\s*\{/.test(css)) problems.push('a second "html body" color block is back');
+    if (problems.length) failures.push('CL. One color list — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the

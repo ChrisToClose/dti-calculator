@@ -260,36 +260,74 @@ body.float-wait #help-btn-top { display: flex; }
 </style>
 <style>
 /* ============================================================
-   SECTION: DESIGN TOKENS
+   SECTION: FONTS + BRAND SETTINGS — one look, one set of colors
+   The B6 look ("cool white with blue", Chris, Dec 1, 2026). Until Dec 17, 2026 the old look's colors
+   sat here and the B6 block at the end of <head> painted over them; now there is one list.
+   White-label note (Chris, Dec 1, 2026): another lender's colors go here and only here.
+   Each "-rgb" line is the same color as the line beside it, written as three numbers so it can be
+   used see-through (glows, shadows, pulses). Keep each pair in step.
+   The three DTI zone colors are NOT brand colors: they mean good / heads up / over for everyone.
+   Rule from Chris: no accent color that could be mistaken for a DTI zone.
    ============================================================ */
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 500; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 600; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-800-normal.woff2) format('woff2'); }
+
+
 :root {
-  --navy: #1B3A6B;
-  --teal: #2B7FA4;
-  --yellow: #F5A623;
-  --yellow-dark: #d4891a;
-  --navy-light: #2a4f8a;
-  --green: #27ae60;
+  /* the brand's own colors */
+  --b6-ink: #13213F;        --b6-ink-rgb: 19,33,63;        /* dark: text, main buttons */
+  --b6-blue: #1F5FBF;                                      /* the one accent: links, "i" buttons, brand name */
+  --b6-bright: #2F7DE1;     --b6-bright-rgb: 47,125,225;   /* slider line, rings, glows */
+  --b6-sky: #9CD3FF;        --b6-sky-rgb: 156,211,255;     /* the payment box, soft buttons */
+  --b6-sky-deep: #6DB8F2;
+  --b6-pale: #DCE9F7;                                      /* behind the headshot */
+  --b6-ground: #F4F7FB;                                    /* the page */
+  --b6-panel: #FFFFFF;                                     /* cards */
+  --b6-panel-2: #EEF3F9;                                   /* fields inside cards */
+  --b6-line: #C3CEDD;                                      /* thin borders */
+  --b6-track: #DCE4EF;                                     /* empty part of a slider */
+  --b6-muted: #4F5A73;                                     /* labels */
+  --b6-faint: #5B6780;                                     /* small print */
+  --b6-ink-soft: #22386B;                                  /* main buttons when hovered */
+  --b6-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  --b6-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* DTI meanings, the same for every brand */
+  --b6-good: #27ae60;
+  --b6-heads-up: #f5b041;   --b6-heads-up-rgb: 245,176,65;
+  --b6-over: #e74c3c;       --b6-over-rgb: 231,76,60;
+  --b6-good-text: #17803F;
+  --b6-heads-up-text: #9a6200;
+  --b6-over-text: #c0392b;
+
+  /* the page's own color names, pointed at the brand colors above */
+  --bg: var(--b6-ground);
+  --surface: var(--b6-panel);
+  --surface2: var(--b6-panel-2);
+  --border: var(--b6-line);
+  --text: var(--b6-ink);
+  --text-muted: var(--b6-muted);
+  --text-light: var(--b6-faint);
+  --header-bg: var(--b6-ground);
+  --gauge-track: var(--b6-track);
+  --navy: var(--b6-ink);
+  --navy-light: var(--b6-ink-soft);
+  --teal: var(--b6-blue);
+  --yellow: var(--b6-sky);          /* was gold. Light blue now, so nothing looks like the DTI "yellow" zone */
+  --green: var(--b6-good-text);     /* text green, dark enough to read on white */
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 2px 8px rgba(var(--b6-ink-rgb), 0.08);
+  --shadow-lg: 0 6px 24px rgba(var(--b6-ink-rgb), 0.14);
+
+  /* not brand colors: kept from the original look */
   --amber: #f39c12;
   --red: #e74c3c;
-  --radius: 10px;
-  --radius-sm: 6px;
-  --shadow: 0 2px 8px rgba(27,58,107,0.10);
-  --shadow-lg: 0 4px 20px rgba(27,58,107,0.16);
-}
-
-/* Page colors */
-body {
-  --bg: #f4f6f9;
-  --surface: #ffffff;
-  --surface2: #f0f3f7;
-  --border: #d1d9e6;
-  --text: #1a2332;
-  --text-muted: #5a6a80;
-  --text-light: #8899aa;
-  --header-bg: var(--teal);
-  --gauge-track: #dde3ec;
-  --toggle-float-bg: var(--navy);
-  --toggle-float-color: #fff;
 }
 
 
@@ -298,7 +336,7 @@ body {
    ============================================================ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: var(--b6-body);
   background: var(--bg);
   color: var(--text);
   font-size: 15px;
@@ -1099,81 +1137,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
    Rule from Chris: no accent color that could be mistaken for a DTI zone.
    Green / yellow / red keep one meaning: good / heads up / over.
 
-   How this file is laid out:
-     1. Fonts
-     2. BRAND SETTINGS — every color lives here (white-label: change these, nothing else)
+   How this file is laid out (1 and 2, the fonts and BRAND SETTINGS, moved to FONTS + BRAND SETTINGS at the
+   top of the page on Dec 17, 2026; every color still lives there and only there):
      3. Pieces both screens share (type, buttons, sliders, the DTI bar)
      4. Client screen: phone, then wide screens, then short laptops
      5. Lender screen: phone, then wide screens
    Pieces named b6-… (b6-brand, b6-dti-row, …) get their names from the b6-boot script at the end of the page.
    ============================================================ */
-
-/* ── 1. FONTS ── */
-@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-700-normal.woff2) format('woff2'); }
-@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/bricolage-grotesque-latin-800-normal.woff2) format('woff2'); }
-@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-400-normal.woff2) format('woff2'); }
-@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 500; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-500-normal.woff2) format('woff2'); }
-@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 600; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-600-normal.woff2) format('woff2'); }
-@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 700; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
-@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 800; font-display: block; src: url(/dti-calculator/fonts/dm-sans-latin-800-normal.woff2) format('woff2'); }
-
-/* ── 2. BRAND SETTINGS ──
-   White-label note (Chris, Dec 1, 2026): another lender's colors go here and only here.
-   Each "-rgb" line is the same color as the line beside it, written as three numbers so it can be
-   used see-through (glows, shadows, pulses). Keep each pair in step.
-   The three DTI zone colors are NOT brand colors: they mean good / heads up / over for everyone. */
-html body {
-  /* the brand's own colors */
-  --b6-ink: #13213F;        --b6-ink-rgb: 19,33,63;        /* dark: text, main buttons */
-  --b6-blue: #1F5FBF;                                      /* the one accent: links, "i" buttons, brand name */
-  --b6-bright: #2F7DE1;     --b6-bright-rgb: 47,125,225;   /* slider line, rings, glows */
-  --b6-sky: #9CD3FF;        --b6-sky-rgb: 156,211,255;     /* the payment box, soft buttons */
-  --b6-sky-deep: #6DB8F2;
-  --b6-pale: #DCE9F7;                                      /* behind the headshot */
-  --b6-ground: #F4F7FB;                                    /* the page */
-  --b6-panel: #FFFFFF;                                     /* cards */
-  --b6-panel-2: #EEF3F9;                                   /* fields inside cards */
-  --b6-line: #C3CEDD;                                      /* thin borders */
-  --b6-track: #DCE4EF;                                     /* empty part of a slider */
-  --b6-muted: #4F5A73;                                     /* labels */
-  --b6-faint: #5B6780;                                     /* small print */
-  --b6-ink-soft: #22386B;                                  /* main buttons when hovered */
-  --b6-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
-  --b6-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-
-  /* DTI meanings, the same for every brand */
-  --b6-good: #27ae60;
-  --b6-heads-up: #f5b041;   --b6-heads-up-rgb: 245,176,65;
-  --b6-over: #e74c3c;       --b6-over-rgb: 231,76,60;
-  --b6-good-text: #17803F;
-  --b6-heads-up-text: #9a6200;
-  --b6-over-text: #c0392b;
-
-  /* the page's own color names, pointed at the brand colors above */
-  --bg: var(--b6-ground);
-  --surface: var(--b6-panel);
-  --surface2: var(--b6-panel-2);
-  --border: var(--b6-line);
-  --text: var(--b6-ink);
-  --text-muted: var(--b6-muted);
-  --text-light: var(--b6-faint);
-  --header-bg: var(--b6-ground);
-  --gauge-track: var(--b6-track);
-  --navy: var(--b6-ink);
-  --navy-light: var(--b6-ink-soft);
-  --teal: var(--b6-blue);
-  --yellow: var(--b6-sky);          /* was gold. Light blue now, so nothing looks like the DTI "yellow" zone */
-  --yellow-dark: var(--b6-sky-deep);
-  --green: var(--b6-good-text);     /* text green, dark enough to read on white */
-  --radius: 18px;
-  --radius-sm: 12px;
-  --shadow: 0 2px 8px rgba(var(--b6-ink-rgb), 0.08);
-  --shadow-lg: 0 6px 24px rgba(var(--b6-ink-rgb), 0.14);
-
-  font-family: var(--b6-body);
-  background: var(--b6-ground);
-  color: var(--b6-ink);
-}
 
 /* ── 3. PIECES BOTH SCREENS SHARE ── */
 html body button, html body input, html body select, html body textarea { font-family: inherit; }
@@ -3076,7 +3046,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.3.2',
+  version: '9.4.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
