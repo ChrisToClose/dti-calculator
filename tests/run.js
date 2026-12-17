@@ -40,6 +40,7 @@
      S. Bug hunt: night-mode amounts, no stray payment-card tags, rental line hides
      T. The floating ? never covers the payment card; header ? on small phones
      NM. Night mode is gone (v9.3.0): at 11:30 PM nothing turns night on; no button, switch or night styles
+     HG. The old help guide is gone (v9.3.1): no drawer, no code, no pictures; the ? still starts the tour
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -750,11 +751,11 @@ async function readScreen(page, pattern) {
     const R = await cp.evaluate(() => {
       const secs = (v) => Math.max.apply(null, String(v).split(',').map((x) => parseFloat(x) * (/ms/.test(x) ? 0.001 : 1)));
       const probe = document.createElement('div'); probe.className = 'thermo-over'; document.body.appendChild(probe);
-      const res = { drawer: secs(getComputedStyle(document.getElementById('help-drawer')).transitionDuration), fill: secs(getComputedStyle(document.getElementById('client-thermo-fill')).transitionDuration),
+      const res = { button: secs(getComputedStyle(document.getElementById('help-btn')).transitionDuration), fill: secs(getComputedStyle(document.getElementById('client-thermo-fill')).transitionDuration),
                pulse: secs(getComputedStyle(probe).animationDuration), pulseCount: getComputedStyle(probe).animationIterationCount };
       probe.remove(); return res;
     });
-    if (!(R.drawer <= 0.001) || !(R.fill <= 0.001) || !(R.pulse <= 0.001) || R.pulseCount !== '1') failures.push(`Motion: with the phone set to Reduce Motion nothing should animate (${JSON.stringify(R)})`);
+    if (!(R.button <= 0.001) || !(R.fill <= 0.001) || !(R.pulse <= 0.001) || R.pulseCount !== '1') failures.push(`Motion: with the phone set to Reduce Motion nothing should animate (${JSON.stringify(R)})`);
     await calm.close();
   }
 
@@ -1575,6 +1576,38 @@ async function readScreen(page, pattern) {
     if (problems.length) failures.push('NM. Night mode should be gone — ' + problems.join(' | '));
   }
 
+  /* HG. The old help guide is gone (v9.3.1, Chris, Dec 17, 2026: "yea lets work steps 0-4", step 1 of removing the old
+     layer). The "?" has started the tour since Dec 3, 2026; the old 12-page guide (a drawer, about 13 KB of code and 12
+     screenshots) was hidden and could no longer be opened. Now: no drawer in the page, no guide code or picture list in
+     the file, no guide styles, and the "?" still starts the tour. */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const leftovers = ['helpSteps', 'openHelp', 'closeHelp', 'HELP_IMG', 'help-img/', 'id="help-drawer"', 'id="help-overlay"'].filter((k) => src.includes(k));
+    if (leftovers.length) problems.push('still in the file: ' + leftovers.join(', '));
+    const gp = await context.newPage(); await gp.setViewportSize({ width: 390, height: 844 });
+    try {
+      await gp.goto(PAGE + '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah');
+      await gp.waitForFunction(() => document.getElementById('client-page').style.display === 'block');
+      await gp.evaluate(() => { const o = document.getElementById('client-onboard'); if (o) o.style.display = 'none'; });
+      const r = await gp.evaluate(() => ({
+        drawer: !!document.getElementById('help-drawer') || !!document.getElementById('help-overlay'),
+        css: Array.from(document.querySelectorAll('style')).some((st) => /#help-(drawer|overlay|close)\b|\.help-title\b/.test(st.textContent)),
+      }));
+      if (r.drawer) problems.push('the drawer is still in the page');
+      if (r.css) problems.push('its style rules are still in the page');
+      await gp.evaluate(() => {
+        const top = document.getElementById('help-btn-top');
+        (top && getComputedStyle(top).display !== 'none' ? top : document.getElementById('help-btn')).click();
+      });
+      await gp.waitForTimeout(500);
+      const tour = await gp.evaluate(() => { const t = document.getElementById('b6-tour'); return !!t && !t.hidden; });
+      if (!tour) problems.push('the "?" no longer starts the tour');
+    } catch (e) { problems.push('could not finish: ' + e.message.split('\n')[0]); }
+    finally { await gp.close(); }
+    if (problems.length) failures.push('HG. The old help guide should be gone — ' + problems.join(' | '));
+  }
+
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
      number once the name and payoff boxes came in). At phone, tablet and computer widths, "Store card", "1919" and "50000"
      fit inside their boxes. */
@@ -1683,18 +1716,13 @@ async function readScreen(page, pattern) {
       else if (d.length > 160) failures.push(`Search: the description is ${d.length} characters; search engines cut it after about 160`);
       else if (d !== og) failures.push(`Search: the description should match the text-preview description ("${og}"), is "${d}"`);
     }
-    /* V1. Launch checklist #10 (Dec 12, 2026): every slider has a name a screen reader can read, and every help guide
-          picture says what it shows (no empty alt) */
+    /* V1. Launch checklist #10 (Dec 12, 2026): every slider has a name a screen reader can read, and no picture has an
+          empty description (alt). Until v9.3.1 this also checked the old help guide's pictures; the guide is gone (test HG). */
     {
       const unnamed = [...html.matchAll(/<input\b[^>]*type="range"[^>]*>/g)].map((m) => m[0])
         .filter((t) => !/aria-label="[^"]*\S[^"]*"/.test(t) && !new RegExp('for="' + ((t.match(/id="([^"]+)"/) || [])[1] || '#') + '"').test(html));
       if (unnamed.length) failures.push(`Accessibility: ${unnamed.length} slider(s) have no name for screen readers: ${unnamed.map((t) => (t.match(/id="([^"]+)"/) || [])[1]).join(', ')}`);
       if (/<img\b[^>]*alt=""/.test(html) || /alt=""/.test(html)) failures.push('Accessibility: a picture has an empty description (alt="")');
-      const sizes = (html.match(/var HELP_IMG_SIZE = (\{[^}]*\})/) || [])[1];
-      const alts = (html.match(/var HELP_IMG_ALT = \{([\s\S]*?)\};/) || [])[1] || '';
-      const used = [...html.matchAll(/img2?:'([^']+\.jpg)'/g)].map((m) => m[1]);
-      const noAlt = used.filter((f) => !new RegExp("'" + f.replace('.', '\\.') + "':\\s*'[^']{10,}'").test(alts));
-      if (!sizes || noAlt.length) failures.push(`Accessibility: help guide picture(s) without a description: ${noAlt.join(', ') || '(no list)'}`);
     }
     /* V. SEC2: other sites never learn which page (and numbers) a visitor came from */
     if (!/<meta name="referrer" content="(same-origin|no-referrer)">/.test(html)) failures.push('Security: the page must tell browsers not to pass its address (with client numbers) to other sites — referrer rule missing');
