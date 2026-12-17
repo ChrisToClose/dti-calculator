@@ -705,6 +705,17 @@ async function post(env, path, body) {
   };
   const [np, nl] = [await viaNone('preview'), await viaNone('live')];
   check('email: no test design set → preview and live both use the normal design', np === normal && nl === normal, JSON.stringify([np, nl]));
+  // Publish day (Chris, Dec 17, 2026: "lets fix that so it looks the same"): as deployed, a Save from the live page
+  // and a Save from the preview page get the same email design, and it is the B6 one (email/scenario-email-b6.html).
+  const viaReal = async (pg) => {
+    lastEmail = null;
+    await worker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.6' },
+      body: JSON.stringify({ params: params('e18m@example.com'), turnstileToken: 'tok', from: LENDER_LINK, page: pg }) }), fresh(), {});
+    return lastEmail && lastEmail.template_id;
+  };
+  const [rp, rl] = [await viaReal('preview'), await viaReal('live')];
+  check('email: as deployed, live and preview Saves get the same design, the B6 one ("Calculator email TEST (B6)", template_gl2uyw4)',
+    rp === rl && rl === 'template_gl2uyw4', JSON.stringify([rp, rl]));
 }
 
 /* 21. Per-link address cap (Chris, Dec 6, 2026): each of his links, with every link made from it, can email

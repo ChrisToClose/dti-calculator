@@ -31,7 +31,7 @@ const COUNTY_TIMEOUT_MS = 8000;
 // private key is the EMAILJS_PRIVATE_KEY Worker secret. (White-label: per-LO values.)
 const EMAILJS_SETTINGS = {
   serviceId: 'service_zj9mg9w', // "ChrisToClose sold" (sold@christoclose.com). Was service_jmgkuj5 (APM Outlook) — APM's Microsoft 365 blocked EmailJS, Nov 9, 2026.
-  templateId: 'template_y4abscl', // new PDF-style template (email/scenario-email-template.html), Nov 9, 2026. Old template_9m8q81g was deleted.
+  templateId: 'template_gl2uyw4', // B6-look email (email/scenario-email-b6.html), the normal design for every Save since publish day (Dec 2026). The Nov 9 design, template_y4abscl (email/scenario-email-template.html), stays in EmailJS as the undo: put its ID back here.
   publicKey: 'NyULYxc1h8OKkvdOA',
   lenderEmail: 'cgreenidge@apmortgage.com', // always CC'd; cannot be changed by the browser
   // Dec 6, 2026: a second EmailJS design for the new email (email/scenario-email-b6.html). Since Dec 14, 2026 it is
@@ -39,7 +39,7 @@ const EMAILJS_SETTINGS = {
   // v9.0.0), so the new email can be tried without changing live emails. Saves from the live page always use the
   // normal design above. Empty = every page uses the normal design. On publish day the new design replaces the
   // normal one (templateId above) and this goes back to ''.
-  testTemplateId: 'template_gl2uyw4', // "Calculator email TEST (B6)" in EmailJS, made Dec 6, 2026 as a copy of the normal one
+  testTemplateId: '', // publish day: the B6 design above is now the normal one, so preview and live Saves get the same email
   // Dec 13, 2026: a plain EmailJS design for security alerts (To = {{to_email}}, Subject = {{subject}},
   // body = {{message}}). Empty = no alert email; the alert is only written to the Worker log.
   alertTemplateId: '',
