@@ -1,6 +1,5 @@
 // ChrisToClose DTI Calculator — Tax Lookup + Scenario Email Worker
-// Secrets:  ANTHROPIC_API_KEY  (used only by the photo reader, currently switched off)
-//           EMAILJS_PRIVATE_KEY (EmailJS private key — lets this Worker send "Save Scenario" emails)
+// Secrets:  EMAILJS_PRIVATE_KEY (EmailJS private key — lets this Worker send "Save Scenario" emails)
 //           TURNSTILE_SECRET (Cloudflare Turnstile secret key — the "I'm human" check on Save Scenario)
 // Bindings: LOOKUP_LIMITER, EMAIL_LIMITER — Cloudflare rate limiters, configured in wrangler.jsonc
 //           EMAIL_LIMITS_KV — KV storage for Save Scenario send counts (wrangler.jsonc)
@@ -17,12 +16,6 @@
 // Only these websites may call this Worker. Add a preview or white-label site here when needed.
 const ALLOWED_ORIGINS = ['https://christoclose.github.io', 'https://calc.christoclose.com'];
 
-// AI tax-bill photo reader (/tax-lookup). Switched OFF Oct 28, 2026 — nothing on the site uses it.
-// Planned to return as a fallback when the address lookup fails (see master to-do list).
-// Before turning it back on: fix the large-photo crash below, shrink photos in the browser
-// before upload, and keep the origin check + rate limit in front of it.
-const PHOTO_READER_ENABLED = false;
-
 // Give up on a slow county website after this many milliseconds.
 const COUNTY_TIMEOUT_MS = 8000;
 
@@ -34,12 +27,6 @@ const EMAILJS_SETTINGS = {
   templateId: 'template_gl2uyw4', // B6-look email (email/scenario-email-b6.html), the normal design for every Save since publish day (Dec 2026). The Nov 9 design, template_y4abscl (email/scenario-email-template.html), stays in EmailJS as the undo: put its ID back here.
   publicKey: 'NyULYxc1h8OKkvdOA',
   lenderEmail: 'cgreenidge@apmortgage.com', // always CC'd; cannot be changed by the browser
-  // Dec 6, 2026: a second EmailJS design for the new email (email/scenario-email-b6.html). Since Dec 14, 2026 it is
-  // used ONLY for Saves made on the preview page (calc.christoclose.com/preview/, which has the B6 look since
-  // v9.0.0), so the new email can be tried without changing live emails. Saves from the live page always use the
-  // normal design above. Empty = every page uses the normal design. On publish day the new design replaces the
-  // normal one (templateId above) and this goes back to ''.
-  testTemplateId: '', // publish day: the B6 design above is now the normal one, so preview and live Saves get the same email
   // Dec 13, 2026: a plain EmailJS design for security alerts (To = {{to_email}}, Subject = {{subject}},
   // body = {{message}}). Empty = no alert email; the alert is only written to the Worker log.
   alertTemplateId: '',
@@ -105,9 +92,8 @@ const EMAIL_STATUS = {
   'OVER LIMIT':        { words: 'DTI is over the limit. Give {first} a call.', bg: '#FDF0F0', ink: '#C0392B' },
 };
 // Which calculator page a Save came from (the page says so; anything else counts as the live page).
-// Only decides where the "Reopen your scenario" button goes and, for 'preview' (and the retired 'b6' test page,
-// which now forwards to the preview page), the test design above.
-const EMAIL_PAGES = { live: '', preview: 'preview/', b6: 'b6/' };
+// Only decides where the "Reopen your scenario" button goes. Every page gets the same email design (templateId).
+const EMAIL_PAGES = { live: '', preview: 'preview/' };
 
 // ── Short client links (S5, Chris Nov 10) ──
 // Client numbers live here (90 days, then Cloudflare deletes them) instead of in the link.
@@ -295,107 +281,6 @@ export default {
       }
     }
 
-    // ── /tax-lookup route (existing — AI tax bill image reader) ───
-    if (url.pathname === '/tax-lookup' && request.method === 'POST') {
-      if (!PHOTO_READER_ENABLED) {
-        return json({ error: 'Tax bill photo reading is not available right now.' }, 410);
-      }
-      try {
-        const formData = await request.formData();
-        const file = formData.get('bill');
-
-        if (!file) {
-          return new Response(JSON.stringify({ error: 'No file uploaded.' }), {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-
-        const arrayBuffer = await file.arrayBuffer();
-        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-        const mediaType = file.type || 'image/jpeg';
-
-        if (arrayBuffer.byteLength > 5 * 1024 * 1024) {
-          return new Response(JSON.stringify({ error: 'File too large. Please upload an image under 5MB.' }), {
-            status: 400,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-
-        const anthropicResponse = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'x-api-key': env.ANTHROPIC_API_KEY,
-            'anthropic-version': '2023-06-01',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'claude-haiku-4-5',
-            max_tokens: 256,
-            messages: [
-              {
-                role: 'user',
-                content: [
-                  {
-                    type: 'image',
-                    source: {
-                      type: 'base64',
-                      media_type: mediaType,
-                      data: base64,
-                    },
-                  },
-                  {
-                    type: 'text',
-                    text: `This is a Florida property tax bill. Find the total annual property tax amount owed.
-Look for lines labeled "Total Tax", "Total Amount Due", "Net Taxes", "Total Ad Valorem", or similar.
-Return ONLY a JSON object in this exact format, nothing else:
-{"annual_tax": 4250.00, "confidence": "high", "note": "From Total Tax line"}
-If you cannot find a clear annual tax amount, return:
-{"annual_tax": null, "confidence": "low", "note": "Could not find annual tax amount"}`,
-                  },
-                ],
-              },
-            ],
-          }),
-        });
-
-        if (!anthropicResponse.ok) {
-          const errText = await anthropicResponse.text();
-          console.error('Anthropic API error:', errText);
-          return new Response(JSON.stringify({ error: 'AI service error. Please try again.' }), {
-            status: 500,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-
-        const anthropicData = await anthropicResponse.json();
-        const rawText = anthropicData.content[0].text.trim();
-
-        let result;
-        try {
-          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-          result = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-        } catch (e) {
-          return new Response(JSON.stringify({ error: 'Could not read tax bill. Please try a clearer photo.' }), {
-            status: 422,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-
-        return new Response(JSON.stringify(result), {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-
-      } catch (err) {
-        console.error('Tax lookup error:', err);
-        return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
     return new Response('Not found', { status: 404, headers: corsHeaders });
   },
 };
@@ -545,8 +430,6 @@ async function handleSendScenario(request, env, json) {
   // Fields for the B6-look email design (the current design ignores them)
   const page = typeof body.page === 'string' && Object.prototype.hasOwnProperty.call(EMAIL_PAGES, body.page) ? body.page : 'live';
   Object.assign(params, emailDetails(params, incoming, page, savedLink));
-  const testPage = page === 'preview' || page === 'b6';
-  const templateId = testPage && EMAILJS_SETTINGS.testTemplateId ? EMAILJS_SETTINGS.testTemplateId : EMAILJS_SETTINGS.templateId;
 
   let resp;
   try {
@@ -555,7 +438,7 @@ async function handleSendScenario(request, env, json) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         service_id: EMAILJS_SETTINGS.serviceId,
-        template_id: templateId,
+        template_id: EMAILJS_SETTINGS.templateId,
         user_id: EMAILJS_SETTINGS.publicKey,
         accessToken: env.EMAILJS_PRIVATE_KEY,
         template_params: params,

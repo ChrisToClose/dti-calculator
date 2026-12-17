@@ -603,13 +603,13 @@ async function post(env, path, body) {
   const fresh = () => { const env = baseEnv(); env.LOOKUP_KV = fakeKV(); seedLender(env); return env; };
   const longDate = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(ms));
 
-  // A full Save from the test page
+  // A full Save from the preview page
   let env = fresh(); emailsSent = 0; lastEmail = null;
   let r = await save(env, params('e18a@example.com', { dti_status: 'Looks Good', flood: 'None', hoa: '$350/mo', cdd: 'None', pmi: '$184',
     rental_active: 'Yes', rental_shortfall: 'None', rate: 'Not disclosed', tax_tag: 'ACTUAL', ins_tag: 'EST', mi_tag: 'QUOTED',
-    bar_ok: 78.2, bar_warn: 12.7, bar_over: 9.1, bar_pos: 69.2, dti_warn: 43, dti_max: 50 }), { linkId: 'Reopen2345', linkParams: P18, page: 'b6' });
+    bar_ok: 78.2, bar_warn: 12.7, bar_over: 9.1, bar_pos: 69.2, dti_warn: 43, dti_max: 50 }), { linkId: 'Reopen2345', linkParams: P18, page: 'preview' });
   let tp = (lastEmail && lastEmail.template_params) || {};
-  check('email: a Save from the test page is sent', r.status === 200 && emailsSent === 1, JSON.stringify(r));
+  check('email: a Save from the preview page is sent', r.status === 200 && emailsSent === 1, JSON.stringify(r));
   check('email: lender details filled in by the service', tp.lender_name === 'Chris Greenidge' && tp.lender_first === 'Chris' && tp.lender_title === 'Senior Loan Officer'
     && tp.lender_nmls === '2073018' && tp.lender_phone === '7276421374' && tp.lender_phone_display === '727.642.1374' && tp.lender_site === 'christoclose.com'
     && tp.lender_site_url === 'https://christoclose.com' && tp.lender_company === 'American Pacific Mortgage' && tp.lender_tagline === 'Proud to be Employee Owned'
@@ -618,10 +618,9 @@ async function post(env, path, body) {
   check('email: empty rows hidden, filled rows shown', tp.hide_flood === '1' && tp.hide_hoa === '' && tp.hide_cdd === '1' && tp.hide_pmi === ''
     && tp.hide_shortfall === '1' && tp.hide_rate === '1' && tp.show_rental === '1', JSON.stringify(tp));
   check('email: the small tags follow the page', tp.tax_actual === '1' && tp.tax_est === '' && tp.ins_est === '1' && tp.ins_actual === '' && tp.mi_quoted === '1' && tp.mi_est === '', JSON.stringify(tp));
-  check('email: "Reopen your scenario" goes to the test page with the saved link', tp.reopen_url === 'https://calc.christoclose.com/b6/?s=Reopen2345', tp.reopen_url);
+  check('email: "Reopen your scenario" goes to the preview page with the saved link', tp.reopen_url === 'https://calc.christoclose.com/preview/?s=Reopen2345', tp.reopen_url);
   check('email: the link\'s end date is shown', tp.link_until === longDate(Date.now() + 90 * DAY), tp.link_until);
-  const testDesign = (src.match(/testTemplateId: '([^']*)'/) || [])[1];
-  check('email: a Save from the test page uses the test design (or the normal one when none is set)', lastEmail && lastEmail.template_id === (testDesign || (src.match(/templateId: '([^']+)'/) || [])[1]), lastEmail && lastEmail.template_id);
+  check('email: a Save from the preview page uses the normal design', lastEmail && lastEmail.template_id === (src.match(/templateId: '([^']+)'/) || [])[1], lastEmail && lastEmail.template_id);
   check('email: the raw tag words are not passed on', tp.tax_tag === undefined && tp.mi_tag === undefined, JSON.stringify(tp));
 
   // Other pages, and a page name that isn't one of ours
@@ -677,34 +676,18 @@ async function post(env, path, body) {
   tp = (lastEmail && lastEmail.template_params) || {};
   check('email: link not saved → sent without the Reopen button', r.status === 200 && tp.reopen_url === '' && tp.link_until === '', JSON.stringify([r, tp.reopen_url]));
 
-  // The test design: used only for Saves from the preview page (and the retired /b6/ test page), Dec 14, 2026
-  const tsrc = src.replace(/testTemplateId: '[^']*'/, "testTemplateId: 'template_test01'");
-  check('email: the service has a test design setting', tsrc !== src);
-  const tmp2 = path.join(path.dirname(tmp), 'worker-test-design.mjs');
-  fs.writeFileSync(tmp2, tsrc);
-  const testWorker = (await import(pathToFileURL(tmp2).href)).default;
-  const via = async (pg) => {
-    const e = fresh(); lastEmail = null;
-    await testWorker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
-      body: JSON.stringify(Object.assign({ params: params('e18k@example.com'), turnstileToken: 'tok', from: LENDER_LINK }, pg ? { page: pg } : {})) }), e, {});
-    return lastEmail && lastEmail.template_id;
-  };
+  // Clean-up (Chris, Dec 17, 2026: "yea lets work steps 0-4"): the test-email switch (testTemplateId) and the
+  // retired b6 test page name are gone. A Save that still says page 'b6' counts as the live page.
+  check('email: the test-email switch is gone', !/testTemplateId/.test(src) && !/b6:\s*'b6\/'/.test(src));
   const normal = (src.match(/templateId: '([^']+)'/) || [])[1];
-  const [b6Id, liveId, prevId, noneId] = [await via('b6'), await via('live'), await via('preview'), await via(null)];
-  check('email: test design only for the preview and test pages, never the live page', b6Id === 'template_test01' && prevId === 'template_test01' && liveId === normal && noneId === normal, JSON.stringify([b6Id, liveId, prevId, noneId]));
-  // With no test design set, every page (preview included) uses the normal design
-  const nsrc = src.replace(/testTemplateId: '[^']*'/, "testTemplateId: ''");
-  const tmp3 = path.join(path.dirname(tmp), 'worker-no-test-design.mjs');
-  fs.writeFileSync(tmp3, nsrc);
-  const noTestWorker = (await import(pathToFileURL(tmp3).href)).default;
-  const viaNone = async (pg) => {
-    lastEmail = null;
-    await noTestWorker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.5' },
-      body: JSON.stringify({ params: params('e18l@example.com'), turnstileToken: 'tok', from: LENDER_LINK, page: pg }) }), fresh(), {});
-    return lastEmail && lastEmail.template_id;
-  };
-  const [np, nl] = [await viaNone('preview'), await viaNone('live')];
-  check('email: no test design set → preview and live both use the normal design', np === normal && nl === normal, JSON.stringify([np, nl]));
+  {
+    const e = fresh(); lastEmail = null;
+    await worker.fetch(new Request('https://w.example/send-scenario', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
+      body: JSON.stringify({ params: params('e18k@example.com'), turnstileToken: 'tok', from: LENDER_LINK, page: 'b6', linkId: 'OldB6Pg345', linkParams: P18 }) }), e, {});
+    const t = (lastEmail && lastEmail.template_params) || {};
+    check('email: a Save marked with the old "b6" page name gets the normal design and the live page\'s Reopen link',
+      lastEmail && lastEmail.template_id === normal && t.reopen_url === 'https://calc.christoclose.com/?s=OldB6Pg345', JSON.stringify([lastEmail && lastEmail.template_id, t.reopen_url]));
+  }
   // Publish day (Chris, Dec 17, 2026: "lets fix that so it looks the same"): as deployed, a Save from the live page
   // and a Save from the preview page get the same email design, and it is the B6 one (email/scenario-email-b6.html).
   const viaReal = async (pg) => {
@@ -716,6 +699,20 @@ async function post(env, path, body) {
   const [rp, rl] = [await viaReal('preview'), await viaReal('live')];
   check('email: as deployed, live and preview Saves get the same design, the B6 one ("Calculator email TEST (B6)", template_gl2uyw4)',
     rp === rl && rl === 'template_gl2uyw4', JSON.stringify([rp, rl]));
+}
+
+/* 20b. The tax-bill photo reader is gone (Chris, Dec 17, 2026: "yea lets work steps 0-4"). It was switched off
+   Oct 28, 2026 and nothing on the site used it. Its code and its ANTHROPIC_API_KEY secret are removed (git history
+   keeps the code). Now /tax-lookup is an unknown address like any other, and nothing here can call Anthropic. */
+{
+  const env = baseEnv(); env.ANTHROPIC_API_KEY = 'should-never-be-used';
+  let outside = 0; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (...a) => { outside++; return realFetch(...a); };
+  try {
+    const r = await worker.fetch(new Request('https://w.example/tax-lookup', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': '1.2.3.4' }, body: 'x' }), env, {});
+    check('photo reader gone: /tax-lookup is "not found" and calls nothing outside', r.status === 404 && outside === 0, JSON.stringify([r.status, outside]));
+  } finally { globalThis.fetch = realFetch; }
+  check('photo reader gone: no Anthropic address, key or switch in the Worker', !/api\.anthropic\.com|ANTHROPIC_API_KEY|PHOTO_READER/.test(src));
 }
 
 /* 21. Per-link address cap (Chris, Dec 6, 2026): each of his links, with every link made from it, can email
