@@ -2539,40 +2539,40 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
     <!-- PROFILE CHIPS — moved to spacer section -->
 
     <!-- THERMOMETER — compact bar (freezes sticky on scroll) -->
-    <div id="client-thermo-section" style="background:#1B3A6B;border-top:3px solid var(--yellow);border-bottom:3px solid var(--yellow);transition:box-shadow 0.3s;">
+    <div id="client-thermo-section" style="transition:box-shadow 0.3s;">
       <div class="b6-dti" style="max-width:600px;margin:0 auto;padding:6px 16px;">
         <!-- DTI row -->
         <div class="b6-dti-row" style="display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:5px;">
           <div class="b6-dti-front" style="display:flex;align-items:baseline;gap:4px;">
-            <div class="dti-label-text" style="font-size:8px;font-weight:700;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.06em;">Front</div>
-            <div style="font-size:15px;font-weight:800;color:rgba(255,255,255,0.85);" class="client-val-text" id="client-front-dti">&mdash;</div>
+            <div class="dti-label-text" style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">Front</div>
+            <div style="font-weight:800;" class="client-val-text" id="client-front-dti">&mdash;</div>
           </div>
-          <div class="b6-dti-divider" style="width:1px;height:20px;background:rgba(255,255,255,0.2);"></div>
+          <div class="b6-dti-divider" style="width:1px;height:20px;"></div>
           <div class="b6-dti-back" style="display:flex;align-items:baseline;gap:4px;">
-            <div class="dti-label-text" style="font-size:8px;font-weight:700;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.06em;">Back-End DTI</div>
-            <div style="font-size:15px;font-weight:800;color:#fff;" class="client-val-text" id="client-back-dti">&mdash;</div>
+            <div class="dti-label-text" style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">Back-End DTI</div>
+            <div style="font-weight:800;" class="client-val-text" id="client-back-dti">&mdash;</div>
           </div>
         </div>
         <!-- Bar -->
-        <div id="client-thermo-track" style="height:8px;background:rgba(255,255,255,0.12);border-radius:4px;overflow:hidden;position:relative;margin-bottom:5px;">
-          <div id="client-thermo-fill" style="height:100%;width:0%;border-radius:4px;background:#27ae60;transition:width 0.5s cubic-bezier(.4,0,.2,1),background 0.4s;"></div>
+        <div id="client-thermo-track" style="position:relative;margin-bottom:5px;">
+          <div id="client-thermo-fill" style="height:100%;width:0%;transition:width 0.5s cubic-bezier(.4,0,.2,1),background 0.4s;"></div>
           <div id="client-warn-tick" style="position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,0.4);"></div>
           <div id="client-max-tick" style="position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,0.3);"></div>
         </div>
         <!-- Compact breakdown — 2x2 grid -->
         <div id="client-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-top:1px solid rgba(255,255,255,0.1);padding-top:4px;">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Principal &amp; Interest</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-pi">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Property Taxes</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-tax">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Homeowner's Ins.</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-ins">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;" id="cbr-mi-row"><span id="cbr-mi-label" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Mortgage Ins.</span><span id="cbr-pmi-badge" style="display:none;font-size:7.5px;font-weight:800;letter-spacing:0.04em;padding:1px 4px;border-radius:3px;line-height:1.3;flex-shrink:0;align-self:center;"></span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-mi">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;display:none;" id="cbr-flood-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Flood Insurance</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-flood">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;display:none;" id="cbr-hoa-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">HOA Payment</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-hoa">&mdash;</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;min-width:0;display:none;" id="cbr-cdd-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">CDD Fee</span><span style="font-weight:700;color:rgba(255,255,255,0.9);flex-shrink:0;white-space:nowrap;" id="cbr-cdd">&mdash;</span></div>
-          <div style="grid-column:1/-1;display:flex;justify-content:space-between;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;display:none;" id="cbr-shortfall-row"><span style="color:#e74c3c;">Rental Shortfall</span><span style="font-weight:700;color:#e74c3c;" id="cbr-shortfall">&mdash;</span></div>
-          <div id="cbr-rental-detail-row" style="display:none;grid-column:1/-1;font-size:9px;color:rgba(255,255,255,0.6);padding:0 0 1px;"></div>
-          <div id="cbr-ufmip-note" style="display:none;grid-column:1/-1;font-size:9px;color:rgba(255,255,255,0.6);padding:1px 0;"></div>
-          <div id="cbr-no-pmi-row" style="display:none;grid-column:1/-1;font-size:9.5px;color:rgba(255,255,255,0.55);padding:1px 0;"><span style="color:#27ae60;font-weight:600;">&#10003; No MI</span></div>
-          <div id="client-housing-total-row" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:800;color:#fff;border-top:1px solid rgba(255,255,255,0.25);margin-top:4px;padding-top:4px;"><span id="client-housing-label" style="letter-spacing:0.01em;">Total Monthly Housing Payment</span><span id="client-housing-total" style="font-size:15px;">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Principal &amp; Interest</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-pi">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Property Taxes</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-tax">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Homeowner's Ins.</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-ins">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;" id="cbr-mi-row"><span id="cbr-mi-label" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Mortgage Ins.</span><span id="cbr-pmi-badge" style="font-size:7.5px;font-weight:800;letter-spacing:0.04em;padding:1px 4px;border-radius:3px;line-height:1.3;flex-shrink:0;align-self:center;"></span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-mi">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;display:none;" id="cbr-flood-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Flood Insurance</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-flood">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;display:none;" id="cbr-hoa-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">HOA Payment</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-hoa">&mdash;</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:9.5px;padding:1px 0;min-width:0;display:none;" id="cbr-cdd-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">CDD Fee</span><span style="font-weight:700;flex-shrink:0;white-space:nowrap;" id="cbr-cdd">&mdash;</span></div>
+          <div style="grid-column:1/-1;display:flex;justify-content:space-between;font-size:9.5px;padding:1px 0;display:none;" id="cbr-shortfall-row"><span>Rental Shortfall</span><span style="font-weight:700;" id="cbr-shortfall">&mdash;</span></div>
+          <div id="cbr-rental-detail-row" style="display:none;grid-column:1/-1;font-size:9px;padding:0 0 1px;"></div>
+          <div id="cbr-ufmip-note" style="display:none;grid-column:1/-1;font-size:9px;padding:1px 0;"></div>
+          <div id="cbr-no-pmi-row" style="display:none;grid-column:1/-1;font-size:9.5px;padding:1px 0;"><span style="font-weight:600;">&#10003; No MI</span></div>
+          <div id="client-housing-total-row" style="grid-column:1/-1;display:flex;justify-content:space-between;font-weight:800;"><span id="client-housing-label" style="letter-spacing:0.01em;">Total Monthly Housing Payment</span><span id="client-housing-total">&mdash;</span></div>
         </div>
         <!-- Status -->
         <div style="text-align:center;font-size:10px;font-weight:700;color:rgba(255,255,255,0.7);padding:4px 8px;border-radius:20px;line-height:1.4;" id="client-status-badge"></div>
@@ -3026,7 +3026,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.1',
+  version: '9.5.2',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
