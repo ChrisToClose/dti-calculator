@@ -43,6 +43,7 @@
      HG. The old help guide is gone (v9.3.1): no drawer, no code, no pictures; the ? still starts the tour
      FO. The old look's fonts are gone (v9.3.2): no font rules for Bebas Neue, Montserrat, Raleway; no text set in them
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
+     SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1656,6 +1657,36 @@ async function readScreen(page, pattern) {
     if (tokens < 0 || (skin >= 0 && src.slice(skin).includes('@font-face'))) problems.push('fonts are not declared in FONTS + BRAND SETTINGS');
     if (/html body\s*\{/.test(css)) problems.push('a second "html body" color block is back');
     if (problems.length) failures.push('CL. One color list — ' + problems.join(' | '));
+  }
+
+  /* SH. Shared pieces have one rule each (v9.5.0, Chris, Dec 17, 2026: "yea lets work steps 0-4", step 2 section 2).
+     The floating "?", the "i" buttons, tip boxes, Edit buttons and sliders were each styled twice: an old rule, then a
+     B6 rule at the end of <head> that beat it with !important (and beat colors typed into the buttons themselves).
+     Now each has one top-level rule, without !important; the "?" has no style typed into it; no "i" button has its
+     own colors; and the old tip-box edge code (clampTooltip, whose placements the B6 rule always overrode) is gone. */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const top = []; let i = 0;   // top-level rules only (inside @media and the like are skipped)
+    while (i < css.length) {
+      const open = css.indexOf('{', i); if (open < 0) break;
+      const sel = css.slice(i, open).trim();
+      let depth = 1, j = open + 1; while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+      if (!sel.startsWith('@')) top.push({ sel: sel.replace(/\s+/g, ' '), body: css.slice(open + 1, j - 1) });
+      i = j;
+    }
+    const pieces = ['#help-btn', '.info-btn', '.info-btn:hover', '.tooltip-popup', '.tooltip-popup::before', '.pencil-btn',
+      'input[type="range"]::-webkit-slider-runnable-track', 'input[type="range"]::-webkit-slider-thumb'];
+    for (const pc of pieces) {
+      const rules = top.filter((r) => r.sel.split(',').map((x) => x.trim()).includes(pc));
+      if (rules.length !== 1) problems.push(`${pc}: ${rules.length} rules`);
+      if (rules.some((r) => /!important/.test(r.body))) problems.push(`${pc}: uses !important`);
+    }
+    if (/<button id="help-btn"[^>]*style=/.test(src)) problems.push('the "?" has styles typed into it');
+    if ([...src.matchAll(/<button class="info-btn"[^>]*style="[^"]*(background|color)/g)].length) problems.push('an "i" button has its own colors');
+    if (/function clampTooltip/.test(src)) problems.push('the old tip-box edge code is still there');
+    if (problems.length) failures.push('SH. Shared pieces should have one rule each — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the

@@ -106,15 +106,23 @@ html.lender-locked #help-btn, html.lender-locked #client-page { display:none !im
 body { font-variant-numeric: tabular-nums; }
 /* UX17: balanced headlines — no single word stranded on the last line */
 h1, h2, h3 { text-wrap: balance; }
-/* UX13: bigger tap areas without changing the look (invisible padding around small buttons) */
-.info-btn, .pencil-btn { position: relative; }
+/* UX13: bigger tap areas without changing the look (invisible padding around small buttons; the buttons
+   themselves are position: relative, set in their own rules) */
 .info-btn::after { content: ''; position: absolute; inset: -10px -13px; }
 .pencil-btn::after { content: ''; position: absolute; inset: -8px; }
-/* UX14: keep floating buttons clear of the iPhone notch and home bar */
-#help-btn { bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important; right: calc(16px + env(safe-area-inset-right, 0px)) !important; }
+/* The floating "?" button (client screen; the page's code shows or hides it). It starts the tour.
+   UX14: clear of the iPhone notch and home bar. */
+#help-btn {
+  position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: calc(16px + env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--b6-ink); color: #fff;
+  border: none; cursor: pointer; font-size: 20px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25); z-index: 900;
+  transition: background 0.15s, transform 0.15s;
+}
 /* The floating ? never sits on the payment card: on short screens it
    waits until the card is clear of the bottom corner; meanwhile the ? lives in the header. */
-#help-btn { transition: opacity 0.25s ease, transform 0.25s ease; }
 body.float-wait #help-btn { opacity: 0; transform: scale(0.8); pointer-events: none; }
 #help-btn-top { display: none; position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
   background: rgba(255,255,255,0.18); color: #fff; border: 1.5px solid rgba(255,255,255,0.55); font-size: 19px; font-weight: 800; cursor: pointer;
@@ -345,6 +353,10 @@ body {
   transition: background 0.3s, color 0.3s;
 }
 input, select, textarea, button { font-family: inherit; font-size: inherit; }
+/* Type: the display font for titles and the big numbers (B6 look) */
+.client-val-text, .slider-block-val, .chip-val, .tax-ins-val, .lender-part-title, .client-house-v,
+#client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3,
+.ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
 /* ZOOM1 (Nov 16, 2026): an iPhone zooms the whole page in when you tap a box whose text is
    smaller than 16px, and stays zoomed — the right edge and the round ? button
    end up off the screen. On touch screens every box you can type in is 16px. Needs
@@ -390,21 +402,21 @@ select:focus {
   @view-transition { navigation: none; }
 }
 /* SLIDERS (Chris, Nov 16-18, 2026: "these knobs / sliders are hard to read / see"). iPhones ignore accent-color and
-   drew a white knob on a pale grey line. Every slider is now drawn by the page: a big navy knob with a white ring,
-   and a teal line filled up to the knob (--fill is set by paintSliders()). */
+   drew a white knob on a pale grey line. Every slider is now drawn by the page (--fill is set by paintSliders()).
+   B6 look: light track, blue fill, white handle with a blue ring (same size to grab as before). */
 input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 28px !important; margin: 0; padding: 0; touch-action: pan-y; }
 input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
-  background: linear-gradient(to right, var(--teal) calc(14px + (100% - 28px) * var(--fill, 0)), #C3CEDD calc(14px + (100% - 28px) * var(--fill, 0))); }
+  background: linear-gradient(to right, var(--b6-bright) calc(14px + (100% - 28px) * var(--fill, 0)), var(--b6-track) calc(14px + (100% - 28px) * var(--fill, 0))); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%;
-  background: var(--navy); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--navy), 0 2px 6px rgba(0,0,0,.3); cursor: pointer; }
-input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: #C3CEDD; }
-input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--teal); }
-input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--navy); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--navy), 0 2px 6px rgba(0,0,0,.3); cursor: pointer; }
+  background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); cursor: pointer; }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--b6-track); }
+input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--b6-bright); }
+input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); cursor: pointer; }
 input[type="range"]:focus { outline: none; }
-input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--navy), 0 0 0 5px rgba(43,127,164,.45); }
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(var(--b6-bright-rgb), 0.35); }
 /* LENDER SPLIT (Chris, Nov 18, 2026): the lender screen is in two parts — The Borrower, then The House */
 .lender-part { margin: 22px 2px 10px; padding-left: 12px; border-left: 4px solid var(--yellow); }
-.lender-part-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .05em; color: var(--navy); line-height: 1.1; }
+.lender-part-title { font-family: var(--b6-display); font-size: 24px; letter-spacing: .05em; color: var(--navy); line-height: 1.1; }
 .lender-part-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.45; }
 #setup-page .slider-block-header { flex-wrap: wrap; row-gap: 4px; }
 #setup-page .slider-block-lhs { flex-wrap: wrap; min-width: 0; }
@@ -701,24 +713,28 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
    ============================================================ */
 .tip-anchor { position: relative; display: inline-flex; align-items: center; }
 .info-btn {
+  position: relative;
   width: 18px; height: 18px;
   border-radius: 50%;
-  background: var(--yellow);
-  border: 1.5px solid var(--yellow);
-  color: var(--navy);
+  background: var(--b6-blue);
+  border: 1.5px solid var(--b6-blue);
+  color: #fff;
   font-size: 10px; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; flex-shrink: 0;
   transition: all 0.15s; line-height: 1; padding: 0;
   vertical-align: middle;
 }
-.info-btn:hover { background: var(--navy); color: var(--yellow); border-color: var(--navy); }
+/* The "i" buttons are solid blue with a white "i" (B6 look; Chris: the light blue blended in). Blue only. */
+.info-btn:hover { background: var(--b6-ink); color: #fff; border-color: var(--b6-ink); }
 
 .tooltip-popup {
   display: none;
   position: absolute;
   top: calc(100% + 8px);
-  left: 50%; transform: translateX(-50%);
+  /* Opens centered under its "i". Near a screen edge the b6-boot script slides it by --b6-shift so it stays 12px
+     from both edges, and its pointer slides back by the same amount so it still aims at the "i" (Dec 5, 2026). */
+  left: 50%; right: auto; transform: translateX(calc(-50% + var(--b6-shift, 0px)));
   width: min(280px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
   background: var(--yellow);
@@ -732,7 +748,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
 .tooltip-popup.visible { display: block; }
 .tooltip-popup::before {
   content: '';
-  position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: -7px; left: 50%; transform: translateX(calc(-50% - var(--b6-shift, 0px)));
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
   border-bottom: 7px solid var(--yellow);
@@ -893,18 +909,34 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
 .badge-est    { background: #e8f4fd; color: var(--teal); }
 .badge-actual { background: #e8f7ee; color: var(--green); }
 .badge-locked { background: var(--surface2); color: var(--text-light); border: 1px solid var(--border); }
-.pencil-btn {
-  background: none; border: none; cursor: pointer;
-  color: var(--text-light); font-size: 15px; padding: 4px;
-  border-radius: 4px; transition: color 0.15s, background 0.15s; flex-shrink: 0;
+/* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
+   screens, in place of the small gray pencil character. Tour stop 4 shows the same look. */
+.b6-pen {
+  display: inline-block; width: 12px; height: 12px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.pencil-btn:hover { color: var(--teal); background: #e8f4fd; }
-.pencil-btn.active { color: var(--teal); }
+.pencil-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
+  border: none; border-radius: 999px; background: var(--b6-pale); color: var(--b6-blue);
+  font: 700 13px/1 var(--b6-body); white-space: nowrap; box-sizing: border-box;
+  cursor: pointer; transition: color 0.15s, background 0.15s; flex-shrink: 0;
+}
+.pencil-btn .b6-edit { text-decoration: underline; text-underline-offset: 2.5px; }
+.pencil-btn:hover, .pencil-btn.active { color: var(--b6-ink); }
+.pencil-btn:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
+/* The smallest phones (320 wide): the pill keeps only the pencil, so "Purchase price", its "i" and a seven-digit
+   price still fit on one line. "Edit" stays readable to screen readers. */
+@media (max-width: 359px) {
+  .pencil-btn { padding: 0 6px; height: 24px; }
+  .pencil-btn .b6-edit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 
 .override-input-wrap { display: none; margin-top: 8px; }
 .override-input-wrap.visible { display: flex; gap: 8px; align-items: center; }
 /* ZOOM1: on small phones the box shrinks to fit, so "× Clear" never gets pushed off the screen */
 .override-input-wrap .prefix-wrap { min-width: 0; }
+.override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }   /* the box uses the full width of its row */
 .override-input-wrap input {
   flex: 1; min-width: 0; max-width: 100%; height: 38px;
   border: 1.5px solid var(--teal);
@@ -1145,62 +1177,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
    Pieces named b6-… (b6-brand, b6-dti-row, …) get their names from the b6-boot script at the end of the page.
    ============================================================ */
 
-/* ── 3. PIECES BOTH SCREENS SHARE ── */
-html body button, html body input, html body select, html body textarea { font-family: inherit; }
-
-/* Type: the display font for titles and the big numbers */
-.client-val-text, .slider-block-val, .chip-val, .tax-ins-val, .lender-part-title, .client-house-v,
-#client-page h1, #client-page h2, #client-page h3, #setup-page h1, #setup-page h2, #setup-page h3,
-.ob-headline, #client-onboard-card h2 { font-family: var(--b6-display); }
-
-/* The floating "?" button */
-#help-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; background: var(--b6-ink) !important; color: #fff !important; }
-
-/* A small tag so nobody mistakes this page for the real calculator */
-
-/* The little "i" buttons: solid blue with a white "i" (Chris — the light blue blended in). Blue only. */
-.info-btn { background: var(--b6-blue) !important; border-color: var(--b6-blue) !important; color: #fff !important; }
-.info-btn:hover { background: var(--b6-ink) !important; border-color: var(--b6-ink) !important; color: #fff !important; }
-
-/* Tip boxes stay fully on screen (Dec 5, 2026): the startup script slides an opened tip sideways by
-   --b6-shift when it would run off an edge, and its little pointer slides back so it still aims at the "i". */
-/* The page's own edge fix pinned a tip to the "i" itself, which still left some off screen, so this one replaces it. */
-.tooltip-popup { left: 50% !important; right: auto !important; transform: translateX(calc(-50% + var(--b6-shift, 0px))) !important; }
-.tooltip-popup::before { transform: translateX(calc(-50% - var(--b6-shift, 0px))) !important; }
-
-/* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
-   screens, in place of the small gray pencil character. Tour stop 4 shows the same look. */
-.b6-pen {
-  display: inline-block; width: 12px; height: 12px; flex: none; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.pencil-btn {
-  display: inline-flex !important; align-items: center; gap: 5px; height: 26px; padding: 0 10px !important;
-  border: none !important; border-radius: 999px !important; background: var(--b6-pale) !important; color: var(--b6-blue) !important;
-  font: 700 13px/1 var(--b6-body) !important; white-space: nowrap; box-sizing: border-box;
-}
-.pencil-btn .b6-edit { text-decoration: underline; text-underline-offset: 2.5px; }
-.pencil-btn:hover, .pencil-btn.active { color: var(--b6-ink) !important; }
-.pencil-btn:focus-visible { outline: 3px solid var(--b6-bright); outline-offset: 2px; }
-/* The smallest phones (320 wide): the pill keeps only the pencil, so "Purchase price", its "i" and a seven-digit
-   price still fit on one line. "Edit" stays readable to screen readers. */
-@media (max-width: 359px) {
-  .pencil-btn { padding: 0 6px !important; height: 24px; }
-  .pencil-btn .b6-edit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-
-/* Sliders: light track, blue fill, white handle with a blue ring (same size to grab as before) */
-input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--b6-bright) calc(14px + (100% - 28px) * var(--fill, 0)), var(--b6-track) calc(14px + (100% - 28px) * var(--fill, 0)));
-}
-input[type="range"]::-webkit-slider-thumb { background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); }
-input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(var(--b6-bright-rgb), 0.35); }
-input[type="range"]::-moz-range-track { background: var(--b6-track); }
-input[type="range"]::-moz-range-progress { background: var(--b6-bright); }
-input[type="range"]::-moz-range-thumb { background: var(--b6-panel); border: 4px solid var(--b6-bright); box-shadow: 0 2px 6px rgba(var(--b6-ink-rgb), 0.25); }
-
-/* Type-your-own-number boxes use the full width of their row */
-.override-input-wrap .prefix-wrap input { width: 100%; box-sizing: border-box; }
+/* ── 3. PIECES BOTH SCREENS SHARE ──
+   Moved into the base styles above on Dec 17, 2026 (step 2, section 2): type, the floating "?", the "i" buttons,
+   tip boxes, the Edit buttons, sliders and the type-your-own-number boxes. What is left here is the DTI bar,
+   which the page's code still paints over; it moves when that code is cleaned up. */
 
 /* THE DTI BAR, client and lender: three zones (good / heads up / over) and a marker where the borrower is.
    The marker sits at the same spot the old colored fill ended. The b6-boot script copies the two limit positions
@@ -1757,16 +1737,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
 </div>
 
 <!-- Help button (the floating ?) — client view only; it starts the tour -->
-<button id="help-btn" title="How to use this calculator" style="
-  display:none;
-  position:fixed; bottom:72px; right:16px;
-  width:44px; height:44px; border-radius:50%;
-  background:var(--teal); color:#fff;
-  border:none; cursor:pointer; font-size:20px; font-weight:800;
-  display:flex; align-items:center; justify-content:center;
-  box-shadow:0 4px 16px rgba(0,0,0,0.25); z-index:900;
-  transition:background 0.15s, transform 0.15s;
-">?</button>
+<button id="help-btn" title="How to use this calculator">?</button>
 
 <div id="setup-page-header">
   <!-- HEADER BANNER — scrolls normally -->
@@ -2888,7 +2859,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
               <div style="font-size:13px;font-weight:700;color:#92400e;">⚠️ This may be new construction</div>
               <span class="tip-anchor" style="flex-shrink:0;margin-top:1px;">
-                <button class="info-btn" data-tip="ctip-new-const" style="background:rgba(146,64,14,0.12);color:#92400e;border-color:rgba(146,64,14,0.3);">i</button>
+                <button class="info-btn" data-tip="ctip-new-const">i</button>
                 <div class="tooltip-popup" id="ctip-new-const" style="width:min(300px,calc(100vw - 32px));">
                   <button class="tooltip-close" data-close="ctip-new-const">&times;</button><strong>Why this matters</strong><br><br>On a newly built home, the county often has only taxed the land so far. Once the house itself is added, the tax bill can jump.<br><br><div class="tooltip-example">Example: a $450k new build might show $1,200 a year today and $6,000 or more once the home is counted.</div></div>
               </span>
@@ -2901,7 +2872,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
               <div style="font-size:12px;font-weight:800;color:#15803d;">✅ Homestead exemption appears to be on record</div>
               <span class="tip-anchor" style="flex-shrink:0;margin-top:1px;">
-                <button class="info-btn" data-tip="ctip-homestead-api" style="background:rgba(21,128,61,0.1);color:#15803d;border-color:rgba(21,128,61,0.3);">i</button>
+                <button class="info-btn" data-tip="ctip-homestead-api">i</button>
                 <div class="tooltip-popup" id="ctip-homestead-api" style="width:min(300px,calc(100vw - 32px));">
                   <button class="tooltip-close" data-close="ctip-homestead-api">&times;</button><strong>What this means for you</strong><br><br>The current owner gets Florida’s homestead exemption, and their taxable value has been capped for years. That cap ends when the home sells. The county resets the value the January after you buy, so your bill from your second year on is often much higher than what the owner pays today.<br><br><div class="tooltip-example">Example: an owner paying $3,800 a year could mean $6,200 or more for the next buyer.</div></div>
               </span>
@@ -3046,7 +3017,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.4.0',
+  version: '9.5.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -4276,23 +4247,6 @@ function closeAllTooltips() {
     p.style.left=''; p.style.right=''; p.style.transform='';
   });
 }
-function clampTooltip(popup) {
-  /* Reset first so we can measure natural position */
-  popup.style.left=''; popup.style.right=''; popup.style.transform='';
-  var rect = popup.getBoundingClientRect();
-  var vw = window.innerWidth;
-  var margin = 12;
-  if (rect.right > vw - margin) {
-    /* Overflows right — pin to right edge */
-    popup.style.left = 'auto';
-    popup.style.right = '0';
-    popup.style.transform = 'none';
-  } else if (rect.left < margin) {
-    /* Overflows left — pin to left edge */
-    popup.style.left = '0';
-    popup.style.transform = 'none';
-  }
-}
 document.querySelectorAll('.info-btn').forEach(function(btn){
   btn.addEventListener('click',function(e){
     e.stopPropagation();
@@ -4302,7 +4256,6 @@ document.querySelectorAll('.info-btn').forEach(function(btn){
     closeAllTooltips();
     if(!open){
       popup.classList.add('visible');
-      requestAnimationFrame(function(){ clampTooltip(popup); });
     }
   });
 });
