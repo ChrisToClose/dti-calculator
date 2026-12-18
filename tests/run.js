@@ -45,11 +45,12 @@
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
-     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.5): 263 -> 215 -> 188 -> 161, 66 -> 46 -> 36 -> 26
+     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.6): 263 -> 215 -> 188 -> 161 -> 25, 66 -> 46 -> 36 -> 26 -> 7
      DC. The DTI card has one rule per piece, a part at a time (v9.5.4: the frame and the two DTI numbers): nothing typed in,
          the old navy pinned bar's rules for them are gone, !important only on the pinned frame (commented).
          v9.5.5 adds the bar, its two hidden ticks, the message and the payment box: nothing typed in, one rule each
-         (rules shared with the lender screen aside), one !important (the pinned payment label, commented)
+         (rules shared with the lender screen aside), one !important (the pinned payment label, commented).
+         v9.5.6 adds the payment tiles: no typed-in style except the two notes the code shows by clearing it, no !important
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1722,15 +1723,16 @@ async function readScreen(page, pattern) {
     const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('id="client-sliders-section"', a);
     const n = a < 0 || b < 0 ? -1 : [...src.slice(a, b).matchAll(/ style="([^"]*)"/g)].reduce((t, m) => t + m[1].split(';').filter((d) => d.trim()).length, 0);
     if (n < 0) failures.push('DT. The client DTI section was not found');
-    else if (n > 161) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 161 after DTI card part 2 (v9.5.5) and may only go down`);
+    else if (n > 25) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 25 after DTI card part 3 (v9.5.6) and may only go down`);
     /* part 2 (v9.5.3): its B6 rules' !important, 66 -> 46 (20 flags that beat nothing, in any of 20 states, are gone).
        part 3 (v9.5.4): 46 -> 36. Comments are left out of the count from here on (a kept !important now has a comment
        that names what it beats); the block had no such comment before, so the earlier numbers stand.
-       DTI card part 2 (v9.5.5, Dec 18, 2026): 188 -> 161 typed-in settings, 36 -> 26 !important. */
+       DTI card part 2 (v9.5.5, Dec 18, 2026): 188 -> 161 typed-in settings, 36 -> 26 !important.
+       DTI card part 3, the tiles (v9.5.6, Dec 18, 2026): 161 -> 25 typed-in settings, 26 -> 7 !important. */
     const ra = src.indexOf('── The DTI section, pinned or not'), rb = src.indexOf('── Everything below: each control is its own card', ra);
     const imp = ra < 0 || rb < 0 ? -1 : (src.slice(ra - 3, rb).replace(/\/\*[\s\S]*?\*\//g, '').match(/!important/g) || []).length;
     if (imp < 0) failures.push('DT. The B6 rules for the client DTI section were not found');
-    else if (imp > 26) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 26 after DTI card part 2 (v9.5.5), may only go down`);
+    else if (imp > 7) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 7 after DTI card part 3 (v9.5.6), may only go down`);
   }
 
   /* DC. The DTI card has one rule per piece, a part at a time (Chris, Dec 17, 2026: "4 publishes (Recommended)",
@@ -1792,7 +1794,7 @@ async function readScreen(page, pattern) {
     const P2 = /^#client-(thermo-track|thermo-fill|warn-tick|max-tick|status-badge|housing-total-row|housing-label|housing-total)$/;
     const p2rules = all.filter((r) => own(r) && list(r.sel).some((one) => P2.test(subject(one))));
     const p2imp = p2rules.reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
-    if (p2imp > 1) p2.push(p2imp + ' !important on the bar, message and payment box (expected 1: the pinned payment label)');
+    if (p2imp > 0) p2.push(p2imp + ' !important on the bar, message and payment box (expected none since part 3, v9.5.6)');
     for (const pc of ['#client-thermo-track', '#client-thermo-fill', '#client-warn-tick', '#client-max-tick', '#client-status-badge',
       '#client-housing-total-row', '#client-housing-total', '#client-thermo-section.is-sticky #client-housing-label']) {
       const n = top.filter((r) => own(r) && list(r.sel).includes(pc)).length;
@@ -1800,6 +1802,31 @@ async function readScreen(page, pattern) {
     }
     if (all.some((r) => list(r.sel).some((one) => /\.is-sticky #client-housing-(total|total-row)$/.test(one)))) p2.push('a pinned-only rule for the payment total or its box is back (the old white-on-navy total or the old pinned padding)');
     if (p2.length) failures.push('DC. The DTI bar, message and payment box should have one rule each (part 2) — ' + p2.join(' | '));
+
+    /* Part 3 of 4 (v9.5.6, Chris, Dec 18, 2026: "Yes, build part 3 (Recommended)"): the payment tiles. Their 138 typed-in
+       settings (the small pinned look) are rules now, and the 24 !important that beat them in the big card, the screen-size
+       blocks and the pinned payment label are gone. Two typed-in "display:none" stay, on the rental line and the FHA/USDA
+       note: the page's code shows them by clearing that style (C3). Two color rules that never showed (a red shortfall,
+       a green "No MI") were removed so the look stays the same; whether to bring them back is Chris's call. */
+    const p3 = [];
+    const ga = src.indexOf('<div id="client-compact-grid"'), gb = src.indexOf('<!-- Status -->', ga);
+    if (ga < 0 || gb < 0) p3.push('the tiles were not found in the page');
+    else {
+      for (const m of src.slice(ga, gb).matchAll(/<([a-z]+)([^<>]*?)\sstyle="([^"]*)"/g)) {
+        const id = (m[2].match(/id="([^"]+)"/) || [])[1] || m[1];
+        if (!(/^(cbr-rental-detail-row|cbr-ufmip-note)$/.test(id) && /^display:\s*none;?$/.test(m[3].trim()))) p3.push(id + ' has a typed-in style (' + m[3] + ')');
+      }
+    }
+    const P3 = (one) => /client-compact-grid|b6-tile|#cbr-|#client-housing-label/.test(one) && !/^\.cbr-row/.test(one);
+    const p3rules = all.filter((r) => list(r.sel).some(P3));
+    const p3imp = p3rules.reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (p3imp) p3.push(p3imp + ' !important on the tiles (expected none)');
+    for (const pc of ['#client-thermo-section #client-compact-grid', '#client-thermo-section .b6-tile', '#client-thermo-section .b6-tile > span:first-child',
+      '#client-thermo-section .b6-tile > span:last-child', '#cbr-shortfall-row', '#cbr-no-pmi-row', '#cbr-pmi-badge']) {
+      const n = top.filter((r) => list(r.sel).includes(pc)).length;
+      if (n !== 1) p3.push(`${pc}: ${n} top-level rules (expected 1)`);
+    }
+    if (p3.length) failures.push('DC. The payment tiles should have one rule per piece and no !important (part 3) — ' + p3.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
