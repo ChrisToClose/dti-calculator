@@ -45,7 +45,9 @@
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
-     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2, v9.5.3): 263 -> 215, 66 -> 46
+     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.4): 263 -> 215 -> 188, 66 -> 46 -> 36
+     DC. The DTI card has one rule per piece, a part at a time (v9.5.4: the frame and the two DTI numbers): nothing typed in,
+         the old navy pinned bar's rules for them are gone, !important only on the pinned frame (commented)
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1718,12 +1720,59 @@ async function readScreen(page, pattern) {
     const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('id="client-sliders-section"', a);
     const n = a < 0 || b < 0 ? -1 : [...src.slice(a, b).matchAll(/ style="([^"]*)"/g)].reduce((t, m) => t + m[1].split(';').filter((d) => d.trim()).length, 0);
     if (n < 0) failures.push('DT. The client DTI section was not found');
-    else if (n > 215) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 215 after the Dec 17 clean-up and may only go down`);
-    /* part 2 (v9.5.3): its B6 rules' !important, 66 -> 46 (20 flags that beat nothing, in any of 20 states, are gone) */
+    else if (n > 188) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 188 after part 3 of the Dec 17 clean-up (v9.5.4) and may only go down`);
+    /* part 2 (v9.5.3): its B6 rules' !important, 66 -> 46 (20 flags that beat nothing, in any of 20 states, are gone).
+       part 3 (v9.5.4): 46 -> 36. Comments are left out of the count from here on (a kept !important now has a comment
+       that names what it beats); the block had no such comment before, so the earlier numbers stand. */
     const ra = src.indexOf('── The DTI section, pinned or not'), rb = src.indexOf('── Everything below: each control is its own card', ra);
-    const imp = ra < 0 || rb < 0 ? -1 : (src.slice(ra, rb).match(/!important/g) || []).length;
+    const imp = ra < 0 || rb < 0 ? -1 : (src.slice(ra - 3, rb).replace(/\/\*[\s\S]*?\*\//g, '').match(/!important/g) || []).length;
     if (imp < 0) failures.push('DT. The B6 rules for the client DTI section were not found');
-    else if (imp > 46) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 46 after the Dec 17 clean-up, may only go down`);
+    else if (imp > 36) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 36 after part 3 of the Dec 17 clean-up (v9.5.4), may only go down`);
+  }
+
+  /* DC. The DTI card has one rule per piece, a part at a time (Chris, Dec 17, 2026: "4 publishes (Recommended)",
+     "Yes, build part 1"; step 2 section 3b part 3). v9.5.4 is the frame and the two DTI numbers. Their small look (the
+     bar pinned to the top of a phone) was typed into the page, the old navy pinned bar was still in the base styles,
+     and the B6 rules beat both with !important (30 on these pieces). Now none of these pieces has a typed-in style,
+     each has one rule for its small look, the navy bar's rules for them are gone, and 8 !important are left, all on
+     the frame and all commented: 7 on the pinned frame (they hold for the instant a wide screen is pinned, which
+     tools/check-states-same.js measures in its two "pin-instant" states) and the wide-screen column. The DTI numbers
+     have none. The later parts (bar, message, payment box, tiles, "based on" strip) add their pieces here. */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('<!-- Bar -->', a);
+    if (a < 0 || b < 0) problems.push('the frame and the DTI numbers were not found in the page');
+    else { const typed = (src.slice(a, b).match(/ style="/g) || []).length; if (typed) problems.push(typed + ' piece(s) with typed-in styles'); }
+    const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const all = [], top = [];   // every rule, and the top-level ones (not inside @media)
+    const walk = (text, inside) => { let k = 0;
+      while (k < text.length) { const open = text.indexOf('{', k); if (open < 0) break;
+        const sel = text.slice(k, open).trim().replace(/\s+/g, ' ');
+        let depth = 1, j = open + 1; while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+        const body = text.slice(open + 1, j - 1);
+        if (sel.startsWith('@media') || sel.startsWith('@supports')) walk(body, true);
+        else if (!sel.startsWith('@')) { all.push({ sel, body }); if (!inside) top.push({ sel, body }); }
+        k = j; } };
+    walk(css, false);
+    const list = (sel) => sel.split(/,(?![^(]*\))/).map((x) => x.trim());
+    const subject = (one) => one.split(/\s*[>+~]\s*|\s+/).pop();
+    const isPiece = (one) => (/client-thermo-section/.test(one) && /^(#client-thermo-section(\.is-sticky|:not\(\.is-sticky\))?|\.b6-dti|\.b6-dti-(row|front|back|divider)|\.dti-label-text|#client-(front|back)-dti)$/.test(subject(one)))
+      || /^#client-(front|back)-dti$/.test(one);
+    const mine = all.filter((r) => list(r.sel).some(isPiece));
+    if (!mine.length) problems.push('no rules found for the frame and the DTI numbers');
+    const imp = mine.reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (imp > 8) problems.push(imp + ' !important on the frame and the DTI numbers (expected 8: seven on the pinned frame, one for the wide-screen column)');
+    const numbers = mine.filter((r) => list(r.sel).some((one) => isPiece(one) && !/^#client-thermo-section/.test(subject(one))));
+    const impNumbers = numbers.reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (impNumbers) problems.push(impNumbers + ' !important on the two DTI numbers (expected none)');
+    if (mine.some((r) => /#1B3A6B|var\(--yellow\)|rgba\(255,\s*255,\s*255/i.test(r.body) || /:\s*#fff\s*(!important)?\s*(;|$)/i.test(r.body))) problems.push('the old navy pinned bar (navy, gold or white-on-navy) is back in these rules');
+    for (const pc of ['#client-thermo-section', '#client-thermo-section.is-sticky', '#client-thermo-section > .b6-dti', '#client-thermo-section .b6-dti-row',
+      '#client-thermo-section .b6-dti-front', '#client-thermo-section .b6-dti-back', '#client-thermo-section .b6-dti-divider', '#client-thermo-section .dti-label-text', '#client-front-dti', '#client-back-dti']) {
+      const n = top.filter((r) => list(r.sel).includes(pc)).length;
+      if (n !== 1) problems.push(`${pc}: ${n} top-level rules (expected 1)`);
+    }
+    if (problems.length) failures.push('DC. The DTI card should have one rule per piece (frame and DTI numbers) — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
