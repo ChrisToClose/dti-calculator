@@ -45,9 +45,11 @@
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
-     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.4): 263 -> 215 -> 188, 66 -> 46 -> 36
+     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.5): 263 -> 215 -> 188 -> 161, 66 -> 46 -> 36 -> 26
      DC. The DTI card has one rule per piece, a part at a time (v9.5.4: the frame and the two DTI numbers): nothing typed in,
-         the old navy pinned bar's rules for them are gone, !important only on the pinned frame (commented)
+         the old navy pinned bar's rules for them are gone, !important only on the pinned frame (commented).
+         v9.5.5 adds the bar, its two hidden ticks, the message and the payment box: nothing typed in, one rule each
+         (rules shared with the lender screen aside), one !important (the pinned payment label, commented)
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1720,14 +1722,15 @@ async function readScreen(page, pattern) {
     const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('id="client-sliders-section"', a);
     const n = a < 0 || b < 0 ? -1 : [...src.slice(a, b).matchAll(/ style="([^"]*)"/g)].reduce((t, m) => t + m[1].split(';').filter((d) => d.trim()).length, 0);
     if (n < 0) failures.push('DT. The client DTI section was not found');
-    else if (n > 188) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 188 after part 3 of the Dec 17 clean-up (v9.5.4) and may only go down`);
+    else if (n > 161) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 161 after DTI card part 2 (v9.5.5) and may only go down`);
     /* part 2 (v9.5.3): its B6 rules' !important, 66 -> 46 (20 flags that beat nothing, in any of 20 states, are gone).
        part 3 (v9.5.4): 46 -> 36. Comments are left out of the count from here on (a kept !important now has a comment
-       that names what it beats); the block had no such comment before, so the earlier numbers stand. */
+       that names what it beats); the block had no such comment before, so the earlier numbers stand.
+       DTI card part 2 (v9.5.5, Dec 18, 2026): 188 -> 161 typed-in settings, 36 -> 26 !important. */
     const ra = src.indexOf('── The DTI section, pinned or not'), rb = src.indexOf('── Everything below: each control is its own card', ra);
     const imp = ra < 0 || rb < 0 ? -1 : (src.slice(ra - 3, rb).replace(/\/\*[\s\S]*?\*\//g, '').match(/!important/g) || []).length;
     if (imp < 0) failures.push('DT. The B6 rules for the client DTI section were not found');
-    else if (imp > 36) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 36 after part 3 of the Dec 17 clean-up (v9.5.4), may only go down`);
+    else if (imp > 26) failures.push(`DT. The client DTI section's B6 rules have ${imp} !important; 26 after DTI card part 2 (v9.5.5), may only go down`);
   }
 
   /* DC. The DTI card has one rule per piece, a part at a time (Chris, Dec 17, 2026: "4 publishes (Recommended)",
@@ -1773,6 +1776,30 @@ async function readScreen(page, pattern) {
       if (n !== 1) problems.push(`${pc}: ${n} top-level rules (expected 1)`);
     }
     if (problems.length) failures.push('DC. The DTI card should have one rule per piece (frame and DTI numbers) — ' + problems.join(' | '));
+
+    /* Part 2 of 4 (v9.5.5, Chris, Dec 18, 2026: "Yes, build part 2 (Recommended)"): the bar, its two limit ticks (hidden,
+       but b6-boot reads where they sit), the message under the bar and the payment box. Their 27 typed-in settings are
+       now rules, and the !important that only beat them (and the old white-on-navy payment total) are gone: 17 on the
+       whole page. Left out: the rules shared with the lender screen under "THE DTI BAR" (they go when the page's code
+       stops painting the bar), and the one commented !important that keeps the pinned payment label dark over the
+       tiles' gray rule (it goes with the tiles, part 3). */
+    const p2 = [];
+    for (const id of ['client-thermo-track', 'client-thermo-fill', 'client-warn-tick', 'client-max-tick', 'client-status-badge', 'client-housing-total-row', 'client-housing-label', 'client-housing-total']) {
+      const tag = (src.match(new RegExp('<[a-z]+[^<>]*\\sid="' + id + '"[^<>]*>')) || [''])[0];
+      if (!tag) p2.push(id + ' not found in the page'); else if (/\sstyle="/.test(tag)) p2.push('#' + id + ' has a typed-in style');
+    }
+    const own = (r) => !/#lender-/.test(r.sel);
+    const P2 = /^#client-(thermo-track|thermo-fill|warn-tick|max-tick|status-badge|housing-total-row|housing-label|housing-total)$/;
+    const p2rules = all.filter((r) => own(r) && list(r.sel).some((one) => P2.test(subject(one))));
+    const p2imp = p2rules.reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (p2imp > 1) p2.push(p2imp + ' !important on the bar, message and payment box (expected 1: the pinned payment label)');
+    for (const pc of ['#client-thermo-track', '#client-thermo-fill', '#client-warn-tick', '#client-max-tick', '#client-status-badge',
+      '#client-housing-total-row', '#client-housing-total', '#client-thermo-section.is-sticky #client-housing-label']) {
+      const n = top.filter((r) => own(r) && list(r.sel).includes(pc)).length;
+      if (n !== 1) p2.push(`${pc}: ${n} top-level rules (expected 1)`);
+    }
+    if (all.some((r) => list(r.sel).some((one) => /\.is-sticky #client-housing-(total|total-row)$/.test(one)))) p2.push('a pinned-only rule for the payment total or its box is back (the old white-on-navy total or the old pinned padding)');
+    if (p2.length) failures.push('DC. The DTI bar, message and payment box should have one rule each (part 2) — ' + p2.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
