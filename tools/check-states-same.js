@@ -1,7 +1,8 @@
 // tools/check-states-same.js — step 2 helper (Dec 17, 2026).
 // Usage: node tools/check-states-same.js <before.html> <after.html> "<scope selector>"
 // Every computed style and box of every element in scope, plus hover on its links and buttons, before vs after,
-// at 13 screen sizes and states (320 to 1600 wide, scrolled, welcome card, tour stops).
+// at 23 screen sizes and states (320 to 1600 wide, scrolled, welcome card, tour stops, yellow, red, FHA, paid off, and the
+// instant a wide screen is pinned).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -19,6 +20,12 @@ const STATES = [
   { name: 'phone390-fha', w: 390, h: 844, q: '?client=1&lt=FHA&pp=375000&dp=3.5&inc=9500&dbt=700&rt=6.5&cn=Hillsborough&mr=18.24&ts=x&nm=Jordan&fld=1&fi=150&cdd=1&ca=1800&hoa=120' },
   { name: 'phone390-payoff', w: 390, h: 844, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
   { name: 'computer1280-payoff', w: 1280, h: 800, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
+  // The instant a wide screen is pinned (Dec 17, 2026). Wide screens never show the pinned bar, but the page's own scroll
+  // code can add "is-sticky" there and measure the section's height before the b6-boot step "no pinning" takes it off
+  // again (same task, so it is never drawn). Here the class is added and everything is read in one go, before that step runs.
+  { name: 'computer1280-pin-instant', w: 1280, h: 800, pinInstant: true }, { name: 'tablet820-pin-instant', w: 820, h: 1180, pinInstant: true },
+  // a tablet on its side with little height: the upright-tablet rules and the short-laptop rules both apply
+  { name: 'tablet900-short', w: 900, h: 700 },
 ];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;   // ONLY=name1,name2 checks some states
 (async () => {
@@ -36,12 +43,13 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;   // ONLY=na
     if (st.scroll) { await p.evaluate((y) => window.scrollTo(0, y), st.scroll); await p.waitForTimeout(500); }
     if (st.tour) { await p.evaluate(() => { const t = document.getElementById('help-btn-top'); (t && getComputedStyle(t).display !== 'none' ? t : document.getElementById('help-btn')).click(); }); await p.waitForTimeout(+(process.env.TOUR_WAIT || 400));
       for (let k = 1; k < st.tour; k++) { await p.evaluate(() => { const n = [...document.querySelectorAll('#b6-tour button')].find((b) => /next/i.test(b.textContent)); if (n) n.click(); }); await p.waitForTimeout(+(process.env.TOUR_WAIT || 400)); } }
-    const out = await p.evaluate((scope) => {
+    const out = await p.evaluate(({ scope, pin }) => {
+      if (pin) document.getElementById('client-thermo-section').classList.add('is-sticky');
       const roots = [...document.querySelectorAll(scope)]; const watch = [...new Set(roots.flatMap((r) => [r, ...r.querySelectorAll('*')]))];
       return watch.map((e, i) => { const o = []; for (const ps of [null, '::before', '::after']) { const cs = getComputedStyle(e, ps); for (let k = 0; k < cs.length; k++) o.push((ps || '') + cs[k] + '=' + cs.getPropertyValue(cs[k])); }
         const r = e.getBoundingClientRect(); o.push('rect=' + [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(','));
         return [((e.dataset && e.dataset.sx ? 'sx' + e.dataset.sx + ' ' : '') + (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'))) + '#' + i, o]; });
-    }, scope);
+    }, { scope, pin: !!st.pinInstant });
     // hover each link/button in scope
     const hov = [];
     const n = await p.locator(scope + ' a, ' + scope + ' button').count();
