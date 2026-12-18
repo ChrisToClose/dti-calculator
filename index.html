@@ -129,32 +129,14 @@ body.float-wait #help-btn { opacity: 0; transform: scale(0.8); pointer-events: n
   align-items: center; justify-content: center; font-family: inherit; line-height: 1; }
 body.float-wait #help-btn-top { display: flex; }
 #client-reset-btn { left: env(safe-area-inset-left, 0px) !important; }
-#client-thermo-section.is-sticky { padding-top: env(safe-area-inset-top, 0px); }
 
 /* UX1: skeleton placeholders while something loads */
 .skel-bar { height: 12px; border-radius: 6px; background: linear-gradient(90deg, rgba(127,140,160,0.16) 25%, rgba(127,140,160,0.30) 50%, rgba(127,140,160,0.16) 75%); background-size: 200% 100%; animation: skel-shimmer 1.2s ease-in-out infinite; }
 @keyframes skel-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel-bar { animation: none; } }
 
-/* Frozen thermometer — navy background when sticky */
-#client-thermo-section.is-sticky {
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  z-index: 800;
-  background: #1B3A6B !important;
-  border-top: 3px solid var(--yellow) !important;
-  border-bottom: 3px solid var(--yellow) !important;
-  box-shadow: 0 4px 20px rgba(27,58,107,0.3);
-}
-#client-thermo-section.is-sticky #client-front-dti,
-#client-thermo-section.is-sticky #client-back-dti {
-  color: #fff !important;
-}
-#client-thermo-section.is-sticky .dti-label-text {
-  color: rgba(255,255,255,0.65) !important;
-}
+/* The pinned DTI bar's frame and its two DTI numbers have one rule each now, under "The DTI section" in the B6 styles
+   (Dec 17, 2026). What is left here is the old pinned bar's white payment total; it goes with the payment box. */
 #client-thermo-section.is-sticky #client-housing-total {
   color: #fff !important;
 }
@@ -1247,17 +1229,34 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
    one in the bottom corner. It was a white circle on a nearly white page and Chris could not find it. */
 #help-btn-top { background: var(--b6-ink); color: #fff; border-color: var(--b6-ink); box-shadow: 0 3px 10px rgba(var(--b6-ink-rgb), 0.25); }
 
-/* ── The DTI section, pinned or not: a white panel with dark text ── */
-#client-thermo-section, #client-thermo-section.is-sticky {
+/* ── The DTI section, pinned or not: a white panel with dark text ──
+   One rule per piece, a part at a time (step 2, section 3b part 3). Done on Dec 17, 2026: the frame and the two DTI
+   numbers. Each piece has its small look first, the way it sits in the bar pinned to the top of a phone, and its big
+   look in the card shown before scrolling comes further down under "Before it is pinned" (":not(.is-sticky)"). The
+   big look's selectors are the stronger ones, so they need no !important. Until then the small look was typed into
+   the page, the old navy pinned bar was still in the base styles, and these rules beat both with !important.
+   Still to do the same way: the bar, the message, the payment box, the tiles. */
+#client-thermo-section { transition: box-shadow 0.3s; }
+/* Pinned to the top of a phone while scrolling: a white panel across the screen.
+   !important, all seven: wide screens never show the pinned bar, but the page's own scroll code can pin the section
+   there for an instant, and measure its height, before the b6-boot step "client wide layout: no pinning" takes the
+   pin off again. In that instant these beat the wide-screen rule "#client-thermo-section, #client-thermo-section.is-sticky"
+   further down, as they always have, so what the scroll code measures is unchanged. They go when the page itself
+   stops pinning on wide screens. */
+#client-thermo-section.is-sticky {
+  position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; z-index: 800;
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--b6-panel) !important;
-  border-top: 1.5px solid var(--border) !important;
-  border-bottom: 1.5px solid var(--border) !important;
+  border-top: 1.5px solid var(--border) !important; border-bottom: 1.5px solid var(--border) !important;
+  box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.14);
 }
-#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.14); }
-#client-thermo-section .b6-dti-divider { background: var(--border); }
-#client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
-#client-front-dti, #client-back-dti,
-#client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
+#client-thermo-section > .b6-dti { max-width: 600px; margin: 0 auto; padding: 6px 16px; }
+/* the two DTI numbers: side by side, a thin line between them */
+#client-thermo-section .b6-dti-row { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 5px; }
+#client-thermo-section .b6-dti-front, #client-thermo-section .b6-dti-back { display: flex; align-items: baseline; gap: 4px; }
+#client-thermo-section .b6-dti-divider { width: 1px; height: 20px; background: var(--border); }
+#client-thermo-section .dti-label-text { color: var(--text-muted); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+#client-front-dti, #client-back-dti { color: var(--b6-ink); font-family: var(--b6-display); font-weight: 800; }
 #client-thermo-track { height: 10px; border-radius: 5px; }
 #client-compact-grid { border-top-color: var(--border) !important; }
 #client-compact-grid > div { color: var(--text-muted) !important; }
@@ -1279,20 +1278,19 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 #client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
-#client-thermo-section:not(.is-sticky) { background: transparent !important; border: none !important; }
-#client-thermo-section:not(.is-sticky) > .b6-dti { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0 !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0; }
 #client-thermo-section:not(.is-sticky) > .b6-dti::before { content: ''; grid-row: 1 / 4; grid-column: 1; background: var(--b6-panel); border-radius: 22px; box-shadow: var(--shadow); }
 #client-thermo-section:not(.is-sticky) > .b6-dti > * { grid-column: 1; position: relative; }
 /* row 1: the two DTI numbers. Back-end is the big one. */
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row {
-  grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important;
-  gap: 12px !important; margin: 0 !important; padding: 20px 22px 0;
+  grid-row: 1; flex-direction: row-reverse; justify-content: space-between; align-items: flex-end;
+  gap: 12px; margin: 0; padding: 20px 22px 0;
 }
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-divider { display: none; }
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > div { flex-direction: column; gap: 4px; }
-#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
-#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-back { align-items: flex-start !important; }
-#client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-front { align-items: flex-end; padding-bottom: 4px; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-back { align-items: flex-start; }
+#client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; }
 #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px); line-height: 1; letter-spacing: -0.02em; }
 #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px); line-height: 1; }
 /* row 2: the bar */
@@ -1401,11 +1399,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 
   /* Left column: the numbers. They stay on screen while the right side scrolls. */
   #client-thermo-section, #client-thermo-section.is-sticky {
-    grid-column: 1 !important; grid-row: 2 / span 40;
+    grid-column: 1 !important; grid-row: 2 / span 40;   /* !important: beats "#client-main > .b6-page > *" above */
     position: sticky; top: 16px; left: auto; right: auto;
     background: transparent; border: none; box-shadow: none; padding-top: 0; z-index: 5;
   }
-  #client-thermo-section > .b6-dti { max-width: none !important; padding: 0; }
+  #client-thermo-section > .b6-dti { max-width: none; }
   #client-thermo-spacer { display: none !important; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px; }
   #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px; }
@@ -1444,13 +1442,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   .client-banner-wrap > img { width: 64px; height: 64px; }
   .client-banner-wrap > .b6-title { font-size: 24px; }
   .client-banner-wrap > .b6-cta > a { padding: 0 12px; font-size: 13px; }
-  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
+  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px; }
   #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 30px !important; }
 }
 /* Short laptop screens: tighten the left column so all of it fits without scrolling */
 @media (min-width: 760px) and (max-height: 760px) {
   #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
-  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
+  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 10px; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
@@ -2539,18 +2537,18 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
     <!-- PROFILE CHIPS — moved to spacer section -->
 
     <!-- THERMOMETER — compact bar (freezes sticky on scroll) -->
-    <div id="client-thermo-section" style="transition:box-shadow 0.3s;">
-      <div class="b6-dti" style="max-width:600px;margin:0 auto;padding:6px 16px;">
+    <div id="client-thermo-section">
+      <div class="b6-dti">
         <!-- DTI row -->
-        <div class="b6-dti-row" style="display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:5px;">
-          <div class="b6-dti-front" style="display:flex;align-items:baseline;gap:4px;">
-            <div class="dti-label-text" style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">Front</div>
-            <div style="font-weight:800;" class="client-val-text" id="client-front-dti">&mdash;</div>
+        <div class="b6-dti-row">
+          <div class="b6-dti-front">
+            <div class="dti-label-text">Front</div>
+            <div class="client-val-text" id="client-front-dti">&mdash;</div>
           </div>
-          <div class="b6-dti-divider" style="width:1px;height:20px;"></div>
-          <div class="b6-dti-back" style="display:flex;align-items:baseline;gap:4px;">
-            <div class="dti-label-text" style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">Back-End DTI</div>
-            <div style="font-weight:800;" class="client-val-text" id="client-back-dti">&mdash;</div>
+          <div class="b6-dti-divider"></div>
+          <div class="b6-dti-back">
+            <div class="dti-label-text">Back-End DTI</div>
+            <div class="client-val-text" id="client-back-dti">&mdash;</div>
           </div>
         </div>
         <!-- Bar -->
@@ -3026,7 +3024,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.3',
+  version: '9.5.4',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
