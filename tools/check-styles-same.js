@@ -53,6 +53,7 @@ const prep = (h) => h.replace(/version: '[0-9.]+'/, "version: '0.0.0'");
       const pa = Object.fromEntries((a[k] || '').split(';').map((x) => x.split(/=(.*)/s)));
       const pb = Object.fromEntries((b[k] || '').split(';').map((x) => x.split(/=(.*)/s)));
       const props = [...new Set([...Object.keys(pa), ...Object.keys(pb)])].filter((n) => pa[n] !== pb[n]);
+      if (!props.length) continue;   // same values listed in another order (Chrome does that with custom properties): not a difference
       diffs++; if (diffs <= 12) console.log(`${q ? 'client' : 'lender'} ${w}: ${k}: ` + props.map((n) => `${n}: ${pa[n]} -> ${pb[n]}`).join(' | ').slice(0, 400));
     }
     console.log(`${q ? 'client' : 'lender'} ${w}px: ${keys.size} styles compared, ${diffs} different`);

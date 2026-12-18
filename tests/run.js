@@ -45,6 +45,7 @@
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
+     DT. The client DTI section's typed-in styles only go down (v9.5.2): 263 -> 215
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1706,6 +1707,18 @@ async function readScreen(page, pattern) {
       .reduce((n, m) => n + (m[2].match(/!important/g) || []).length, 0);
     if (imp > 3) problems.push(imp + ' !important in header rules (expected 3: the two-column span, the hidden corner "?" on wide screens, and hiding both "?" during the tour)');
     if (problems.length) failures.push('HD. The client header should have one rule per piece — ' + problems.join(' | '));
+  }
+
+  /* DT. The client DTI section carries no typed-in style that never shows (v9.5.2, Chris, Dec 17, 2026: "Keep going",
+     step 2 section 3b, part 1). 48 of its 263 typed-in settings (the old navy panel, gold borders, white text) were
+     painted over by B6 rules on every screen and in every state checked (20: phone to wide, pinned, tour, welcome,
+     yellow, red, FHA, paid off), so they were removed. This is a ratchet: the count may go down, never up. */
+  {
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('id="client-sliders-section"', a);
+    const n = a < 0 || b < 0 ? -1 : [...src.slice(a, b).matchAll(/ style="([^"]*)"/g)].reduce((t, m) => t + m[1].split(';').filter((d) => d.trim()).length, 0);
+    if (n < 0) failures.push('DT. The client DTI section was not found');
+    else if (n > 215) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 215 after the Dec 17 clean-up and may only go down`);
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the

@@ -15,8 +15,16 @@ const STATES0 = [
   { name: 'laptop1000', w: 1000, h: 800 }, { name: 'computer1280', w: 1280, h: 800 }, { name: 'short1280', w: 1280, h: 640 },
   { name: 'phone390-scrolled', w: 390, h: 844, scroll: 900 }, { name: 'phone390-welcome', w: 390, h: 844, welcome: true },
   { name: 'phone390-tour3', w: 390, h: 844, tour: 3 }, { name: 'computer1280-tour3', w: 1280, h: 800, tour: 3 },
+  { name: 'phone390-yellow', w: 390, h: 844, q: '?client=1&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah&pp=560000' },
+  { name: 'phone390-red', w: 390, h: 844, q: '?client=1&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah&pp=700000' },
+  { name: 'phone390-red-scrolled', w: 390, h: 844, scroll: 900, q: '?client=1&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah&pp=700000' },
+  { name: 'computer1280-red', w: 1280, h: 800, q: '?client=1&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah&pp=700000' },
+  { name: 'phone390-fha', w: 390, h: 844, q: '?client=1&lt=FHA&pp=375000&dp=3.5&inc=9500&dbt=700&rt=6.5&cn=Hillsborough&mr=18.24&ts=x&nm=Jordan&fld=1&fi=150&cdd=1&ca=1800&hoa=120' },
+  { name: 'phone390-payoff', w: 390, h: 844, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
+  { name: 'computer1280-payoff', w: 1280, h: 800, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
 ];
-const STATES = process.env.ONLY ? STATES0.filter((x) => x.name === process.env.ONLY) : STATES0;
+const STATES = process.env.ONLY ? STATES0.filter((x) => process.env.ONLY.split(',').includes(x.name)) : STATES0;   // ONLY=name1,name2 runs some states (for splitting a long run)
+if (process.env.JSON_OUT) process.on('exit', () => {});
 (async () => {
   const br = await chromium.launch();
   const verdict = new Map();   // candidate key -> { desc, changed: bool }
@@ -27,7 +35,7 @@ const STATES = process.env.ONLY ? STATES0.filter((x) => x.name === process.env.O
     await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.host === 'localhost' && u.pathname === '/') return r.fulfill({ status: 200, contentType: 'text/html', body: html });
       if (u.pathname.startsWith('/dti-calculator/fonts/')) return r.fulfill({ status: 200, body: fs.readFileSync(path.join(ROOT, u.pathname.replace('/dti-calculator/', ''))) }); return r.abort(); });
     await p.clock.setFixedTime(new Date('2026-12-17T10:00:00'));
-    await p.goto('http://localhost/' + Q); await p.waitForTimeout(1500);
+    await p.goto('http://localhost/' + (st.q || Q)); await p.waitForTimeout(1500);
     if (st.scroll) { await p.evaluate((y) => window.scrollTo(0, y), st.scroll); await p.waitForTimeout(500); }
     if (st.tour) { await p.evaluate(() => { const t = document.getElementById('help-btn-top'); (t && getComputedStyle(t).display !== 'none' ? t : document.getElementById('help-btn')).click(); }); await p.waitForTimeout(400);
       for (let k = 1; k < st.tour; k++) { await p.evaluate(() => { const n = [...document.querySelectorAll('#b6-tour button')].find((b) => /next/i.test(b.textContent)); if (n) n.click(); }); await p.waitForTimeout(400); } }
@@ -48,7 +56,7 @@ const STATES = process.env.ONLY ? STATES0.filter((x) => x.name === process.env.O
           e.setAttribute('style', decls.filter((x, j) => j !== di).join(';'));
           const ok = same();
           e.setAttribute('style', orig);
-          out.push({ key: 'inline|' + (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + '|' + ei + '|' + dcl.split(':')[0].trim() + '|' + di, desc: dcl, changed: !ok });
+          out.push({ key: 'inline|' + ((e.dataset && e.dataset.sx ? 'sx' + e.dataset.sx + ' ' : '') + (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.'))) + '|' + ei + '|' + dcl.split(':')[0].trim() + '|' + di, desc: dcl, changed: !ok });
         });
       });
       // (2) !important flags on matching rules
@@ -69,6 +77,7 @@ const STATES = process.env.ONLY ? STATES0.filter((x) => x.name === process.env.O
     console.error(`${st.name}: ${res.out.length} candidates checked`);
     await ctx.close();
   }
+  if (process.env.JSON_OUT) fs.writeFileSync(process.env.JSON_OUT, JSON.stringify([...verdict]));
   const dead = [...verdict].filter(([, v]) => !v.changed), live = [...verdict].filter(([, v]) => v.changed);
   console.log(`REMOVABLE (${dead.length}):`); for (const [k, v] of dead) console.log('  ' + k + '  [' + v.desc + '] seen in ' + v.seen + ' states');
   console.log(`NEEDED (${live.length}):`); for (const [k, v] of live) console.log('  ' + k + '  [' + v.desc + ']');
