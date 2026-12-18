@@ -1,0 +1,55 @@
+// tools/check-states-same.js — step 2 helper (Dec 17, 2026).
+// Usage: node tools/check-states-same.js <before.html> <after.html> "<scope selector>"
+// Every computed style and box of every element in scope, plus hover on its links and buttons, before vs after,
+// at 13 screen sizes and states (320 to 1600 wide, scrolled, welcome card, tour stops).
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const [fa, fb, scope] = process.argv.slice(2);
+const Q = '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&nm=Sarah';
+const STATES = [
+  { name: 'phone320', w: 320, h: 700 }, { name: 'phone390', w: 390, h: 844 }, { name: 'tablet820', w: 820, h: 1180 }, { name: 'tablet760', w: 760, h: 1000 },
+  { name: 'laptop1000', w: 1000, h: 800 }, { name: 'computer1280', w: 1280, h: 800 }, { name: 'short1280', w: 1280, h: 640 }, { name: 'wide1600', w: 1600, h: 900 },
+  { name: 'phone390-scrolled', w: 390, h: 844, scroll: 900 }, { name: 'phone390-welcome', w: 390, h: 844, welcome: true },
+  { name: 'phone390-tour3', w: 390, h: 844, tour: 3 }, { name: 'computer1280-tour3', w: 1280, h: 800, tour: 3 }, { name: 'phone390-tour1', w: 390, h: 844, tour: 1 },
+];
+(async () => {
+  const br = await chromium.launch();
+  const shot = async (file, st, hover) => {
+    const html = fs.readFileSync(path.resolve(ROOT, file), 'utf8').replace(/version: '[0-9.]+'/, "version: '0.0.0'");
+    const ctx = await br.newContext({ viewport: { width: st.w, height: st.h } });
+    if (!st.welcome) await ctx.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+    const p = await ctx.newPage();
+    await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.host === 'localhost' && u.pathname === '/') return r.fulfill({ status: 200, contentType: 'text/html', body: html });
+      if (u.pathname.startsWith('/dti-calculator/fonts/')) return r.fulfill({ status: 200, body: fs.readFileSync(path.join(ROOT, u.pathname.replace('/dti-calculator/', ''))) }); return r.abort(); });
+    await p.clock.setFixedTime(new Date('2026-12-17T10:00:00'));
+    await p.goto('http://localhost/' + Q); await p.waitForTimeout(1500);
+    await p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation-play-state: paused !important; }' });
+    if (st.scroll) { await p.evaluate((y) => window.scrollTo(0, y), st.scroll); await p.waitForTimeout(500); }
+    if (st.tour) { await p.evaluate(() => { const t = document.getElementById('help-btn-top'); (t && getComputedStyle(t).display !== 'none' ? t : document.getElementById('help-btn')).click(); }); await p.waitForTimeout(400);
+      for (let k = 1; k < st.tour; k++) { await p.evaluate(() => { const n = [...document.querySelectorAll('#b6-tour button')].find((b) => /next/i.test(b.textContent)); if (n) n.click(); }); await p.waitForTimeout(400); } }
+    const out = await p.evaluate((scope) => {
+      const roots = [...document.querySelectorAll(scope)]; const watch = [...new Set(roots.flatMap((r) => [r, ...r.querySelectorAll('*')]))];
+      return watch.map((e, i) => { const o = []; for (const ps of [null, '::before', '::after']) { const cs = getComputedStyle(e, ps); for (let k = 0; k < cs.length; k++) o.push((ps || '') + cs[k] + '=' + cs.getPropertyValue(cs[k])); }
+        const r = e.getBoundingClientRect(); o.push('rect=' + [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(','));
+        return [(e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + '#' + i, o]; });
+    }, scope);
+    // hover each link/button in scope
+    const hov = [];
+    const n = await p.locator(scope + ' a, ' + scope + ' button').count();
+    for (let k = 0; k < n; k++) { const loc = p.locator(scope + ' a, ' + scope + ' button').nth(k); if (!(await loc.isVisible())) continue; await loc.hover({ force: true }); await p.waitForTimeout(30);
+      hov.push(await loc.evaluate((e) => { const cs = getComputedStyle(e); return ['background-color','color','border-top-color','box-shadow','text-decoration-line','opacity','transform'].map((n) => n + '=' + cs.getPropertyValue(n)).join(';'); })); }
+    await ctx.close(); return { out, hov };
+  };
+  let bad = 0;
+  for (const st of STATES) {
+    const [A, B] = [await shot(fa, st), await shot(fb, st)];
+    let d = 0;
+    if (A.out.length !== B.out.length) { console.log(st.name + ': different number of elements', A.out.length, B.out.length); bad++; continue; }
+    A.out.forEach(([k, a], i) => { const b = B.out[i][1]; const diff = a.filter((x, j) => x !== b[j]); if (diff.length) { d++; if (d <= 6) console.log(`${st.name}: ${k}: ` + diff.slice(0, 4).map((x, j) => x + ' -> ' + b[a.indexOf(x)]).join(' | ').slice(0, 400)); } });
+    A.hov.forEach((h, i) => { if (h !== B.hov[i]) { d++; console.log(`${st.name}: hover ${i}: ${h} -> ${B.hov[i]}`.slice(0, 400)); } });
+    console.log(`${st.name}: ${A.out.length} elements, ${A.hov.length} hovers, ${d} different`); bad += d;
+  }
+  console.log(bad ? `DIFFERENT (${bad})` : 'SAME in every state');
+  await br.close();
+})();

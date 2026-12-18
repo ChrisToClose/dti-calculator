@@ -44,6 +44,7 @@
      FO. The old look's fonts are gone (v9.3.2): no font rules for Bebas Neue, Montserrat, Raleway; no text set in them
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
+     HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1687,6 +1688,24 @@ async function readScreen(page, pattern) {
     if ([...src.matchAll(/<button class="info-btn"[^>]*style="[^"]*(background|color)/g)].length) problems.push('an "i" button has its own colors');
     if (/function clampTooltip/.test(src)) problems.push('the old tip-box edge code is still there');
     if (problems.length) failures.push('SH. Shared pieces should have one rule each — ' + problems.join(' | '));
+  }
+
+  /* HD. The client header has one rule per piece (v9.5.1, Chris, Dec 17, 2026: "Keep going", step 2 section 3a).
+     It carried the old look's styles typed into the page (teal band, gold ring, white text) and the B6 rules beat
+     them with 52 !important. Now no piece of the header has a typed-in style, and only three !important are left,
+     each beating a stronger rule (the two-column layout rule, body.float-wait's corner "?", and the "?" buttons' own
+     display while the tour runs). */
+  {
+    const problems = [];
+    const src = fs.readFileSync(path.resolve(ROOT, PAGE_FILE), 'utf8');
+    const a = src.indexOf('<div class="client-banner-wrap"'), b = src.indexOf('<!-- PROFILE CHIPS', a);
+    if (a < 0 || b < 0) problems.push('header not found');
+    else { const typed = (src.slice(a, b).match(/ style="/g) || []).length; if (typed) problems.push(typed + ' piece(s) with typed-in styles'); }
+    const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const imp = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /client-banner-wrap|#help-btn-top|#client-(tel|email|apply)-link/.test(m[1]))
+      .reduce((n, m) => n + (m[2].match(/!important/g) || []).length, 0);
+    if (imp > 3) problems.push(imp + ' !important in header rules (expected 3: the two-column span, the hidden corner "?" on wide screens, and hiding both "?" during the tour)');
+    if (problems.length) failures.push('HD. The client header should have one rule per piece — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
