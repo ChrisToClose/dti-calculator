@@ -1253,27 +1253,27 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   border-top: 1.5px solid var(--border) !important;
   border-bottom: 1.5px solid var(--border) !important;
 }
-#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.14) !important; }
-#client-thermo-section .b6-dti-divider { background: var(--border) !important; }
+#client-thermo-section.is-sticky { box-shadow: 0 6px 20px rgba(var(--b6-ink-rgb), 0.14); }
+#client-thermo-section .b6-dti-divider { background: var(--border); }
 #client-thermo-section .dti-label-text, #client-thermo-section.is-sticky .dti-label-text { color: var(--text-muted) !important; }
 #client-front-dti, #client-back-dti,
 #client-thermo-section.is-sticky #client-front-dti, #client-thermo-section.is-sticky #client-back-dti { color: var(--b6-ink) !important; font-family: var(--b6-display); }
-#client-thermo-track { height: 10px !important; border-radius: 5px !important; }
+#client-thermo-track { height: 10px; border-radius: 5px; }
 #client-compact-grid { border-top-color: var(--border) !important; }
 #client-compact-grid > div { color: var(--text-muted) !important; }
 #client-compact-grid > div > span:last-child:not(:first-child) { color: var(--b6-ink) !important; }
 #client-compact-grid > div > span:first-child { color: var(--text-muted) !important; }
-#cbr-shortfall-row > span { color: var(--b6-over-text) !important; }
-#cbr-rental-detail-row, #cbr-ufmip-note, #cbr-no-pmi-row { color: var(--text-muted) !important; }
-#cbr-no-pmi-row > span { color: var(--b6-good-text) !important; }   /* "No mortgage insurance" stays green */
+#cbr-shortfall-row > span { color: var(--b6-over-text); }
+#cbr-rental-detail-row, #cbr-ufmip-note, #cbr-no-pmi-row { color: var(--text-muted); }
+#cbr-no-pmi-row > span { color: var(--b6-good-text); }   /* "No mortgage insurance" stays green */
 /* The total: the light blue payment box */
 #client-housing-total-row {
-  background: var(--b6-sky) !important; color: var(--b6-ink) !important;
-  border-top: none !important; border-radius: 10px; margin-top: 6px !important; padding: 7px 12px !important; align-items: center !important;
+  background: var(--b6-sky); color: var(--b6-ink);
+  border-top: none; border-radius: 10px; margin-top: 6px; padding: 7px 12px; align-items: center;
 }
 #client-housing-label, #client-housing-total,
 #client-thermo-section.is-sticky #client-housing-label, #client-thermo-section.is-sticky #client-housing-total { color: var(--b6-ink) !important; }
-#client-housing-total { font-family: var(--b6-display); font-size: 18px !important; }
+#client-housing-total { font-family: var(--b6-display); font-size: 18px; }
 /* Pinned to the top while scrolling: the same information, small. (The status message keeps its
    green / yellow / red there: the old white-on-navy rule for it is gone.) */
 #client-thermo-section.is-sticky #client-housing-total-row { padding: 6px 12px !important; }
@@ -1288,13 +1288,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   grid-row: 1; flex-direction: row-reverse; justify-content: space-between !important; align-items: flex-end !important;
   gap: 12px !important; margin: 0 !important; padding: 20px 22px 0;
 }
-#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-divider { display: none !important; }
-#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > div { flex-direction: column; gap: 4px !important; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-divider { display: none; }
+#client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > div { flex-direction: column; gap: 4px; }
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-front { align-items: flex-end !important; padding-bottom: 4px; }
 #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row > .b6-dti-back { align-items: flex-start !important; }
 #client-thermo-section:not(.is-sticky) .dti-label-text { font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0.12em !important; }
-#client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px) !important; line-height: 1; letter-spacing: -0.02em; }
-#client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px) !important; line-height: 1; }
+#client-thermo-section:not(.is-sticky) #client-back-dti { font-size: clamp(34px, 11.5vw, 46px); line-height: 1; letter-spacing: -0.02em; }
+#client-thermo-section:not(.is-sticky) #client-front-dti { font-size: clamp(17px, 5.4vw, 22px); line-height: 1; }
 /* row 2: the bar */
 #client-thermo-section:not(.is-sticky) #client-thermo-track { grid-row: 2; height: 14px !important; border-radius: 7px !important; margin: 18px 22px 0 !important; }
 #client-thermo-section:not(.is-sticky) #client-thermo-fill::before, #client-thermo-section:not(.is-sticky) #client-thermo-fill::after { top: -7px; bottom: -7px; width: 10px; right: -5px; border-radius: 5px; }
@@ -1322,11 +1322,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
    quote) shows nothing, so the page's own QUOTED / EST tag for PMI is not shown here. The rule for EST is the PDF's and
    the email's (b6ScreenTags), so all three always agree. Pinned bar: right after the name. Tiles: beside the amount
    (a long name like "Homeowner's Ins." has no room for it). ── */
-#cbr-pmi-badge { display: none !important; }
+#cbr-pmi-badge { display: none; }
 .b6-est { display: none; flex: none; align-self: center; font-family: var(--b6-body); font-size: 7px; font-weight: 800; letter-spacing: 0.06em;
   line-height: 1; padding: 1px 3px; border-radius: 3px; border: 1px solid var(--b6-line); background: var(--b6-panel-2); color: var(--b6-muted); }
 .b6-est.on { display: inline-block; }
-#client-compact-grid > div.b6-has-est > span:first-child { flex: 0 1 auto !important; }
+#client-compact-grid > div.b6-has-est > span:first-child { flex: 0 1 auto; }
 #client-compact-grid > div.b6-has-est > .b6-est { margin: 0 auto 0 5px; }
 #client-thermo-section:not(.is-sticky) #client-compact-grid > div.b6-has-est { position: relative; }
 #client-thermo-section:not(.is-sticky) #client-compact-grid > div > .b6-est { position: absolute; right: 14px; bottom: 17px; margin: 0; font-size: 9px; padding: 3px 5px 2px; }
@@ -1402,14 +1402,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   /* Left column: the numbers. They stay on screen while the right side scrolls. */
   #client-thermo-section, #client-thermo-section.is-sticky {
     grid-column: 1 !important; grid-row: 2 / span 40;
-    position: sticky !important; top: 16px !important; left: auto !important; right: auto !important;
-    background: transparent !important; border: none !important; box-shadow: none !important; padding-top: 0 !important; z-index: 5;
+    position: sticky; top: 16px; left: auto; right: auto;
+    background: transparent; border: none; box-shadow: none; padding-top: 0; z-index: 5;
   }
-  #client-thermo-section > .b6-dti { max-width: none !important; padding: 0 !important; }
+  #client-thermo-section > .b6-dti { max-width: none !important; padding: 0; }
   #client-thermo-spacer { display: none !important; }
-  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px !important; }
-  #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px !important; }
-  #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 38px !important; }
+  #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px; }
+  #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px; }
+  #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 38px; }
 
   /* Income and debts: one slim strip inside the DTI card, under the message. They are what the DTI number
      is built from and the client cannot change them, so they stay in view on the left.
@@ -1419,7 +1419,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
   #client-thermo-section .b6-basis { grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important; }
   #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
-  #client-thermo-section .b6-basis > #client-chips { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-start !important; gap: 2px 18px !important; }
+  #client-thermo-section .b6-basis > #client-chips { flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 18px !important; }
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
   #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); font-size: inherit; }   /* phones get bigger pills (Dec 13); here they stay one slim line */
   #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
@@ -1452,7 +1452,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   #client-thermo-section:not(.is-sticky) > .b6-dti > .b6-dti-row { padding-top: 14px; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 38px !important; }
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px !important; }
-  #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 10px !important; }
+  #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 10px; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #client-thermo-section .b6-basis { padding: 8px 0 10px !important; }
   #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px !important; font-size: 10px !important; }
@@ -3026,7 +3026,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.2',
+  version: '9.5.3',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',

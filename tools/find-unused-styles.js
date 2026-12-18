@@ -4,6 +4,8 @@
 // 10 screen sizes and states, and lists which change nothing anywhere ("REMOVABLE") and which do ("NEEDED").
 // Each verdict is for that one setting alone: two settings can each look removable while holding each other up,
 // so after removing several, ALWAYS confirm with tools/check-states-same.js (it caught exactly that once).
+// It only watches elements inside the scope: a piece that moves in and out of it by screen size (like .b6-basis) is not
+// watched where it sits outside, so also confirm with tools/check-styles-same.js (whole page) and check-look-same.js.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');

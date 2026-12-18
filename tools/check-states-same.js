@@ -20,6 +20,7 @@ const STATES = [
   { name: 'phone390-payoff', w: 390, h: 844, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
   { name: 'computer1280-payoff', w: 1280, h: 800, q: '?client=1&pp=650000&dp=10&inc=16000&dbt=2019&rt=6.5&cn=Pinellas&mr=17.43&ts=x&nm=Alex&dl=' + encodeURIComponent('Car~919~50000~1|Visa~900~12000~1|Store card~200~3000~0') },
 ];
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;   // ONLY=name1,name2 checks some states
 (async () => {
   const br = await chromium.launch();
   const shot = async (file, st, hover) => {
@@ -33,8 +34,8 @@ const STATES = [
     await p.goto('http://localhost/' + (st.q || Q)); await p.waitForTimeout(1500);
     await p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });   // no timing noise (pulses); transition and animation settings are not compared by this tool — check-styles-same.js covers them
     if (st.scroll) { await p.evaluate((y) => window.scrollTo(0, y), st.scroll); await p.waitForTimeout(500); }
-    if (st.tour) { await p.evaluate(() => { const t = document.getElementById('help-btn-top'); (t && getComputedStyle(t).display !== 'none' ? t : document.getElementById('help-btn')).click(); }); await p.waitForTimeout(400);
-      for (let k = 1; k < st.tour; k++) { await p.evaluate(() => { const n = [...document.querySelectorAll('#b6-tour button')].find((b) => /next/i.test(b.textContent)); if (n) n.click(); }); await p.waitForTimeout(400); } }
+    if (st.tour) { await p.evaluate(() => { const t = document.getElementById('help-btn-top'); (t && getComputedStyle(t).display !== 'none' ? t : document.getElementById('help-btn')).click(); }); await p.waitForTimeout(+(process.env.TOUR_WAIT || 400));
+      for (let k = 1; k < st.tour; k++) { await p.evaluate(() => { const n = [...document.querySelectorAll('#b6-tour button')].find((b) => /next/i.test(b.textContent)); if (n) n.click(); }); await p.waitForTimeout(+(process.env.TOUR_WAIT || 400)); } }
     const out = await p.evaluate((scope) => {
       const roots = [...document.querySelectorAll(scope)]; const watch = [...new Set(roots.flatMap((r) => [r, ...r.querySelectorAll('*')]))];
       return watch.map((e, i) => { const o = []; for (const ps of [null, '::before', '::after']) { const cs = getComputedStyle(e, ps); for (let k = 0; k < cs.length; k++) o.push((ps || '') + cs[k] + '=' + cs.getPropertyValue(cs[k])); }
@@ -49,7 +50,7 @@ const STATES = [
     await ctx.close(); return { out, hov };
   };
   let bad = 0;
-  for (const st of STATES) {
+  for (const st of STATES.filter((x) => !ONLY || ONLY.includes(x.name))) {
     const [A, B] = [await shot(fa, st), await shot(fb, st)];
     let d = 0;
     if (A.out.length !== B.out.length) { console.log(st.name + ': different number of elements', A.out.length, B.out.length); bad++; continue; }
