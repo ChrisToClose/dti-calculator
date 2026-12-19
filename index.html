@@ -1226,7 +1226,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
    look in the card shown before scrolling comes further down under "Before it is pinned" (":not(.is-sticky)"). The
    big look's selectors are the stronger ones, so they need no !important. Until then the small look was typed into
    the page, the old navy pinned bar was still in the base styles, and these rules beat both with !important.
-   Dec 18, 2026: the bar, the message and the payment box. Still to do the same way: the tiles. */
+   Dec 18, 2026: the bar, the message and the payment box; then the tiles; then the "based on" strip and the hidden
+   helpers, which finished the card. */
 #client-thermo-section { transition: box-shadow 0.3s; }
 /* Pinned to the top of a phone while scrolling: a white panel across the screen.
    !important, all seven: wide screens never show the pinned bar, but the page's own scroll code can pin the section
@@ -1284,6 +1285,18 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 /* Its label is gray (like every row) in the big card and dark in the pinned bar. */
 #client-thermo-section.is-sticky #client-housing-label { letter-spacing: 0.01em; color: var(--b6-ink); }
 #client-housing-total { font-family: var(--b6-display); font-size: 18px; color: var(--b6-ink); }
+/* Hidden helpers: the page's code writes into them while it runs (the warn zone's place on the bar, the payment
+   plus other debts), but they never show. */
+#client-warn-zone, #cbr-total { display: none; }
+/* The spacer right under the section holds the card's spot while it is pinned; the page's code sets its height then. */
+#client-thermo-spacer { height: 0; }
+/* The "Your scenario is based on" strip: on phones it sits under the card, straight on the page. On wide screens
+   b6-boot moves it into the card, where it is one slim line (under the wide-screen rules). The pills' own look is
+   typed onto them by the page's code (C3). */
+.b6-basis { padding: 26px 16px 22px; }
+.b6-basis-head { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; text-align: center; }
+#client-chips { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.b6-basis-note { font-size: 12px; color: var(--text-muted); text-align: center; margin-top: 10px; line-height: 1.5; }
 
 /* ── Before it is pinned: one big DTI card, the payment box, then a tile for each part of the payment ── */
 #client-thermo-section:not(.is-sticky) > .b6-dti { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 0; }
@@ -1341,7 +1354,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 #client-page button:not(.addr-suggest-item):not(.info-btn):not(.tooltip-close):not(.tip-page-btn):not(.pencil-btn),
 .client-house-btns button { border-radius: 999px !important; }
 #client-onboard-card { border-radius: 22px !important; }
-.b6-basis { border: none !important; padding: 26px 16px 22px !important; }   /* "based on" strip: straight on the page */
 #client-sliders-section { padding: 0 16px 8px !important; }
 #client-sliders-section > div { border: none !important; border-radius: 22px; margin-top: 12px; padding: 18px 20px !important; box-shadow: var(--shadow); }
 .client-house.on { margin: 0 16px; border: none !important; border-radius: 22px; box-shadow: var(--shadow); }
@@ -1412,7 +1424,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
     background: transparent; border: none; box-shadow: none; padding-top: 0; z-index: 5;
   }
   #client-thermo-section > .b6-dti { max-width: none; }
-  #client-thermo-spacer { display: none !important; }
+  #client-thermo-spacer { display: none; }
   #client-thermo-section:not(.is-sticky) #client-back-dti { font-size: 46px; }
   #client-thermo-section:not(.is-sticky) #client-front-dti { font-size: 22px; }
 
@@ -1422,9 +1434,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   #client-thermo-section:not(.is-sticky) > .b6-dti::before { grid-row: 1 / 5; }
   #client-thermo-section #client-compact-grid, #client-thermo-section:not(.is-sticky) #client-compact-grid { grid-row: 5; }   /* below the "based on" strip, pinned for an instant or not */
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin-bottom: 14px; }
-  #client-thermo-section .b6-basis { grid-row: 4; margin: 0 22px; padding: 12px 0 16px !important; border-top: 1px solid var(--border) !important; }
-  #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px !important; font-size: 11px !important; letter-spacing: 0.1em !important; text-align: left !important; }
-  #client-thermo-section .b6-basis > #client-chips { flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 18px !important; }
+  #client-thermo-section .b6-basis { grid-row: 4; margin: 0 22px; padding: 12px 0 16px; border-top: 1px solid var(--border); }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin: 0 0 5px; font-size: 11px; letter-spacing: 0.1em; text-align: left; }
+  #client-thermo-section .b6-basis > #client-chips { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 18px; }
+  /* !important, these five: they beat the pill look the page's code types onto each pill (C3) */
   #client-thermo-section .b6-basis > #client-chips > span { background: none !important; border: none !important; padding: 0 !important; font-size: 13.5px !important; border-radius: 0 !important; white-space: nowrap; }
   #client-thermo-section .b6-basis .chip-val { color: var(--b6-ink); font-size: inherit; }   /* phones get bigger pills (Dec 13); here they stay one slim line */
   #client-thermo-section .b6-basis > .b6-basis-note { display: none; }
@@ -1459,9 +1472,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
   #client-thermo-section:not(.is-sticky) #client-thermo-track { margin-top: 12px; }
   #client-thermo-section:not(.is-sticky) #client-status-badge { margin: 12px 22px 10px; }
   #client-thermo-section:not(.is-sticky) #client-compact-grid { margin-top: 10px; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  #client-thermo-section .b6-basis { padding: 8px 0 10px !important; }
-  #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px !important; font-size: 10px !important; }
-  #client-thermo-section .b6-basis > #client-chips > span { font-size: 12.5px !important; }
+  #client-thermo-section .b6-basis { padding: 8px 0 10px; }
+  #client-thermo-section .b6-basis > .b6-basis-head { margin-bottom: 2px; font-size: 10px; }
+  #client-thermo-section .b6-basis > #client-chips > span { font-size: 12.5px !important; }   /* !important: beats the pills' typed-in size (C3) */
   #client-thermo-section:not(.is-sticky) #cbr-rental-detail-row, #client-thermo-section:not(.is-sticky) #cbr-ufmip-note, #client-thermo-section:not(.is-sticky) #cbr-no-pmi-row { font-size: 11px; line-height: 1.3; }
   #client-thermo-section:not(.is-sticky) #client-housing-total-row { padding: 12px 20px; margin-bottom: 0; }
   #client-thermo-section:not(.is-sticky) #client-housing-total { font-size: 30px; }
@@ -2582,18 +2595,18 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
         </div>
         <!-- Status -->
         <div id="client-status-badge"></div>
-        <!-- Hidden IDs needed by JS for warn zone (not visible in compact bar) -->
-        <span id="client-warn-zone" style="display:none;"></span>
-        <span id="cbr-total" style="display:none;"></span>
+        <!-- Hidden helpers: the page's code writes into them, they never show -->
+        <span id="client-warn-zone"></span>
+        <span id="cbr-total"></span>
       </div>
     </div>
     <!-- SPACER — holds space when thermo section goes position:fixed -->
-    <div id="client-thermo-spacer" style="height:0;"></div>
+    <div id="client-thermo-spacer"></div>
 
     <!-- SCENARIO BASIS + CHIPS -->
-    <div class="b6-basis" style="padding:36px 16px 28px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
-      <div class="b6-basis-head" style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">Your scenario is based on:</div>
-      <div id="client-chips" style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;"></div>
+    <div class="b6-basis">
+      <div class="b6-basis-head">Your scenario is based on:</div>
+      <div id="client-chips"></div>
       <!-- PAID-OFF DEBTS (Chris, Dec 13, 2026): closed by default; the names come from the lender's link -->
       <div id="payoff" class="payoff" hidden>
         <label class="payoff-ask"><input type="checkbox" id="payoff-ask"><span>Curious how your numbers change if you pay off a debt?</span></label>
@@ -2604,7 +2617,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <p class="payoff-note">Estimate only. Talk to <span class="payoff-lo"></span> before paying anything off.</p>
         </div>
       </div>
-      <div class="b6-basis-note" style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:10px;line-height:1.5;">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
+      <div class="b6-basis-note">These numbers were calculated by Chris and are the foundation of your DTI calculation.</div>
     </div>
     <!-- LENDER-ADDR: the home this scenario is for — from Chris's link, or from the client's own tax lookup.
          Change opens the tax lookup; Remove goes back to no address and the estimated tax. The price never moves. -->
@@ -3032,7 +3045,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.6',
+  version: '9.5.7',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
