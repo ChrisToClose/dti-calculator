@@ -45,12 +45,14 @@
      CL. One color list (v9.4.0): every color name is set once, in FONTS + BRAND SETTINGS
      SH. Shared pieces have one rule each (v9.5.0): ?, i buttons, tip boxes, Edit buttons, sliders; no !important
      HD. The client header has one rule per piece (v9.5.1): no typed-in styles, !important only where a stronger rule needs beating
-     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.6): 263 -> 215 -> 188 -> 161 -> 25, 66 -> 46 -> 36 -> 26 -> 7
+     DT. The client DTI section's typed-in styles and !important only go down (v9.5.2 to v9.5.7): 263 -> 215 -> 188 -> 161 -> 25 -> 2, 66 -> 46 -> 36 -> 26 -> 7
      DC. The DTI card has one rule per piece, a part at a time (v9.5.4: the frame and the two DTI numbers): nothing typed in,
          the old navy pinned bar's rules for them are gone, !important only on the pinned frame (commented).
          v9.5.5 adds the bar, its two hidden ticks, the message and the payment box: nothing typed in, one rule each
          (rules shared with the lender screen aside), one !important (the pinned payment label, commented).
          v9.5.6 adds the payment tiles: no typed-in style except the two notes the code shows by clearing it, no !important
+         v9.5.7 adds the "based on" strip, the spacer and the hidden helpers: nothing typed in, one rule each, !important
+         only on the pills (they beat the pill look the page's code types in, commented)
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1723,12 +1725,14 @@ async function readScreen(page, pattern) {
     const a = src.indexOf('<div id="client-thermo-section"'), b = src.indexOf('id="client-sliders-section"', a);
     const n = a < 0 || b < 0 ? -1 : [...src.slice(a, b).matchAll(/ style="([^"]*)"/g)].reduce((t, m) => t + m[1].split(';').filter((d) => d.trim()).length, 0);
     if (n < 0) failures.push('DT. The client DTI section was not found');
-    else if (n > 25) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 25 after DTI card part 3 (v9.5.6) and may only go down`);
+    else if (n > 2) failures.push(`DT. The client DTI section has ${n} typed-in style settings; it had 2 after DTI card part 4 (v9.5.7) and may only go down`);
     /* part 2 (v9.5.3): its B6 rules' !important, 66 -> 46 (20 flags that beat nothing, in any of 20 states, are gone).
        part 3 (v9.5.4): 46 -> 36. Comments are left out of the count from here on (a kept !important now has a comment
        that names what it beats); the block had no such comment before, so the earlier numbers stand.
        DTI card part 2 (v9.5.5, Dec 18, 2026): 188 -> 161 typed-in settings, 36 -> 26 !important.
-       DTI card part 3, the tiles (v9.5.6, Dec 18, 2026): 161 -> 25 typed-in settings, 26 -> 7 !important. */
+       DTI card part 3, the tiles (v9.5.6, Dec 18, 2026): 161 -> 25 typed-in settings, 26 -> 7 !important.
+       DTI card part 4, the "based on" strip and hidden helpers (v9.5.7, Dec 18, 2026): 25 -> 2 typed-in settings (the
+       two notes the code shows by clearing their style); their flags sit in the screen-size blocks, counted by DC. */
     const ra = src.indexOf('── The DTI section, pinned or not'), rb = src.indexOf('── Everything below: each control is its own card', ra);
     const imp = ra < 0 || rb < 0 ? -1 : (src.slice(ra - 3, rb).replace(/\/\*[\s\S]*?\*\//g, '').match(/!important/g) || []).length;
     if (imp < 0) failures.push('DT. The B6 rules for the client DTI section were not found');
@@ -1827,6 +1831,31 @@ async function readScreen(page, pattern) {
       if (n !== 1) p3.push(`${pc}: ${n} top-level rules (expected 1)`);
     }
     if (p3.length) failures.push('DC. The payment tiles should have one rule per piece and no !important (part 3) — ' + p3.join(' | '));
+
+    /* Part 4 of 4 (v9.5.7, Chris, Dec 18, 2026: "Yes, build part 4 (Recommended)"): the "Your scenario is based on" strip
+       (on phones under the card; b6-boot moves it into the card on wide screens), the spacer under the section, and the
+       two hidden helpers the code writes into. Their 23 typed-in settings are rules now, and the 14 !important that only
+       beat them are gone: the strip's two on phones, eleven in the wide-screen and short-laptop blocks, the spacer's one.
+       Left: the 6 on the pills (the page's code types a pill look onto each one; C3), each block commented. */
+    const p4 = [];
+    for (const [what, re] of [['the strip', /<div class="b6-basis"[^<>]*>/], ['its heading', /<div class="b6-basis-head"[^<>]*>/],
+      ['the pill row', /<div id="client-chips"[^<>]*>/], ['its note', /<div class="b6-basis-note"[^<>]*>/], ['the spacer', /<div id="client-thermo-spacer"[^<>]*>/],
+      ['the warn zone', /<span id="client-warn-zone"[^<>]*>/], ['the hidden total', /<span id="cbr-total"[^<>]*>/]]) {
+      const tag = (src.match(re) || [''])[0];
+      if (!tag) p4.push(what + ' not found in the page'); else if (/\sstyle="/.test(tag)) p4.push(what + ' has a typed-in style');
+    }
+    const P4 = (one) => /\.b6-basis|#client-chips|#client-thermo-spacer|#client-warn-zone|#cbr-total$/.test(one);
+    const pills = (one) => /#client-chips > span$/.test(one);
+    const p4rules = all.filter((r) => list(r.sel).some(P4));
+    const p4imp = p4rules.filter((r) => !list(r.sel).every(pills)).reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (p4imp) p4.push(p4imp + ' !important on the strip, spacer or helpers (expected none; only the pills keep theirs)');
+    const pillImp = p4rules.filter((r) => list(r.sel).every(pills)).reduce((n, r) => n + (r.body.match(/!important/g) || []).length, 0);
+    if (pillImp > 6) p4.push(pillImp + ' !important on the pills (expected at most 6)');
+    for (const pc of ['.b6-basis', '.b6-basis-head', '#client-chips', '.b6-basis-note', '#client-thermo-spacer', '#client-warn-zone', '#cbr-total']) {
+      const n = top.filter((r) => list(r.sel).includes(pc)).length;
+      if (n !== 1) p4.push(`${pc}: ${n} top-level rules (expected 1)`);
+    }
+    if (p4.length) failures.push('DC. The "based on" strip, spacer and hidden helpers should have one rule each (part 4) — ' + p4.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
