@@ -1262,6 +1262,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
    Every row's words are gray; the amounts are dark. The big card turns each line into a tile further down. */
 #client-thermo-section #client-compact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; border-top: 1px solid var(--border); padding-top: 4px; }
 #client-thermo-section #client-compact-grid > div { color: var(--text-muted); }
+/* Two lines that keep their own color (Chris, Dec 18, 2026, his mock OK'd): "No MI" is green, the rental shortfall red,
+   in the pinned bar and the big card. (These selectors match the gray one's strength, which is why they name the grid.) */
+#client-thermo-section #client-compact-grid > #cbr-no-pmi-row { color: var(--b6-good-text); }
+#client-thermo-section #client-compact-grid > #cbr-shortfall-row { color: var(--b6-over-text); }
 #client-thermo-section .b6-tile { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 9.5px; padding: 1px 0; min-width: 0; }
 #client-thermo-section .b6-tile > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #cbr-pi-row > span:first-child, #cbr-flood-row > span:first-child, #cbr-hoa-row > span:first-child, #cbr-cdd-row > span:first-child { flex: 1; }   /* the rows with no EST tag */
@@ -1270,7 +1274,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 #client-thermo-section #cbr-flood-row, #client-thermo-section #cbr-hoa-row, #client-thermo-section #cbr-cdd-row { display: none; }
 /* Rental shortfall: its own line across both columns */
 #cbr-shortfall-row { grid-column: 1 / -1; display: none; justify-content: space-between; font-size: 9.5px; padding: 1px 0; }
-#cbr-shortfall { font-weight: 700; color: var(--b6-ink); }
+#cbr-shortfall { font-weight: 700; color: var(--b6-over-text); }
 /* The small notes across both columns: the rental math, the FHA/USDA upfront fee, and "No MI" */
 #cbr-rental-detail-row { grid-column: 1 / -1; font-size: 9px; padding: 0 0 1px; }
 #cbr-ufmip-note { grid-column: 1 / -1; font-size: 9px; padding: 1px 0; }
@@ -3045,7 +3049,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.7',
+  version: '9.5.8',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',

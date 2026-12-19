@@ -53,6 +53,7 @@
          v9.5.6 adds the payment tiles: no typed-in style except the two notes the code shows by clearing it, no !important
          v9.5.7 adds the "based on" strip, the spacer and the hidden helpers: nothing typed in, one rule each, !important
          only on the pills (they beat the pill look the page's code types in, commented)
+     CO. "No MI" is green and the rental shortfall red, in the big card and the pinned bar (v9.5.8)
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1856,6 +1857,36 @@ async function readScreen(page, pattern) {
       if (n !== 1) p4.push(`${pc}: ${n} top-level rules (expected 1)`);
     }
     if (p4.length) failures.push('DC. The "based on" strip, spacer and hidden helpers should have one rule each (part 4) — ' + p4.join(' | '));
+  }
+
+  /* CO. Two lines keep their own color (v9.5.8, Chris, Dec 18, 2026: "Color them (mockup first)", "Build it as shown").
+     They were meant to be green and red from the start, but the gray rule for every row always beat them. With 20% down
+     and a rental that costs more than 75% of its rent, "No MI" must be green (--b6-good-text) and the shortfall's name and
+     amount red (--b6-over-text), before scrolling and in the pinned bar. */
+  {
+    const problems = [];
+    const pg = await context.newPage(); await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.addInitScript(() => { try { localStorage.setItem('ctc_onboard_seen', new Date().toDateString()); } catch (e) {} });
+    try {
+      await pg.goto(PAGE + '?client=1&pp=400000&dp=20&inc=11000&dbt=800&rt=7&cn=Pinellas&mr=17.43&ts=x&ren=1&grn=1500&pit=2500&nm=Test');
+      await pg.waitForFunction(() => document.getElementById('client-back-dti') && document.getElementById('client-back-dti').textContent.trim() !== '—');
+      for (const pinned of [false, true]) {
+        if (pinned) { await pg.evaluate(() => window.scrollTo(0, 1100)); await pg.waitForTimeout(600); }
+        const m = await pg.evaluate(() => {
+          const want = (v) => { const d = document.createElement('div'); d.style.color = 'var(' + v + ')'; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+          const col = (sel) => { const e = document.querySelector(sel); return e && getComputedStyle(e).display !== 'none' ? getComputedStyle(e).color : 'hidden'; };
+          const sticky = document.getElementById('client-thermo-section').classList.contains('is-sticky');
+          return { sticky, good: want('--b6-good-text'), over: want('--b6-over-text'), noMI: col('#cbr-no-pmi-row > span'), name: col('#cbr-shortfall-row > span:first-child'), amt: col('#cbr-shortfall') };
+        });
+        const where = pinned ? 'pinned bar' : 'big card';
+        if (pinned && !m.sticky) problems.push('the bar did not pin');
+        if (m.noMI !== m.good) problems.push(`${where}: "No MI" is ${m.noMI}, expected green ${m.good}`);
+        if (m.name !== m.over) problems.push(`${where}: "Rental Shortfall" is ${m.name}, expected red ${m.over}`);
+        if (m.amt !== m.over) problems.push(`${where}: the shortfall amount is ${m.amt}, expected red ${m.over}`);
+      }
+    } catch (e) { problems.push(String(e.message || e)); }
+    await pg.close();
+    if (problems.length) failures.push('CO. "No MI" should be green and the rental shortfall red — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
