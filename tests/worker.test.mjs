@@ -352,6 +352,11 @@ async function post(env, path, body) {
     const back = r3.body && r3.body.id ? await post(env, '/link-get', { id: r3.body.id }) : { body: { params: {} } };
     check('tax left out (nt) is stored with the link and comes back when the link is opened', r3.status === 200 && rec3.p.nt === '1' && rec3.p.mr === undefined && rec3.p.tax === undefined && back.body.params.nt === '1', JSON.stringify(rec3.p));
   }
+  {  /* tax follows the price (Dec 20, 2026): tqp (the price a tax amount belongs to, on a link with no county) is kept */
+    const r4 = await post(env, '/link-create', { params: { pp: '500000', dp: '5', inc: '11000', dbt: '800', rt: '7', nm: 'Sam', tax: '250', tqp: '400000' }, pin: 'correct horse 42' });
+    const rec4 = r4.body && r4.body.id ? JSON.parse(env.LOOKUP_KV.m.get('link:' + r4.body.id)) : { p: {} };
+    check('the price a tax amount belongs to (tqp) is stored with the link', r4.status === 200 && rec4.p.tqp === '400000' && rec4.p.tax === '250' && rec4.p.pp === '500000', JSON.stringify(rec4.p));
+  }
   {  /* lender address (Dec 1, 2026): ad (the house's address) is kept, capped at 120 characters */
     const addr = '456 Oak Ave, St. Petersburg, FL';
     const r3 = await post(env, '/link-create', { params: Object.assign({}, P, { ad: addr }), pin: 'correct horse 42' });

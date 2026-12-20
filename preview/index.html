@@ -3064,7 +3064,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.7.0',
+  version: '9.8.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -5720,6 +5720,7 @@ function readClientLink(p) {
     homestead:     p.get('hs') !== '0',
     taxOverride:   num('tax', 'Property tax',     null, 0, BIG),
     taxOmit:       p.get('nt') === '1',   /* TAX-OMIT: the lender left property tax out of this link */
+    taxQuotePrice: num('tqp', 'Tax amount price', null, 1, BIG),   /* TAX-SCALE: the price the tax amount belongs to (no-county links) */
     insOverride:   num('ins', 'Insurance',        null, 0, BIG),
     floodActive:   p.get('fld') === '1',
     floodIns:      num('fi',  'Flood insurance',  100,  0, BIG),
@@ -5970,6 +5971,39 @@ function initClientView(p) {
     departingPitia: CP.departingPitia,
     paidOff:     CP.paidOff.slice(),   /* PAID-OFF DEBTS: which debts the client marked (their payments leave the DTI) */
   };
+  /* TAX-SCALE (Chris, Dec 20, 2026, on the question "what should happen to that tax when the borrower moves the price
+     slider?": "Scale it with the price"). Only on a screen with NO Florida county, where there is no county estimate to
+     fall back on. A tax amount then belongs to the price it was given at: the link's price for the lender's amount, or
+     the price on screen when the borrower typed one. Moving the price keeps the same percent of the price and the tag
+     turns to EST; back at that price the amount is the original and the tag is ACTUAL again. With a county, nothing
+     changes: a price move drops the typed amount for the county estimate. TB = { amt, price } or nothing. */
+  var TB;
+  function taxBaseSet(amt, price){ TB = (amt != null && isFinite(amt) && price > 0) ? { amt: amt, price: price } : null; }
+  function taxAtPrice(){ return TB ? Math.round(TB.amt * (CS.purchasePrice / TB.price) * 100) / 100 : null; }
+  function taxIsScaled(){ return !!TB && CS.taxOverride != null && CS.purchasePrice !== TB.price; }
+  function taxLenderBase(){   /* the lender's amount, when the link has one and the screen has no county */
+    if (CS.countyMillRate == null && CP.taxOverride != null) {
+      taxBaseSet(CP.taxOverride, CP.taxQuotePrice != null ? CP.taxQuotePrice : CP.purchasePrice);
+      CS.taxOverride = taxAtPrice();
+    }
+  }
+  function taxOnPriceMove(){
+    if (CS.countyMillRate == null && TB) {
+      CS.taxOverride = taxAtPrice();
+      var el = document.getElementById('client-tax-override'); if (el) el.value = '';
+      var wrap = document.getElementById('client-tax-override-wrap'); if (wrap) wrap.classList.remove('visible');
+      var pencil = document.getElementById('client-tax-pencil'); if (pencil) pencil.classList.remove('active');
+      return;
+    }
+    clientClearTaxOverride();
+  }
+  /* The sliders wait only while there is no tax number at all (a typed amount is enough; found Dec 20: they stayed
+     frozen on a link with a tax amount and no county). */
+  function paintSliderLock(){
+    document.getElementById('client-sliders-section').classList.toggle('sliders-locked',
+      !CP.taxOmit && CS.countyMillRate == null && CS.taxOverride == null);
+  }
+  taxLenderBase();
   function paidOffTotal(){ return CS.paidOff.reduce(function(a, i){ return a + CP.debtItems[i].amt; }, 0); }
   CS.otherDebts = Math.max(0, Math.round((CP.otherDebts - paidOffTotal()) * 100) / 100);
   /* "Car ($919/mo, payoff about $50,000), Visa (...)" for the saved PDF and email */
@@ -6016,9 +6050,14 @@ function initClientView(p) {
      and says so, the DTI stays hidden, the sliders work, and Save waits for a tax amount. */
   function taxLeftOut(){ return !!CP.taxOmit && CS.countyMillRate == null && CS.taxOverride == null; }
   /* The line above the ZIP / county boxes, for a link where tax was left out */
+  var askDefault;
   function paintTaxLeftOut(){
-    if (!CP.taxOmit) return;
     var ask = document.getElementById('location-ask'); if (!ask) return;
+    if (askDefault == null) askDefault = ask.textContent;
+    if (!CP.taxOmit) {   /* TAX-SCALE: with a tax amount in, the screen is not waiting for a location */
+      ask.textContent = (CS.countyMillRate == null && CS.taxOverride != null) ? 'Florida home? You can enter its ZIP or county here.' : askDefault;
+      return;
+    }
     ask.textContent = taxLeftOut()
       ? 'Property tax isn\u2019t in these numbers yet. Florida home? Enter its ZIP or county for an estimate. Any other state? Tap the pencil under Est. Property Tax below and type the monthly amount.'
       : 'Florida home? You can enter its ZIP or county here.';
@@ -6042,7 +6081,9 @@ function initClientView(p) {
     put('hoa', CS.hoa > 0, CS.hoa);
     put('cn',  !!CS.countyName, CS.countyName);
     put('mr',  CS.countyMillRate != null, CS.countyMillRate);
-    put('tax', CS.taxOverride != null, CS.taxOverride);
+    var taxFollows = !!TB && CS.countyMillRate == null && CS.taxOverride != null;   /* TAX-SCALE */
+    put('tax', CS.taxOverride != null, taxFollows ? TB.amt : CS.taxOverride);
+    put('tqp', taxFollows && TB.price !== CS.purchasePrice, taxFollows ? TB.price : '');
     put('ins', CS.insOverride != null, CS.insOverride);
     put('fld', CS.floodActive, '1');
     put('fi',  CS.floodActive && CS.floodIns !== 100, CS.floodIns);
@@ -6258,8 +6299,8 @@ function initClientView(p) {
   /* -- Location gate -- */
   if (CS.countyName && CS.countyMillRate != null) {
     showClientLocationConfirmed(CS.countyName, CS.countyMillRate);
-  } else if (!CP.taxOmit) {   /* TAX-OMIT: with tax left out there is nothing to wait for, so the sliders work */
-    document.getElementById('client-sliders-section').classList.add('sliders-locked');
+  } else {   /* TAX-OMIT / TAX-SCALE: frozen only while there is no tax number and the lender did not leave tax out */
+    paintSliderLock();
   }
 
   /* -- Tax label -- */
@@ -6274,6 +6315,8 @@ function initClientView(p) {
   function showClientLocationConfirmed(countyName, millRate) {
     CS.countyName = countyName;
     CS.countyMillRate = millRate;
+    if (taxIsScaled()) clientClearTaxOverride();   /* TAX-SCALE: a scaled guess gives way to the county estimate */
+    TB = null;
     document.getElementById('client-location-confirmed').style.display = '';
     document.getElementById('client-location-label').textContent = countyName+' County';
     document.getElementById('client-location-entry').style.display = 'none';
@@ -6425,8 +6468,8 @@ function initClientView(p) {
   document.getElementById('client-price').addEventListener('input', function(){
     CS.purchasePrice = parseInt(this.value);
     document.getElementById('client-price-val').textContent = '$'+CS.purchasePrice.toLocaleString();
-    /* Reset overrides on price change */
-    clientClearTaxOverride();
+    /* Reset overrides on price change (TAX-SCALE: with no county, a tax amount follows the price instead) */
+    taxOnPriceMove();
     clientClearPriceOverride();
     if (CS.insOverride==null) {
       var newIns = Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
@@ -6452,7 +6495,7 @@ function initClientView(p) {
       document.getElementById('client-price-val').textContent='$'+Math.round(val).toLocaleString();
       var slider=document.getElementById('client-price');
       slider.value=Math.min(Math.max(Math.round(val/5000)*5000,100000),1500000);
-      clientClearTaxOverride();
+      taxOnPriceMove();
       if(CS.insOverride==null){
         var newIns=Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
         insSlider.value=Math.min(Math.max(newIns,50),1500);
@@ -6524,7 +6567,10 @@ function initClientView(p) {
     if(this.value==='0'||this.value===0)this.value='';
   });
   document.getElementById('client-tax-override').addEventListener('input', function(){
-    CS.taxOverride = this.value===''?null:parseFloat(this.value); clientRefreshAll();
+    CS.taxOverride = this.value===''?null:parseFloat(this.value);
+    taxBaseSet(CS.taxOverride, CS.purchasePrice);   /* TAX-SCALE: a typed amount belongs to the price on screen */
+    if (CS.taxOverride == null) taxLenderBase();
+    clientRefreshAll();
   });
   document.getElementById('client-tax-override-clear').addEventListener('click', function(){
     clientClearTaxOverride(); clientRefreshAll();
@@ -6604,6 +6650,7 @@ function initClientView(p) {
 
   function clientClearTaxOverride(){
     CS.taxOverride = null;
+    TB = null; taxLenderBase();   /* TAX-SCALE: with no county, Clear goes back to the lender's amount (if the link has one) */
     var el = document.getElementById('client-tax-override');
     if(el) el.value='';
     var wrap = document.getElementById('client-tax-override-wrap');
@@ -6868,7 +6915,8 @@ function initClientView(p) {
     if(!taxEl) return;
     if (CS.taxOverride!=null){
       taxEl.textContent=fmt(CS.taxOverride)+'/mo';
-      taxBadge.textContent='ACTUAL'; taxBadge.className='tax-ins-badge badge-actual';
+      if (taxIsScaled()) { taxBadge.textContent='EST'; taxBadge.className='tax-ins-badge badge-est'; }   /* TAX-SCALE */
+      else { taxBadge.textContent='ACTUAL'; taxBadge.className='tax-ins-badge badge-actual'; }
     } else if(CS.countyMillRate!=null){
       var taxable=CS.homestead?Math.max(CS.purchasePrice-CONFIG.homesteadExemption,0):CS.purchasePrice;
       taxEl.textContent=fmt((taxable*(CS.countyMillRate/1000))/12)+'/mo';
@@ -6879,6 +6927,7 @@ function initClientView(p) {
       taxEl.textContent='\u2014'; taxBadge.textContent='Select Location'; taxBadge.className='tax-ins-badge badge-locked';
     }
     paintTaxLeftOut();
+    paintSliderLock();
     // Stamp mill rate + purchase price for the global handleTaxBillUpload to read
     var millDataEl = document.getElementById('tax-soh-mill-data');
     if (millDataEl) {

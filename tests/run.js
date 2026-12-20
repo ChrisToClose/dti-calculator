@@ -58,6 +58,8 @@
      CO. "No MI" is green and the rental shortfall red, in the big card and the pinned bar (v9.5.8)
      TO. Leave property tax out (v9.7.0): a lender switch makes a link with no tax (nt=1); the borrower sees the payment
          before property tax, no DTI, and working sliders until a tax is typed in; Save waits; links without nt=1 untouched
+     TF. A tax amount with no Florida county follows the price (v9.8.0): sliders not frozen, same percent of the price
+         tagged EST, the shared link reopens the same screen; with a county or with no tax at all nothing changes
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -2112,6 +2114,111 @@ async function readScreen(page, pattern) {
     } catch (e) { problems.push(String(e.message || e)); }
     await lp.close(); await cp.close();
     if (problems.length) failures.push('TO. Leave property tax out — ' + problems.join(' | '));
+  }
+
+  /* TF. A tax amount with no Florida county follows the price, and the sliders are not frozen (v9.8.0, Chris, Dec 20, 2026:
+     "Yes, build it next", then on the card "Scale it with the price"). Found Dec 20 with a real click on the live page: a
+     link with a typed tax amount and no county (what he sends for a home in another state) showed the payment but froze
+     every slider under "enter your ZIP or county first"; and a price move wipes a typed tax, which with no county left
+     nothing. Now, with no county: the sliders work once a tax amount is in; a price move keeps the same percent of the
+     price and tags it EST; back at its own price it is the original amount, ACTUAL; the shared link carries the original
+     amount plus its price (tqp) and reopens the same screen; a borrower-typed amount belongs to the price it was typed at;
+     Clear goes back to the lender's amount. Unchanged: with a county a price move drops the typed tax for the county
+     estimate; a link with no county and no tax still waits for a location with frozen sliders (B9). */
+  {
+    const problems = [];
+    const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    const BASE = { loanType: 'CONV', purchasePrice: 400000, downPct: 5, termYears: 30, rate: 7, income: 11000, otherDebts: 800,
+      homestead: true, ficoVal: 760, countyMillRate: null, taxOverride: 250 };
+    const R = (o) => reference({ ...BASE, ...o });
+    const at400 = R({}), at500 = R({ purchasePrice: 500000, taxOverride: 312.5 }), typed500 = R({ purchasePrice: 500000, taxOverride: 300 }),
+      typed400 = R({ taxOverride: 240 }), county500 = R({ purchasePrice: 500000, taxOverride: null, countyMillRate: 17.43 }), omit500 = R({ purchasePrice: 500000, taxOverride: 375 });
+    const pct = (r) => r.backDTI.toFixed(3) + '%';
+    const pg = await context.newPage();
+    pg.on('pageerror', (e) => problems.push('page error: ' + e.message));
+    try {
+      const Q = '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&nm=Test&ts=' + encodeURIComponent(FIXED_DATE);
+      const settle = async () => { await pg.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('client-back-dti')); await pg.waitForTimeout(250); };
+      const open = async (extra) => { await pg.goto(PAGE + Q + extra); await settle(); };
+      const read = () => pg.evaluate(() => {
+        const t = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim().replace(/\s+/g, ' ') : null; };
+        const sec = document.getElementById('client-sliders-section');
+        return { back: t('client-back-dti'), total: t('client-housing-total'), badge: t('client-status-badge'), ask: t('location-ask'),
+          tax: t('client-tax-val'), tag: t('client-tax-badge'), tile: t('cbr-tax'), locked: sec.classList.contains('sliders-locked'),
+          frozen: ['client-price', 'client-down', 'client-hoa'].filter((id) => getComputedStyle(document.getElementById(id)).pointerEvents === 'none'),
+          termFrozen: getComputedStyle(document.querySelector('.client-term-btn')).pointerEvents === 'none' };
+      });
+      const set = (id, v) => pg.evaluate(async ({ id, v }) => {
+        const el = document.getElementById(id); el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 80));
+        const m = document.getElementById('pmi-drift-modal'); if (m) m.style.display = 'none';
+      }, { id, v });
+      const clear = () => pg.evaluate(async () => { document.getElementById('client-tax-override-clear').click(); await new Promise((r) => setTimeout(r, 80)); });
+      const shareUrl = () => pg.evaluate(async () => {
+        let shared = null; navigator.share = (d) => { shared = d; return Promise.resolve(); };
+        document.getElementById('btn-share-scenario').click(); await new Promise((r) => setTimeout(r, 120));
+        return (shared || {}).url || '';
+      });
+      const want = (label, s, ref, tax, tag) => {
+        if (s.total !== money(ref.housingPayment) || s.back !== pct(ref) || s.tax !== tax || s.tag !== tag) problems.push(`${label}: want ${money(ref.housingPayment)} / ${pct(ref)} with tax ${tax} ${tag}; shows ${s.total} / ${s.back} with tax ${s.tax} ${s.tag}`);
+      };
+
+      await open('&tax=250');                       // the lender's tax amount, no county
+      const A = await read();
+      want('lender tax, no county, at his price', A, at400, '$250/mo', 'ACTUAL');
+      if (A.locked || A.frozen.length || A.termFrozen) problems.push(`with a tax amount in, no slider may be frozen (frozen: ${A.frozen.join(', ') || 'none'}, term buttons ${A.termFrozen}, locked ${A.locked})`);
+      if (/first/i.test(A.ask || '')) problems.push(`with a tax amount in, the line above the ZIP boxes must not ask for a location "first" ("${A.ask}")`);
+      await set('client-price', 500000);
+      const B = await read();
+      want('price moved to $500,000', B, at500, '$313/mo', 'EST');
+      if (B.tile !== '$313' || B.locked) problems.push(`at $500,000 the tile should read $313 and nothing should freeze (tile ${B.tile}, locked ${B.locked})`);
+      const u1 = await shareUrl(); const q1 = u1 ? new URL(u1).searchParams : new URLSearchParams();
+      if (q1.get('tax') !== '250' || q1.get('tqp') !== '400000' || q1.get('pp') !== '500000') problems.push(`the shared link should carry the original $250 and its $400,000 price (${u1})`);
+      if (u1) { await pg.goto(u1); await settle(); want('shared link reopened', await read(), at500, '$313/mo', 'EST'); }
+      await set('client-price', 400000);
+      const C = await read();
+      want('back at his price', C, at400, '$250/mo', 'ACTUAL');
+      const u2 = await shareUrl();
+      if (!u2 || new URL(u2).searchParams.has('tqp') || new URL(u2).searchParams.get('tax') !== '250') problems.push(`at his own price the shared link needs no tqp (${u2})`);
+
+      await set('client-price', 500000); await set('client-tax-override', 300);   // the borrower types an amount at $500,000
+      want('borrower typed $300 at $500,000', await read(), typed500, '$300/mo', 'ACTUAL');
+      await set('client-price', 400000);
+      want('then moved to $400,000', await read(), typed400, '$240/mo', 'EST');
+      await clear();                                // Clear: back to the lender's amount
+      want('Clear goes back to the lender\'s amount', await read(), at400, '$250/mo', 'ACTUAL');
+
+      await open('&cn=Pinellas&mr=17.43&tax=250');   // with a county nothing changes: a price move drops the typed tax
+      await set('client-price', 500000);
+      want('with a county, a price move uses the county estimate', await read(), county500, money(county500.monthlyTax) + '/mo', 'EST');
+
+      await open('&nt=1');                          // tax left out, borrower types one, then moves the price
+      await set('client-tax-override', 300); await set('client-price', 500000);
+      want('tax-left-out link: typed $300 follows the price', await read(), omit500, '$375/mo', 'EST');
+
+      await open('&tax=250');                       // picking a Florida county hands over to the county estimate
+      await set('client-price', 500000);
+      await pg.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms || 80));
+        const cs = document.getElementById('client-county-search'); cs.value = 'Pinel'; cs.dispatchEvent(new Event('input', { bubbles: true })); await wait();
+        const opt = [...document.querySelectorAll('#client-county-dropdown *')].find((e) => e.children.length === 0 && /Pinellas/.test(e.textContent));
+        if (opt) opt.click(); await wait(200);
+      });
+      want('county picked while the tax was a scaled guess', await read(), county500, money(county500.monthlyTax) + '/mo', 'EST');
+
+      await open('');                               // no county, no tax: still waits for a location, sliders frozen (B9)
+      const W = await read();
+      if (!W.locked || !W.frozen.length || W.badge !== 'Enter your location to get started' || !/first/i.test(W.ask || '')) problems.push(`a link with no county and no tax must still wait for a location (locked ${W.locked}, "${W.badge}", "${W.ask}")`);
+      await set('client-tax-override', 300);
+      const X = await read();
+      if (X.locked || X.frozen.length || X.back === '\u2014') problems.push(`typing a tax amount on that link should free the sliders and show the DTI (locked ${X.locked}, ${X.back})`);
+      await clear();
+      const Y = await read();
+      if (!Y.locked || Y.badge !== 'Enter your location to get started') problems.push(`clearing it should go back to waiting for a location (locked ${Y.locked}, "${Y.badge}")`);
+    } catch (e) { problems.push(String(e.message || e)); }
+    await pg.close();
+    if (problems.length) failures.push('TF. Tax amount with no county follows the price, sliders not frozen — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
