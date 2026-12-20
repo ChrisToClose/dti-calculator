@@ -346,6 +346,12 @@ async function post(env, path, body) {
     const rec2 = JSON.parse(env.LOOKUP_KV.m.get('link:' + r2.body.id));
     check('co-borrower name (nm2) is stored with the link, max 40 characters', r2.status === 200 && rec2.p.nm2 && rec2.p.nm2.startsWith('Mike') && rec2.p.nm2.length === 40, JSON.stringify(rec2.p.nm2));
   }
+  {  /* tax left out (Dec 20, 2026): nt=1 ("Chris left property tax out of this link") is kept, with no county or tax in the link */
+    const r3 = await post(env, '/link-create', { params: { pp: '400000', dp: '5', inc: '11000', dbt: '800', rt: '7', nm: 'Sam', nt: '1' }, pin: 'correct horse 42' });
+    const rec3 = r3.body && r3.body.id ? JSON.parse(env.LOOKUP_KV.m.get('link:' + r3.body.id)) : { p: {} };
+    const back = r3.body && r3.body.id ? await post(env, '/link-get', { id: r3.body.id }) : { body: { params: {} } };
+    check('tax left out (nt) is stored with the link and comes back when the link is opened', r3.status === 200 && rec3.p.nt === '1' && rec3.p.mr === undefined && rec3.p.tax === undefined && back.body.params.nt === '1', JSON.stringify(rec3.p));
+  }
   {  /* lender address (Dec 1, 2026): ad (the house's address) is kept, capped at 120 characters */
     const addr = '456 Oak Ave, St. Petersburg, FL';
     const r3 = await post(env, '/link-create', { params: Object.assign({}, P, { ad: addr }), pin: 'correct horse 42' });

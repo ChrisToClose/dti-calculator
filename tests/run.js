@@ -56,6 +56,8 @@
          v9.5.7 adds the "based on" strip, the spacer and the hidden helpers: nothing typed in, one rule each, !important
          only on the pills (they beat the pill look the page's code types in, commented)
      CO. "No MI" is green and the rental shortfall red, in the big card and the pinned bar (v9.5.8)
+     TO. Leave property tax out (v9.7.0): a lender switch makes a link with no tax (nt=1); the borrower sees the payment
+         before property tax, no DTI, and working sliders until a tax is typed in; Save waits; links without nt=1 untouched
      B7. Every Florida ZIP finds its county (Census list); county-line ZIPs ask which county
      U. Fonts load only from this site (no Google / outside font servers); title fonts preloaded, no swap jump
      DB. Debts: one box per debt (+ Add debt, ×, Enter adds a box); they add up; the link carries only the total
@@ -1926,6 +1928,186 @@ async function readScreen(page, pattern) {
     } catch (e) { problems.push(String(e.message || e)); }
     await pg.close();
     if (problems.length) failures.push('CO. "No MI" should be green and the rental shortfall red — ' + problems.join(' | '));
+  }
+
+  /* TO. Leave property tax out (v9.7.0, Chris, Dec 20, 2026: "lets give me option on lender screen to omit taxes for any
+     borrowe"; on the borrower's DTI he chose "Hide DTI until tax is added"). A switch in the lender's Tax & Insurance card.
+     ON: a link can be made with no county and no tax number; the link carries nt=1 and no county, tax rate or tax amount
+     (even when a county is picked or a tax is typed in); the lender's own tax line says it is left out and his payment has
+     no tax in it. OFF: everything is as before. The borrower who opens an nt=1 link sees the payment WITHOUT property tax,
+     plainly labeled, with sliders that move and no DTI. Typing a tax amount brings back the full payment and the DTI;
+     clearing it goes back. Save Scenario stays refused until a tax is in, and the Share text never says taxes are
+     included. A link without nt=1 is untouched (no county still waits for a location), and nt=1 does nothing once the
+     link has a county or a tax amount. */
+  {
+    const problems = [];
+    const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    const BASE = { loanType: 'CONV', purchasePrice: 400000, downPct: 5, termYears: 30, rate: 7, income: 11000, otherDebts: 800,
+      homestead: true, ficoVal: 760, countyMillRate: null, taxOverride: null };
+    const noTax = reference(BASE);                                    // the payment with no property tax in it
+    const noTax500 = reference({ ...BASE, purchasePrice: 500000 });
+    const with300 = reference({ ...BASE, taxOverride: 300 });
+    const lp = await context.newPage(); const cp = await context.newPage();
+    lp.on('pageerror', (e) => problems.push('lender page error: ' + e.message));
+    cp.on('pageerror', (e) => problems.push('client page error: ' + e.message));
+    try {
+      /* --- lender screen --- */
+      await lp.goto(PAGE);
+      await lp.waitForFunction(() => typeof calcAll === 'function' && typeof S === 'object');
+      const L = await lp.evaluate(() => {
+        const t = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : null; };
+        const shown = (id) => { const e = document.getElementById(id); return !!e && e.checkVisibility(); };
+        const sw = document.getElementById('tax-omit-toggle');
+        const out = { hasSwitch: !!sw };
+        if (!sw) return out;
+        const flip = (on) => { sw.checked = on; sw.dispatchEvent(new Event('change', { bubbles: true })); };
+        const link = () => new URL(buildClientUrl()).search;
+        Object.assign(S, { clientName: 'Test', priceTouched: true, downTouched: true, debtsTouched: true, purchasePrice: 400000, downPct: 5, rate: 7, income: 11000, otherDebts: 800 });
+        refreshAll();
+        out.startsOff = sw.checked === false && S.taxOmit === false;
+        out.offAllowed = validateSetup();                              // no county, switch off: refused, as before
+        flip(true);
+        out.onAllowed = validateSetup();
+        out.askGone = !document.getElementById('location-required-msg');
+        out.link = link();
+        out.tax = t('tax-val'); out.badge = t('tax-badge'); out.lbrTax = t('lbr-tax'); out.housing = t('lbr-housing');
+        out.note = t('tax-omit-note') || ''; out.noteShown = shown('tax-omit-note');
+        Object.assign(S, { countyName: 'Pinellas', countyMillRate: 17.43 }); refreshAll();
+        out.linkCounty = link(); out.badgeCounty = t('tax-badge'); out.housingCounty = t('lbr-housing');
+        S.taxOverride = 250; refreshAll();
+        out.linkTyped = link(); out.housingTyped = t('lbr-housing');
+        S.taxOverride = null;
+        flip(false);
+        out.linkOff = link(); out.taxOff = t('tax-val'); out.badgeOff = t('tax-badge'); out.noteShownOff = shown('tax-omit-note');
+        S.taxOmit = true; refreshAll(); out.boxFollowsOn = sw.checked === true;      // a redraw keeps the switch and the setting in step
+        mcApply(mcBlank()); out.resetByNewClient = S.taxOmit === false && sw.checked === false;   // a new or loaded client starts with tax included
+        return out;
+      });
+      if (!L.hasSwitch) problems.push('lender: there is no "Leave property tax out" switch (tax-omit-toggle)');
+      else {
+        const has = (search, k) => new URLSearchParams(search).has(k);
+        if (!L.startsOff) problems.push('lender: the switch should start OFF');
+        if (L.offAllowed !== false) problems.push('lender: with the switch OFF and no county a link must still be refused');
+        if (L.onAllowed !== true || !L.askGone) problems.push(`lender: with the switch ON a link should be allowed with no county (allowed ${L.onAllowed}, county message gone ${L.askGone})`);
+        if (new URLSearchParams(L.link).get('nt') !== '1' || has(L.link, 'mr') || has(L.link, 'tax') || has(L.link, 'cn')) problems.push(`lender: the link should carry nt=1 and no county or tax (${L.link})`);
+        if (L.tax !== '\u2014' || !/left out/i.test(L.badge || '') || L.lbrTax !== '\u2014') problems.push(`lender: the tax line should read "\u2014" with a "Left out" tag (${L.tax} / ${L.badge} / payment row ${L.lbrTax})`);
+        if (L.housing !== money(noTax.housingPayment)) problems.push(`lender: the payment should be ${money(noTax.housingPayment)} with no tax in it, shows ${L.housing}`);
+        if (!L.noteShown || !/property tax/i.test(L.note)) problems.push(`lender: a note should say the numbers leave out property tax (shown ${L.noteShown}: "${L.note}")`);
+        if (new URLSearchParams(L.linkCounty).get('nt') !== '1' || has(L.linkCounty, 'mr') || has(L.linkCounty, 'cn') || !/left out/i.test(L.badgeCounty || '') || L.housingCounty !== money(noTax.housingPayment)) problems.push(`lender: with a county picked and the switch ON, tax must still be left out (${L.linkCounty} / ${L.badgeCounty} / ${L.housingCounty})`);
+        if (has(L.linkTyped, 'tax') || L.housingTyped !== money(noTax.housingPayment)) problems.push(`lender: with a tax typed in and the switch ON, tax must still be left out (${L.linkTyped} / ${L.housingTyped})`);
+        if (has(L.linkOff, 'nt') || new URLSearchParams(L.linkOff).get('mr') !== '17.43' || L.badgeOff !== 'EST' || !/^\$[\d,]+\/mo$/.test(L.taxOff || '') || L.noteShownOff) problems.push(`lender: switching OFF should bring the county estimate back (${L.linkOff} / ${L.taxOff} ${L.badgeOff} / note still shown ${L.noteShownOff})`);
+        if (!L.boxFollowsOn) problems.push('lender: after a redraw the switch should match the setting');
+        if (!L.resetByNewClient) problems.push('lender: loading or starting a client should turn the switch back OFF');
+      }
+
+      /* --- borrower screen --- */
+      const Q = '?client=1&pp=400000&dp=5&inc=11000&dbt=800&rt=7&nm=Test&ts=' + encodeURIComponent(FIXED_DATE);
+      const open = async (extra) => {
+        await cp.goto(PAGE + Q + extra);
+        await cp.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('client-back-dti'));
+        await cp.waitForTimeout(250);
+      };
+      const read = () => cp.evaluate(() => {
+        const t = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim().replace(/\s+/g, ' ') : null; };
+        const sl = document.getElementById('client-price');
+        return { back: t('client-back-dti'), front: t('client-front-dti'), badge: t('client-status-badge'), fill: document.getElementById('client-thermo-fill').style.width,
+          label: t('client-housing-label'), total: t('client-housing-total'), pi: t('cbr-pi'), taxTile: t('cbr-tax'), taxBox: t('client-tax-val'),
+          locked: document.getElementById('client-sliders-section').classList.contains('sliders-locked'), pointer: getComputedStyle(sl).pointerEvents };
+      });
+      const set = (id, v) => cp.evaluate(async ({ id, v }) => {
+        const el = document.getElementById(id); el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 80));
+        const m = document.getElementById('pmi-drift-modal'); if (m) m.style.display = 'none';
+      }, { id, v });
+      const share = () => cp.evaluate(async () => {
+        let shared = null; navigator.share = (d) => { shared = d; return Promise.resolve(); };
+        document.getElementById('btn-share-scenario').click(); await new Promise((r) => setTimeout(r, 120));
+        return shared || {};
+      });
+      const pending = (s) => s.back === '\u2014' && s.front === '\u2014' && /before property tax/i.test(s.label || '');
+
+      await open('&nt=1');
+      const A = await read();
+      if (A.back !== '\u2014' || A.front !== '\u2014') problems.push(`borrower: DTI must stay hidden until a tax is added (back ${A.back}, front ${A.front})`);
+      if (!/property tax/i.test(A.badge || '') || /location/i.test(A.badge || '')) problems.push(`borrower: the message under the bar should ask for property tax, says "${A.badge}"`);
+      if (A.total !== money(noTax.housingPayment) || !/before property tax/i.test(A.label || '')) problems.push(`borrower: should show ${money(noTax.housingPayment)} labeled as before property tax, shows ${A.total} "${A.label}"`);
+      if (A.pi !== money(noTax.pi) || A.taxTile !== 'Left out' || A.taxBox !== 'Not added yet') problems.push(`borrower: tiles should show P&I ${money(noTax.pi)} and property tax "Left out" / "Not added yet" (${A.pi} / ${A.taxTile} / ${A.taxBox})`);
+      {   // on the smallest phone the words fit their tile and the payment box (nothing runs past an edge)
+        await cp.setViewportSize({ width: 320, height: 700 }); await cp.waitForTimeout(150);
+        const fit = await cp.evaluate(() => {
+          const v = document.getElementById('cbr-tax'), tile = v.parentElement, cs = getComputedStyle(tile);
+          const row = document.getElementById('client-housing-total-row');
+          const tv = document.getElementById('client-tax-val'), tb = document.getElementById('client-tax-badge');
+          return { need: Math.ceil(v.getBoundingClientRect().width), room: Math.floor(tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), rowSpill: row.scrollWidth - row.clientWidth,
+            oneLine: Math.abs(tv.getBoundingClientRect().height - tb.getBoundingClientRect().height) < 14 && tb.getBoundingClientRect().height < 26 };
+        });
+        if (fit.need > fit.room || fit.rowSpill > 0) problems.push(`borrower: on a 320px phone "Left out" needs ${fit.need}px and has ${fit.room}px; the payment box spills by ${fit.rowSpill}px`);
+        if (!fit.oneLine) problems.push('borrower: on a 320px phone "Not added yet" and its tag should sit on one line');
+        await cp.setViewportSize({ width: 1280, height: 720 }); await cp.waitForTimeout(100);
+      }
+      if (A.locked || A.pointer === 'none') problems.push('borrower: the sliders must not be frozen on a tax-left-out link');
+      if (A.fill !== '0%') problems.push(`borrower: the DTI bar should be empty while DTI is hidden (width ${A.fill})`);
+
+      await set('client-price', 500000);
+      const B = await read();
+      if (B.total !== money(noTax500.housingPayment) || B.back !== '\u2014') problems.push(`borrower: at $500,000 the no-tax payment should be ${money(noTax500.housingPayment)} with DTI still hidden (${B.total} / ${B.back})`);
+      await set('client-price', 400000);
+
+      const sentBefore = outsideCalls.filter((u) => /send-scenario/.test(u)).length;
+      const saveMsg = await cp.evaluate(async () => {
+        document.getElementById('save-email').value = 'test@example.com';
+        document.getElementById('save-label').value = 'Test';
+        document.getElementById('save-address').value = '1 Main St';
+        document.getElementById('btn-save-scenario').click(); await new Promise((r) => setTimeout(r, 200));
+        return document.getElementById('save-error').textContent;
+      });
+      if (!/property tax/i.test(saveMsg) || /location above/i.test(saveMsg) || outsideCalls.filter((u) => /send-scenario/.test(u)).length !== sentBefore) problems.push(`borrower: Save should be refused with a plain "add property tax" message (message: "${saveMsg}")`);
+
+      const s1 = await share();
+      if (!s1.text || /including taxes/i.test(s1.text) || !/before property tax/i.test(s1.text) || !s1.text.includes(money(noTax.housingPayment) + '/mo')) problems.push(`borrower: the Share text must say the payment is before property tax (${JSON.stringify(s1.text)})`);
+      if (!s1.url || new URL(s1.url).searchParams.get('nt') !== '1' || new URL(s1.url).searchParams.has('tax')) problems.push(`borrower: the shared link should still be a tax-left-out link (${s1.url})`);
+
+      await set('client-tax-override', 300);
+      const C = await read();
+      if (C.back !== with300.backDTI.toFixed(3) + '%' || C.front !== with300.frontDTI.toFixed(3) + '%') problems.push(`borrower: with $300 typed in, DTI should be ${with300.frontDTI.toFixed(3)}% / ${with300.backDTI.toFixed(3)}% (shows ${C.front} / ${C.back})`);
+      if (C.total !== money(with300.housingPayment) || C.label !== 'Total Monthly Housing Payment' || C.taxTile !== '$300' || /property tax/i.test(C.badge || '')) problems.push(`borrower: with $300 typed in, the full payment should show (${C.total} "${C.label}" tax ${C.taxTile}, message "${C.badge}")`);
+      const s2 = await share();
+      if (!s2.text || !/including taxes/i.test(s2.text) || !s2.url || new URL(s2.url).searchParams.get('tax') !== '300') problems.push(`borrower: once a tax is in, the Share text and link should include it (${JSON.stringify(s2.text)} / ${s2.url})`);
+      if (s2.url) {            // the shared link reopens the same full screen
+        await cp.goto(s2.url); await cp.waitForFunction(() => document.getElementById('client-back-dti')); await cp.waitForTimeout(250);
+        const C2 = await read();
+        if (C2.back !== C.back || C2.total !== C.total) problems.push(`borrower: the shared link should reopen the same numbers (${C2.total} / ${C2.back})`);
+        await open('&nt=1'); await set('client-tax-override', 300);
+      }
+      await cp.evaluate(async () => { document.getElementById('client-tax-override-clear').click(); await new Promise((r) => setTimeout(r, 80)); });
+      const D = await read();
+      if (!pending(D) || D.total !== money(noTax.housingPayment)) problems.push(`borrower: clearing the typed tax should go back to the before-tax view (${D.total} "${D.label}" / ${D.back})`);
+
+      // a Florida ZIP or county works too: picking Pinellas brings the county estimate, the full payment and the DTI
+      const picked = await cp.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms || 80));
+        const cs = document.getElementById('client-county-search'); cs.value = 'Pinel'; cs.dispatchEvent(new Event('input', { bubbles: true })); await wait();
+        const opt = [...document.querySelectorAll('#client-county-dropdown *')].find((e) => e.children.length === 0 && /Pinellas/.test(e.textContent));
+        if (opt) opt.click(); await wait(200);
+        return !!opt;
+      });
+      const P = await read();
+      const withCounty = reference({ ...BASE, countyMillRate: 17.43 });
+      if (!picked || P.back !== withCounty.backDTI.toFixed(3) + '%' || P.total !== money(withCounty.housingPayment) || P.label !== 'Total Monthly Housing Payment' || P.taxTile !== money(withCounty.monthlyTax)) problems.push(`borrower: picking Pinellas County should bring the estimate and the DTI (picked ${picked}: ${P.total} "${P.label}" tax ${P.taxTile} / ${P.back})`);
+
+      await open('');                                   // no nt: an old no-county link still waits for a location
+      const E = await read();
+      if (E.badge !== 'Enter your location to get started' || E.total !== '\u2014' || !E.locked) problems.push(`a link without nt=1 must be untouched (${E.total} / "${E.badge}" / frozen ${E.locked})`);
+
+      await open('&cn=Pinellas&mr=17.43'); const F0 = await read();
+      await open('&nt=1&cn=Pinellas&mr=17.43'); const F1 = await read();
+      if (F0.back === '\u2014' || F1.back !== F0.back || F1.total !== F0.total || F1.label !== 'Total Monthly Housing Payment') problems.push(`nt=1 must do nothing once the link has a county (${F1.total} / ${F1.back} vs ${F0.total} / ${F0.back})`);
+      await open('&nt=1&tax=250'); const G = await read();
+      if (G.back === '\u2014' || G.label !== 'Total Monthly Housing Payment' || G.taxTile !== '$250') problems.push(`nt=1 must do nothing once the link has a tax amount (${G.total} "${G.label}" / ${G.back})`);
+    } catch (e) { problems.push(String(e.message || e)); }
+    await lp.close(); await cp.close();
+    if (problems.length) failures.push('TO. Leave property tax out — ' + problems.join(' | '));
   }
 
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the

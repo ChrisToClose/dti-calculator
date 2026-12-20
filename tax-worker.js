@@ -133,6 +133,7 @@ const NEEDS_FACEID_MSG = 'For your security, adding or removing a Face ID device
 const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr', 'tax', 'ins', 'hoa', 'hs',
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
   'ad',    // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
+  'nt',    // nt = 1 when the lender left property tax out of the link on purpose (Dec 20, 2026); then no cn, mr or tax travels
   'dl', 'po'];   // Paid-off debts (Chris, Dec 13, 2026): dl = each debt "name~payment~payoff~1/0" joined by "|" (1 = the
                  // client may mark it paid off; payoff = about how much it takes to pay it off, entered by the lender);
                  // po = which ones the client marked ("0,2"). dbt stays the full total.
