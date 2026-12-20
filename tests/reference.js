@@ -18,13 +18,16 @@ const RULES = {
   usdaAnnualFee: 0.0035,              // on the total (financed) loan
   rentalUsablePct: 0.75,              // 75% of gross rent counts
   conformingLimit: 855400,            // FHFA 2027 one-unit baseline (v9.2.2; was 832750 for 2026, fixed B3 v8.30.4)
-  // MGIC monthly PMI rates by FICO: [LTV <=90, LTV 90-<95, LTV 95+]
-  pmi: {
-    760: [0.0019, 0.0041, 0.0058], 740: [0.0026, 0.0051, 0.0071],
-    720: [0.0037, 0.0065, 0.0087], 700: [0.0052, 0.0082, 0.0106],
-    680: [0.0071, 0.0102, 0.0128], 660: [0.0091, 0.0122, 0.0150],
-    640: [0.0110, 0.0145, 0.0175], 620: [0.0128, 0.0165, 0.0186],
-  },
+  // PMI: the published rate card (PMI-1, Dec 19, 2026). Arch MI borrower-paid monthly, effective Feb. 9, 2026;
+  // fixed rate, term over 20 years, standard coverage. Typed here one loan-to-value band per line (the page
+  // types it one credit score per line), yearly % of the loan, score tiers 760+ down to 620-639.
+  pmiTiers: [760, 740, 720, 700, 680, 660, 640, 620],
+  pmiBands: [
+    { topLtv: 85, pct: [0.19, 0.20, 0.23, 0.25, 0.28, 0.38, 0.40, 0.44] },   // 15% to under 20% down
+    { topLtv: 90, pct: [0.28, 0.38, 0.46, 0.55, 0.65, 0.90, 0.91, 0.94] },   // 10% to under 15% down
+    { topLtv: 95, pct: [0.38, 0.53, 0.66, 0.78, 0.96, 1.28, 1.33, 1.42] },   // 5% to under 10% down
+    { topLtv: Infinity, pct: [0.58, 0.70, 0.87, 0.99, 1.21, 1.54, 1.65, 1.86] },   // under 5% down
+  ],
   // DTI limits: front warning, back warning, back maximum
   dti: {
     CONV: { frontWarn: 28, backWarn: 43, backMax: 50 },
@@ -69,9 +72,9 @@ function reference(s) {
   if (s.loanType === 'CONV' && s.downPct < 20) {
     if (s.pmiOverride != null && s.pmiOverride >= 0) mi = s.pmiOverride;
     else {
-      const row = RULES.pmi[s.ficoVal] || RULES.pmi[760];
-      const col = ltv <= 90 ? 0 : ltv < 95 ? 1 : 2;
-      mi = baseLoan * row[col] / 12;
+      const tier = Math.max(RULES.pmiTiers.indexOf(s.ficoVal), 0);          // unknown tier -> 760+, like the page
+      const band = RULES.pmiBands.find((b) => ltv <= b.topLtv);
+      mi = baseLoan * (band.pct[tier] / 100) / 12;
     }
   } else if (s.loanType === 'FHA') mi = loan * RULES.fhaAnnualMip / 12;
   else if (s.loanType === 'USDA') mi = loan * RULES.usdaAnnualFee / 12;

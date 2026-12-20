@@ -3049,7 +3049,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.8',
+  version: '9.6.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3088,13 +3088,18 @@ var CONFIG = {
     usdaAnnualFeeRate: 0.0035,  /* USDA annual guarantee fee */
     usdaUpfrontRate:   0.0100,  /* USDA upfront fee financed */
   },
-  /* ── PMI TABLE (MGIC) — update when MGIC publishes new rates
-     Cols: [80-90% LTV, 90-95% LTV, 95%+ LTV] ────────────── */
+  /* ── PMI TABLE — the published rate card (PMI-1, Chris, Dec 19, 2026) ──
+     Source: Arch MI "Borrower-Paid Monthly, Non-Refundable Annualized BPMI Rates", effective Feb. 9, 2026
+     (fixed rate, term over 20 years, standard Fannie Mae / Freddie Mac coverage, one borrower, DTI 45% or less).
+     Yearly rate on the loan amount, by credit score tier. Update when a newer card is published.
+     Cols, by loan-to-value: [85% and below, 85.01-90%, 90.01-95%, 95.01% and up]
+                 i.e. down: [15% to under 20%, 10% to under 15%, 5% to under 10%, under 5%]
+     A real quote from the MI company's pricing engine can be lower or higher; a quote Chris types in replaces this. */
   pmiTable: {
-    760:[0.0019,0.0041,0.0058], 740:[0.0026,0.0051,0.0071],
-    720:[0.0037,0.0065,0.0087], 700:[0.0052,0.0082,0.0106],
-    680:[0.0071,0.0102,0.0128], 660:[0.0091,0.0122,0.0150],
-    640:[0.0110,0.0145,0.0175], 620:[0.0128,0.0165,0.0186],
+    760:[0.0019,0.0028,0.0038,0.0058], 740:[0.0020,0.0038,0.0053,0.0070],
+    720:[0.0023,0.0046,0.0066,0.0087], 700:[0.0025,0.0055,0.0078,0.0099],
+    680:[0.0028,0.0065,0.0096,0.0121], 660:[0.0038,0.0090,0.0128,0.0154],
+    640:[0.0040,0.0091,0.0133,0.0165], 620:[0.0044,0.0094,0.0142,0.0186],
   },
   /* ── PROPERTY VALUES — update annually ──────────────────── */
   jumboLimit:          855400,  /* Conforming loan limit: FHFA 2027 one-unit baseline (FHFA news release, Nov 24, 2026; was $832,750 for 2026). Chris, Dec 17, 2026: "nobody is buying in 2026 lets update to 2027 limits". Update every January. NOT the FHA MIP breakpoint. */
@@ -3339,16 +3344,18 @@ function askWhichCounty(res, list, pick){
 
 
 /* ============================================================
-   SECTION: PMI RATE TABLE (MGIC-calibrated)
-   ltv < 95 uses 90-95% column; ltv >= 95 uses 95%+ column
+   SECTION: PMI RATE TABLE (published rate card — see CONFIG.pmiTable)
+   Four loan-to-value bands. The top of each band belongs to it, the way
+   the card is written: exactly 5% down (95.00%) uses the 90.01-95% rate,
+   exactly 10% down the 85.01-90% rate, exactly 15% down the lowest rate.
    ============================================================ */
-/* PMI_TABLE now lives in CONFIG.pmiTable — see CONFIG block above */
 function getPmiRate(fico, ltv) {
   var tbl=CONFIG.pmiTable;
   var row=tbl[fico]||tbl[760];
-  if (ltv <= 90) return row[0];
-  if (ltv < 95)  return row[1];
-  return row[2];
+  if (ltv <= 85) return row[0];
+  if (ltv <= 90) return row[1];
+  if (ltv <= 95) return row[2];
+  return row[3];
 }
 
 /* Q2: keep Chris's PMI quote as the client's own rate when they move the

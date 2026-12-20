@@ -36,6 +36,8 @@
      O. Help: "?" opens the full help guide (not the welcome popup), no outdated text
      P. UX: phone Back closes the guide/welcome, swipe closes the guide, skeleton while loading
      Q. Q2: Chris's PMI quote scales with the client's price and down payment
+     PM. PMI-1 (Dec 19, 2026): the PMI estimate is the published rate card: four loan-to-value bands, and exactly
+         5%, 10% or 15% down gets that band's (lower) rate, for every credit score tier
      R. Q3: Share link + PDF QR reopen exactly the client's screen
      S. Bug hunt: night-mode amounts, no stray payment-card tags, rental line hides
      T. The floating ? never covers the payment card; header ? on small phones
@@ -1181,8 +1183,45 @@ async function readScreen(page, pattern) {
   });
   if (Q.start.mi !== '$100' || Q.start.badge !== 'QUOTED') failures.push(`Q2: at Chris's numbers the PMI should be his $100 quote, marked QUOTED (${JSON.stringify(Q.start)})`);
   if (Q.price600.mi !== '$150' || Q.price600.badge !== 'EST') failures.push(`Q2: $100 quote at $400K should become $150 at $600K, marked EST (${JSON.stringify(Q.price600)})`);
-  if (Q.math.same !== 150 || Q.math.tier !== 47) failures.push(`Q2: PMI scaling math is off (${JSON.stringify(Q.math)})`);
+  /* PMI-1 (Dec 19, 2026): the step from 5% down to 10% down now follows the rate card (0.38% -> 0.28%), so a $100 quote on
+     $400K at 5% down becomes $105 on $600K at 10% down. It was $47 with the old table's 0.58% -> 0.19% step. */
+  if (Q.math.same !== 150 || Q.math.tier !== 105) failures.push(`Q2: PMI scaling math is off (${JSON.stringify(Q.math)})`);
   if (Q.down10.mi !== '$' + Q.math.tier) failures.push(`Q2: moving to 10% down should use the scaled quote, $${Q.math.tier} (${JSON.stringify(Q.down10)})`);
+
+  /* PM. PMI-1 (Chris, Dec 19, 2026: "ready to build"): the PMI estimate is the published rate card, not the old
+     three-column table. Source typed here by down payment: Arch MI "Borrower-Paid Monthly, Non-Refundable Annualized
+     BPMI Rates", effective Feb. 9, 2026: fixed rate, term over 20 years, standard Fannie Mae / Freddie Mac coverage.
+     % of the loan per year for [under 5% down, 5% to under 10%, 10% to under 15%, 15% to under 20%].
+     The old table charged exactly 5% down the under-5% rate and gave 10% down the 15%-down rate. */
+  {
+    const CARD = {
+      760: [0.58, 0.38, 0.28, 0.19], 740: [0.70, 0.53, 0.38, 0.20], 720: [0.87, 0.66, 0.46, 0.23], 700: [0.99, 0.78, 0.55, 0.25],
+      680: [1.21, 0.96, 0.65, 0.28], 660: [1.54, 1.28, 0.90, 0.38], 640: [1.65, 1.33, 0.91, 0.40], 620: [1.86, 1.42, 0.94, 0.44],
+    };
+    // down payment -> which CARD column it must use (both sides of every band edge)
+    const DOWNS = [[3, 0], [4.99, 0], [5, 1], [7, 1], [9.99, 1], [10, 2], [12, 2], [14.99, 2], [15, 3], [17, 3], [19.99, 3]];
+    const got = await lender.evaluate((downs) => {
+      const pct = (x) => Math.round(x * 1e6) / 1e4;   // 0.0038 -> 0.38
+      const rates = {}; Object.keys(CONFIG.pmiTable).forEach((f) => { rates[f] = downs.map((d) => pct(getPmiRate(+f, 100 - d))); });
+      const mi = (down, fico) => calcAll({ income: 11000, otherDebts: 800, rate: 7, loanType: 'CONV', purchasePrice: 400000, downPct: down,
+        termYears: 30, countyMillRate: 17.43, ficoVal: fico, homestead: true }).monthlyMI;
+      return { rates, tiers: Object.keys(CONFIG.pmiTable).map(Number).sort((a, b) => b - a),
+        dollars: { d5: mi(5, 760), d10: mi(10, 760), d15: mi(15, 680), d20: mi(20, 760) } };
+    }, DOWNS.map((d) => d[0]));
+    const problems = [];
+    const tiers = Object.keys(CARD).map(Number).sort((a, b) => b - a);
+    if (JSON.stringify(got.tiers) !== JSON.stringify(tiers)) problems.push(`score tiers are ${got.tiers.join(', ')}, expected ${tiers.join(', ')}`);
+    for (const f of tiers) DOWNS.forEach(([down, col], i) => {
+      const want = CARD[f][col], have = (got.rates[f] || [])[i];
+      if (have !== want) problems.push(`${f} at ${down}% down is ${have}%, the card says ${want}%`);
+    });
+    const near = (a, b) => Math.abs(a - b) < 0.005;
+    if (!near(got.dollars.d5, 120.33)) problems.push(`$400,000 at 5% down, 760+: $${got.dollars.d5.toFixed(2)}/mo, expected $120.33 (0.38% of $380,000)`);
+    if (!near(got.dollars.d10, 84)) problems.push(`$400,000 at 10% down, 760+: $${got.dollars.d10.toFixed(2)}/mo, expected $84.00 (0.28% of $360,000)`);
+    if (!near(got.dollars.d15, 79.33)) problems.push(`$400,000 at 15% down, 680-699: $${got.dollars.d15.toFixed(2)}/mo, expected $79.33 (0.28% of $340,000)`);
+    if (got.dollars.d20 !== 0) problems.push(`20% down must have no PMI, got $${got.dollars.d20}`);
+    if (problems.length) failures.push(`PM. The PMI estimate must match the published rate card — ${problems.length} wrong: ` + problems.slice(0, 12).join(' | ') + (problems.length > 12 ? ' | ...' : ''));
+  }
 
   /* BH6: rent above the departing payment only offsets it (never added as income) and the client is told why */
   {
