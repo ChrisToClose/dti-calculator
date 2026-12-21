@@ -811,6 +811,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
    ============================================================ */
 .toggle-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
 .toggle-row > label { font-size: 14px; color: var(--text); cursor: pointer; user-select: none; font-weight: 500; }
+/* TAX-OMIT (Dec 20, 2026): the "Leave property tax out" switch in the lender's Tax & Insurance card, and its note */
+#tax-omit-row { padding-top: 0; }
+#tax-omit-hint, #tax-omit-note { margin: -4px 0 14px 56px; }
+#tax-omit-note { font-size: 12px; font-weight: 700; color: var(--amber); }
 .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
 .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle-track {
@@ -881,6 +885,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 .tax-ins-val { font-size: 16px; font-weight: 800; color: var(--navy); }
 .tax-ins-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.06em; }
 .badge-est    { background: #e8f4fd; color: var(--teal); }
+/* MARK-EST (Dec 21, 2026): the lender's "Mark as estimate" switch under tax, insurance and flood */
+.est-mark-row { padding-top: 6px; }
+.est-mark-row[hidden] { display: none; }
 .badge-actual { background: #e8f7ee; color: var(--green); }
 .badge-locked { background: var(--surface2); color: var(--text-light); border: 1px solid var(--border); }
 /* The Edit buttons (Chris, Dec 5, 2026): a blue pencil and an underlined "Edit" in a pale blue pill, on both
@@ -2287,7 +2294,22 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             </div>
             <button class="override-clear" id="tax-override-clear">&times; Clear</button>
           </div>
+          <div class="toggle-row est-mark-row" id="tax-est-row" hidden>
+            <label class="toggle"><input type="checkbox" id="tax-est-toggle"><div class="toggle-track"></div></label>
+            <label for="tax-est-toggle">Mark as estimate (EST)</label>
+          </div>
         </div>
+
+        <!-- TAX-OMIT (Chris, Dec 20, 2026: "give me option on lender screen to omit taxes for any borrowe") -->
+        <div class="toggle-row" id="tax-omit-row">
+          <label class="toggle">
+            <input type="checkbox" id="tax-omit-toggle">
+            <div class="toggle-track"></div>
+          </label>
+          <label for="tax-omit-toggle">Leave property tax out of this client&rsquo;s link</label>
+        </div>
+        <div class="field-hint" id="tax-omit-hint">For when you don&rsquo;t have a tax number yet. Your client sees the payment before property tax, and no DTI, until a tax amount is added.</div>
+        <div class="field-hint" id="tax-omit-note" hidden>Property tax is left out. The payment and DTI on this screen do not include it.</div>
 
         <!-- Homeowners Insurance -->
         <div class="field" style="margin-bottom:14px;">
@@ -2296,7 +2318,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
             <span class="tip-anchor">
               <button class="info-btn" data-tip="tip-ins">i</button>
               <div class="tooltip-popup" id="tip-ins">
-                <button class="tooltip-close" data-close="tip-ins">&times;</button>Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>. Changing the price resets it to the estimate.</div>
+                <button class="tooltip-close" data-close="tip-ins">&times;</button>Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>, unless you turn on Mark as estimate. Changing the price resets it to the estimate.</div>
             </span>
           </div>
           <div class="tax-ins-field">
@@ -2312,6 +2334,10 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <input type="number" id="ins-override-input" min="0" step="1" placeholder="Monthly insurance amount">
             </div>
             <button class="override-clear" id="ins-override-clear">&times; Clear</button>
+          </div>
+          <div class="toggle-row est-mark-row" id="ins-est-row" hidden>
+            <label class="toggle"><input type="checkbox" id="ins-est-toggle"><div class="toggle-track"></div></label>
+            <label for="ins-est-toggle">Mark as estimate (EST)</label>
           </div>
         </div>
 
@@ -2332,10 +2358,20 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <div class="slider-block">
             <div class="slider-block-header">
               <span class="slider-block-label">Flood Insurance</span>
-              <span class="slider-block-val" id="flood-val">$100/mo</span>
+              <span class="slider-block-val"><span id="flood-val">$100/mo</span> <span class="tax-ins-badge badge-est" id="flood-badge">EST</span></span>
             </div>
             <input type="range" id="flood-slider" aria-label="Flood insurance per month" min="0" max="500" step="25" value="100">
             <div class="slider-hint"><span>$0</span><span>$500/mo</span></div>
+          </div>
+          <div class="override-input-wrap visible">
+            <div class="prefix-wrap" style="flex:1;">
+              <span class="prefix">$</span>
+              <input type="number" id="flood-override-input" min="0" step="1" placeholder="Or type the monthly flood amount" aria-label="Type the monthly flood amount">
+            </div>
+          </div>
+          <div class="toggle-row est-mark-row" id="flood-est-row" hidden>
+            <label class="toggle"><input type="checkbox" id="flood-est-toggle"><div class="toggle-track"></div></label>
+            <label for="flood-est-toggle">Mark as estimate (EST)</label>
           </div>
         </div>
 
@@ -2738,7 +2774,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
         </div>
       </div>
       <div id="client-location-entry">
-        <div style="font-size:13px;color:var(--teal);font-weight:600;margin-bottom:10px;text-align:center;">&#128205; Help Chris find your tax rate &mdash; enter your ZIP or county first</div>
+        <div id="location-ask" style="font-size:13px;color:var(--teal);font-weight:600;margin-bottom:10px;text-align:center;">&#128205; Help Chris find your tax rate &mdash; enter your ZIP or county first</div>
         <div style="display:flex;border:1.5px solid var(--teal);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:10px;" id="client-loc-tabs">
           <button class="client-loc-tab active" data-ctab="czip" style="flex:1;height:38px;background:var(--navy);color:#fff;border:none;font-size:13px;font-weight:600;cursor:pointer;">ZIP Code</button>
           <button class="client-loc-tab" data-ctab="ccounty" style="flex:1;height:38px;background:var(--surface2);color:var(--text-muted);border:none;font-size:13px;font-weight:600;cursor:pointer;">County</button>
@@ -2927,7 +2963,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
         <div id="client-flood-section" style="display:none;margin-top:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Flood Insurance</span>
-            <span style="font-size:14px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-flood-val">$100/mo</span>
+            <span><span style="font-size:14px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-flood-val">$100/mo</span> <span class="tax-ins-badge badge-est" id="client-flood-badge">EST</span></span>
           </div>
           <input type="range" id="client-flood-slider" aria-label="Flood insurance per month" min="0" max="500" step="25" value="100" style="width:100%;accent-color:var(--teal);">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$0</span><span>$500/mo</span></div>
@@ -3049,7 +3085,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.5.8',
+  version: '9.9.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3088,13 +3124,18 @@ var CONFIG = {
     usdaAnnualFeeRate: 0.0035,  /* USDA annual guarantee fee */
     usdaUpfrontRate:   0.0100,  /* USDA upfront fee financed */
   },
-  /* ── PMI TABLE (MGIC) — update when MGIC publishes new rates
-     Cols: [80-90% LTV, 90-95% LTV, 95%+ LTV] ────────────── */
+  /* ── PMI TABLE — the published rate card (PMI-1, Chris, Dec 19, 2026) ──
+     Source: Arch MI "Borrower-Paid Monthly, Non-Refundable Annualized BPMI Rates", effective Feb. 9, 2026
+     (fixed rate, term over 20 years, standard Fannie Mae / Freddie Mac coverage, one borrower, DTI 45% or less).
+     Yearly rate on the loan amount, by credit score tier. Update when a newer card is published.
+     Cols, by loan-to-value: [85% and below, 85.01-90%, 90.01-95%, 95.01% and up]
+                 i.e. down: [15% to under 20%, 10% to under 15%, 5% to under 10%, under 5%]
+     A real quote from the MI company's pricing engine can be lower or higher; a quote Chris types in replaces this. */
   pmiTable: {
-    760:[0.0019,0.0041,0.0058], 740:[0.0026,0.0051,0.0071],
-    720:[0.0037,0.0065,0.0087], 700:[0.0052,0.0082,0.0106],
-    680:[0.0071,0.0102,0.0128], 660:[0.0091,0.0122,0.0150],
-    640:[0.0110,0.0145,0.0175], 620:[0.0128,0.0165,0.0186],
+    760:[0.0019,0.0028,0.0038,0.0058], 740:[0.0020,0.0038,0.0053,0.0070],
+    720:[0.0023,0.0046,0.0066,0.0087], 700:[0.0025,0.0055,0.0078,0.0099],
+    680:[0.0028,0.0065,0.0096,0.0121], 660:[0.0038,0.0090,0.0128,0.0154],
+    640:[0.0040,0.0091,0.0133,0.0165], 620:[0.0044,0.0094,0.0142,0.0186],
   },
   /* ── PROPERTY VALUES — update annually ──────────────────── */
   jumboLimit:          855400,  /* Conforming loan limit: FHFA 2027 one-unit baseline (FHFA news release, Nov 24, 2026; was $832,750 for 2026). Chris, Dec 17, 2026: "nobody is buying in 2026 lets update to 2027 limits". Update every January. NOT the FHA MIP breakpoint. */
@@ -3339,16 +3380,18 @@ function askWhichCounty(res, list, pick){
 
 
 /* ============================================================
-   SECTION: PMI RATE TABLE (MGIC-calibrated)
-   ltv < 95 uses 90-95% column; ltv >= 95 uses 95%+ column
+   SECTION: PMI RATE TABLE (published rate card — see CONFIG.pmiTable)
+   Four loan-to-value bands. The top of each band belongs to it, the way
+   the card is written: exactly 5% down (95.00%) uses the 90.01-95% rate,
+   exactly 10% down the 85.01-90% rate, exactly 15% down the lowest rate.
    ============================================================ */
-/* PMI_TABLE now lives in CONFIG.pmiTable — see CONFIG block above */
 function getPmiRate(fico, ltv) {
   var tbl=CONFIG.pmiTable;
   var row=tbl[fico]||tbl[760];
-  if (ltv <= 90) return row[0];
-  if (ltv < 95)  return row[1];
-  return row[2];
+  if (ltv <= 85) return row[0];
+  if (ltv <= 90) return row[1];
+  if (ltv <= 95) return row[2];
+  return row[3];
 }
 
 /* Q2: keep Chris's PMI quote as the client's own rate when they move the
@@ -3453,6 +3496,8 @@ var S = {
   income:0, otherDebts:0, debtList:[],
   countyName:null, countyMillRate:null,
   homestead:true, taxOverride:null, insOverride:null,
+  taxEst:false, insEst:false, floodTyped:false, floodEst:false,   /* MARK-EST: a typed amount he marked as an estimate */
+  taxOmit:false,   /* TAX-OMIT (Dec 20, 2026): true = leave property tax out of this client's link and of the numbers here */
   floodActive:false, floodIns:100,
   cddActive:false, cddAnnual:0,
   ficoVal:760, pmiOverride:null,
@@ -4208,8 +4253,13 @@ function refreshAllInner() {
 
   /* Tax display */
   var taxEl=document.getElementById('tax-val'),taxBadge=document.getElementById('tax-badge');
-  if (S.taxOverride!=null) {
-    taxEl.textContent=fmt(S.taxOverride)+'/mo'; taxBadge.textContent='ACTUAL'; taxBadge.className='tax-ins-badge badge-actual';
+  /* TAX-OMIT: the switch follows the setting, and its note shows only while tax is left out */
+  document.getElementById('tax-omit-toggle').checked=!!S.taxOmit;
+  document.getElementById('tax-omit-note').hidden=!S.taxOmit;
+  if (S.taxOmit) {
+    taxEl.textContent='\u2014'; taxBadge.textContent='Left out'; taxBadge.className='tax-ins-badge badge-locked';
+  } else if (S.taxOverride!=null) {
+    taxEl.textContent=fmt(S.taxOverride)+'/mo'; paintTag(taxBadge,S.taxEst);
   } else if (S.countyMillRate!=null) {
     var taxable=S.homestead?Math.max(price-CONFIG.homesteadExemption,0):price;
     taxEl.textContent=fmt((taxable*(S.countyMillRate/1000))/12)+'/mo'; taxBadge.textContent='EST'; taxBadge.className='tax-ins-badge badge-est';
@@ -4220,10 +4270,16 @@ function refreshAllInner() {
   /* Insurance display */
   var insEl=document.getElementById('ins-val'),insBadge=document.getElementById('ins-badge');
   if (S.insOverride!=null) {
-    insEl.textContent=fmt(S.insOverride)+'/mo'; insBadge.textContent='ACTUAL'; insBadge.className='tax-ins-badge badge-actual';
+    insEl.textContent=fmt(S.insOverride)+'/mo'; paintTag(insBadge,S.insEst);
   } else {
     insEl.textContent=fmt((price*CONFIG.insuranceDefaultPct)/12)+'/mo'; insBadge.textContent='EST'; insBadge.className='tax-ins-badge badge-est';
   }
+
+  /* MARK-EST: each switch shows only when there is a typed (or pulled) amount to mark */
+  paintEstSwitch('tax', S.taxOverride!=null && !S.taxOmit, S.taxEst);
+  paintEstSwitch('ins', S.insOverride!=null, S.insEst);
+  paintEstSwitch('flood', S.floodTyped, S.floodEst);
+  paintTag(document.getElementById('flood-badge'), !S.floodTyped || S.floodEst);
 
   /* PMI card visibility */
   updatePmiCardVisibility();
@@ -4247,15 +4303,16 @@ function refreshAllInner() {
       ?'Using your manual override':'Based on $'+Math.round(loanAmt).toLocaleString()+' loan, '+S.downPct+'% down, FICO '+S.ficoVal+'+';
   }
 
-  /* Run math and render */
+  /* Run math and render. TAX-OMIT: with tax left out, the math gets no county rate and no tax amount,
+     exactly what the client's link will carry. */
   var result=calcAll({
     income:S.income, otherDebts:S.otherDebts, rate:S.rate, loanType:S.loanType,
     purchasePrice:S.purchasePrice, downPct:S.downPct, termYears:S.termYears,
     hoa:S.hoa, floodActive:S.floodActive, floodIns:S.floodIns,
     cddActive:S.cddActive, cddAnnual:S.cddAnnual,
-    countyMillRate:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
+    countyMillRate:S.taxOmit?null:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
     rentalActive:S.rentalActive, grossRent:S.grossRent, departingPitia:S.departingPitia,
-    taxOverride:S.taxOverride, insOverride:S.insOverride, homestead:S.homestead,
+    taxOverride:S.taxOmit?null:S.taxOverride, insOverride:S.insOverride, homestead:S.homestead,
   });
   /* FHA/USDA cards show the engine's monthly MI (MI doesn't depend on income,
      so before income is entered we ask the engine with a placeholder income). */
@@ -4591,6 +4648,7 @@ function mcApply(c){
   var rt = document.getElementById('rental-toggle');
   if (rt.checked !== !!c.ren) { rt.checked = !!c.ren; rt.dispatchEvent(new Event('change', { bubbles: true })); }
   if (c.ren) { mcSet('rent-slider', c.grn || 0); mcSet('departing-pitia', c.pit || 0); }
+  S.taxOmit = false;   /* TAX-OMIT: leaving tax out is a choice for one client, never carried to the next */
   refreshAll();
 }
 function mcBlank(){ return { nm: '', nm2: '', inc: 0, debts: [], lt: 'CONV', dp: null, tm: 30, rt: 0, fco: 760, ren: false, grn: 0, pit: 0 }; }
@@ -4765,6 +4823,20 @@ document.getElementById('homestead-toggle').addEventListener('change',function()
 });
 
 /* ============================================================
+   SECTION: TAX-OMIT — leave property tax out of a client's link (Chris, Dec 20, 2026)
+   "lets give me option on lender screen to omit taxes for any borrowe". For a home with no tax number yet
+   (another state, no address). ON: a link can be made with no county and no tax amount; the link carries
+   nt=1 and no county, tax rate or tax amount, even if one is filled in here (it comes back when the switch
+   goes OFF). The client sees the payment before property tax, labeled that way, and no DTI until a tax
+   amount is added (his pick: "Hide DTI until tax is added"). Loading or starting a client turns it OFF.
+   ============================================================ */
+document.getElementById('tax-omit-toggle').addEventListener('change',function(){
+  S.taxOmit=this.checked;
+  if (S.taxOmit) { var m=document.getElementById('location-required-msg'); if (m) m.remove(); }
+  refreshAll();
+});
+
+/* ============================================================
    SECTION: TAX PENCIL OVERRIDE
    ============================================================ */
 document.getElementById('tax-pencil').addEventListener('click',function(){
@@ -4775,11 +4847,16 @@ document.getElementById('tax-pencil').addEventListener('click',function(){
 });
 document.getElementById('tax-override-input').addEventListener('focus',function(){if(this.value==='0'||this.value===0)this.value='';});
 document.getElementById('tax-override-input').addEventListener('input',function(){
-  S.taxOverride=this.value===''?null:parseFloat(this.value); refreshAll();
+  S.taxOverride=this.value===''?null:parseFloat(this.value); if(S.taxOverride==null) S.taxEst=false; refreshAll();
 });
 document.getElementById('tax-override-clear').addEventListener('click',function(){clearTaxOverride();refreshAll();});
+function paintTag(el,est){ el.textContent=est?'EST':'ACTUAL'; el.className='tax-ins-badge '+(est?'badge-est':'badge-actual'); }
+function paintEstSwitch(kind,show,on){ document.getElementById(kind+'-est-row').hidden=!show; document.getElementById(kind+'-est-toggle').checked=!!on; }
+['tax','ins','flood'].forEach(function(k){
+  document.getElementById(k+'-est-toggle').addEventListener('change',function(){ S[k+'Est']=this.checked; refreshAll(); });
+});
 function clearTaxOverride(){
-  S.taxOverride=null;
+  S.taxOverride=null; S.taxEst=false;
   document.getElementById('tax-override-input').value='';
   document.getElementById('tax-override-wrap').classList.remove('visible');
   document.getElementById('tax-pencil').classList.remove('active');
@@ -4796,11 +4873,11 @@ document.getElementById('ins-pencil').addEventListener('click',function(){
 });
 document.getElementById('ins-override-input').addEventListener('focus',function(){if(this.value==='0'||this.value===0)this.value='';});
 document.getElementById('ins-override-input').addEventListener('input',function(){
-  S.insOverride=this.value===''?null:parseFloat(this.value); refreshAll();
+  S.insOverride=this.value===''?null:parseFloat(this.value); if(S.insOverride==null) S.insEst=false; refreshAll();
 });
 document.getElementById('ins-override-clear').addEventListener('click',function(){clearInsOverride();refreshAll();});
 function clearInsOverride(){
-  S.insOverride=null;
+  S.insOverride=null; S.insEst=false;
   document.getElementById('ins-override-input').value='';
   document.getElementById('ins-override-wrap').classList.remove('visible');
   document.getElementById('ins-pencil').classList.remove('active');
@@ -4827,8 +4904,17 @@ document.getElementById('flood-toggle').addEventListener('change',function(){
   document.getElementById('flood-section').style.display=this.checked?'':'none';
   refreshAll();
 });
+document.getElementById('flood-override-input').addEventListener('input',function(){
+  var v=parseFloat(this.value);
+  if(!isFinite(v)||v<0){ S.floodTyped=false; S.floodEst=false; refreshAll(); return; }   /* emptied: the amount stays, as an estimate */
+  S.floodIns=v; S.floodTyped=true;
+  document.getElementById('flood-slider').value=v;
+  document.getElementById('flood-val').textContent='$'+v.toLocaleString()+'/mo';
+  refreshAll();
+});
 document.getElementById('flood-slider').addEventListener('input',function(){
   S.floodIns=parseInt(this.value);
+  S.floodTyped=false; S.floodEst=false; document.getElementById('flood-override-input').value='';
   document.getElementById('flood-val').textContent='$'+S.floodIns+'/mo';
   refreshAll();
 });
@@ -4897,8 +4983,11 @@ function buildClientUrl(){
 
   /* Always required */
   var p = { pp:S.purchasePrice, inc:S.income, dbt:S.otherDebts, rt:S.rate };
-  if (S.countyName)       p.cn = S.countyName;
-  if (S.countyMillRate)   p.mr = S.countyMillRate;
+  if (S.taxOmit)          p.nt = '1';              /* TAX-OMIT: tax left out, so no county, tax rate or tax amount travels */
+  else {
+    if (S.countyName)     p.cn = S.countyName;
+    if (S.countyMillRate) p.mr = S.countyMillRate;
+  }
   p.ts = dateStr;
 
   /* Only add if differs from default */
@@ -4908,9 +4997,12 @@ function buildClientUrl(){
   if (S.rateReveal)                             p.rr  = '1';
   if (S.hoa > 0)                                p.hoa = S.hoa;
   if (!S.homestead)                             p.hs  = '0';
-  if (S.taxOverride != null)                    p.tax = S.taxOverride;
+  if (S.taxOverride != null && !S.taxOmit)      p.tax = S.taxOverride;
   if (S.insOverride != null)                    p.ins = S.insOverride;
   if (S.floodActive)                          { p.fld = '1'; if(S.floodIns !== URL_DEFAULTS.fi) p.fi = S.floodIns; }
+  if (S.taxEst && p.tax != null)                p.txe = '1';   /* MARK-EST */
+  if (S.insEst && p.ins != null)                p.ine = '1';
+  if (S.floodActive && S.floodTyped && !S.floodEst) p.fla = '1';   /* flood is an estimate unless he typed it and left it unmarked */
   if (S.cddActive)                            { p.cdd = '1'; if(S.cddAnnual > 0) p.ca = S.cddAnnual; }
   if (S.ficoVal !== URL_DEFAULTS.fco)           p.fco = S.ficoVal;
   if (S.pmiOverride != null)                    p.pmi = S.pmiOverride;
@@ -4960,7 +5052,7 @@ function houseTaxState(){
   return S.houseTaxPick === 'est' ? 'est' : 'open';
 }
 function setLenderTaxOverride(monthly){
-  S.taxOverride = monthly;
+  S.taxOverride = monthly; S.taxEst = false;
   houseEl('tax-override-input').value = monthly.toFixed(2);
   houseEl('tax-override-wrap').classList.add('visible');
   houseEl('tax-pencil').classList.add('active');
@@ -5158,7 +5250,7 @@ function validateSetup() {
      payment and DTI would leave out property tax (B9) */
   var zipEl = document.getElementById('zip-input');
   var locCard = zipEl.closest('.card');
-  if (S.countyMillRate == null && S.taxOverride == null) {
+  if (!S.taxOmit && S.countyMillRate == null && S.taxOverride == null) {   /* TAX-OMIT: not needed when he left tax out on purpose */
     if (ok) {
       locCard.querySelector('.card-title').scrollIntoView({behavior:'smooth',block:'center'});
       var lbtn = document.getElementById('btn-copy-link');
@@ -5197,7 +5289,7 @@ function validateSetup() {
   need(S.downTouched, 'down-required-msg', 'Set the down payment before making the client link', 'down-slider');
   need(S.priceTouched, 'price-required-msg', 'Set the purchase price before making the client link \u2014 your best guess is fine if there is no house yet', 'price-slider');
   /* LENDER-ADDR: with a house loaded, he picks the tax number himself — "I pick each time" (Chris, Dec 1, 2026) */
-  need(houseTaxState() !== 'open', 'house-pick-msg', 'Pick which tax number to use for this house before making the client link', 'house-pick-bill-row');
+  need(S.taxOmit || houseTaxState() !== 'open', 'house-pick-msg', 'Pick which tax number to use for this house before making the client link', 'house-pick-bill-row');
 
   /* Soft required: debts — warn if never touched */
   if (!S.debtsTouched) {
@@ -5672,7 +5764,12 @@ function readClientLink(p) {
     countyMillRate:num('mr',  'County tax rate',  null, 0, 100),
     homestead:     p.get('hs') !== '0',
     taxOverride:   num('tax', 'Property tax',     null, 0, BIG),
+    taxOmit:       p.get('nt') === '1',   /* TAX-OMIT: the lender left property tax out of this link */
+    taxQuotePrice: num('tqp', 'Tax amount price', null, 1, BIG),   /* TAX-SCALE: the price the tax amount belongs to (no-county links) */
     insOverride:   num('ins', 'Insurance',        null, 0, BIG),
+    taxEst:        p.get('txe') === '1',   /* MARK-EST */
+    insEst:        p.get('ine') === '1',
+    floodActual:   p.get('fla') === '1',
     floodActive:   p.get('fld') === '1',
     floodIns:      num('fi',  'Flood insurance',  100,  0, BIG),
     cddActive:     p.get('cdd') === '1',
@@ -5911,6 +6008,9 @@ function initClientView(p) {
     homestead:   CP.homestead,
     taxOverride: CP.taxOverride,
     insOverride: CP.insOverride,
+    taxEst:      CP.taxEst,   /* MARK-EST */
+    insEst:      CP.insEst,
+    floodActual: CP.floodActual,
     floodActive: CP.floodActive,
     floodIns:    CP.floodIns,
     cddActive:   CP.cddActive,
@@ -5922,6 +6022,40 @@ function initClientView(p) {
     departingPitia: CP.departingPitia,
     paidOff:     CP.paidOff.slice(),   /* PAID-OFF DEBTS: which debts the client marked (their payments leave the DTI) */
   };
+  /* TAX-SCALE (Chris, Dec 20, 2026, on the question "what should happen to that tax when the borrower moves the price
+     slider?": "Scale it with the price"). Only on a screen with NO Florida county, where there is no county estimate to
+     fall back on. A tax amount then belongs to the price it was given at: the link's price for the lender's amount, or
+     the price on screen when the borrower typed one. Moving the price keeps the same percent of the price and the tag
+     turns to EST; back at that price the amount is the original and the tag is ACTUAL again. With a county, nothing
+     changes: a price move drops the typed amount for the county estimate. TB = { amt, price } or nothing. */
+  var TB;
+  function taxBaseSet(amt, price){ TB = (amt != null && isFinite(amt) && price > 0) ? { amt: amt, price: price } : null; }
+  function taxAtPrice(){ return TB ? Math.round(TB.amt * (CS.purchasePrice / TB.price) * 100) / 100 : null; }
+  function taxIsScaled(){ return !!TB && CS.taxOverride != null && CS.purchasePrice !== TB.price; }
+  function taxLenderBase(){   /* the lender's amount, when the link has one and the screen has no county */
+    if (CS.countyMillRate == null && CP.taxOverride != null) {
+      taxBaseSet(CP.taxOverride, CP.taxQuotePrice != null ? CP.taxQuotePrice : CP.purchasePrice);
+      CS.taxOverride = taxAtPrice();
+      CS.taxEst = CP.taxEst;
+    }
+  }
+  function taxOnPriceMove(){
+    if (CS.countyMillRate == null && TB) {
+      CS.taxOverride = taxAtPrice();
+      var el = document.getElementById('client-tax-override'); if (el) el.value = '';
+      var wrap = document.getElementById('client-tax-override-wrap'); if (wrap) wrap.classList.remove('visible');
+      var pencil = document.getElementById('client-tax-pencil'); if (pencil) pencil.classList.remove('active');
+      return;
+    }
+    clientClearTaxOverride();
+  }
+  /* The sliders wait only while there is no tax number at all (a typed amount is enough; found Dec 20: they stayed
+     frozen on a link with a tax amount and no county). */
+  function paintSliderLock(){
+    document.getElementById('client-sliders-section').classList.toggle('sliders-locked',
+      !CP.taxOmit && CS.countyMillRate == null && CS.taxOverride == null);
+  }
+  taxLenderBase();
   function paidOffTotal(){ return CS.paidOff.reduce(function(a, i){ return a + CP.debtItems[i].amt; }, 0); }
   CS.otherDebts = Math.max(0, Math.round((CP.otherDebts - paidOffTotal()) * 100) / 100);
   /* "Car ($919/mo, payoff about $50,000), Visa (...)" for the saved PDF and email */
@@ -5962,6 +6096,24 @@ function initClientView(p) {
   function pmiQuoteDrifted(){
     return CS.purchasePrice !== PQ.price || CS.downPct !== PQ.down;
   }
+  /* TAX-OMIT (Chris, Dec 20, 2026: "give me option on lender screen to omit taxes for any borrowe"; on the DTI he
+     picked "Hide DTI until tax is added"). True while the lender left property tax out of this link (nt=1) and no
+     tax number is in yet (no typed amount, no Florida ZIP or county). Then the payment shows without property tax
+     and says so, the DTI stays hidden, the sliders work, and Save waits for a tax amount. */
+  function taxLeftOut(){ return !!CP.taxOmit && CS.countyMillRate == null && CS.taxOverride == null; }
+  /* The line above the ZIP / county boxes, for a link where tax was left out */
+  var askDefault;
+  function paintTaxLeftOut(){
+    var ask = document.getElementById('location-ask'); if (!ask) return;
+    if (askDefault == null) askDefault = ask.textContent;
+    if (!CP.taxOmit) {   /* TAX-SCALE: with a tax amount in, the screen is not waiting for a location */
+      ask.textContent = (CS.countyMillRate == null && CS.taxOverride != null) ? 'Florida home? You can enter its ZIP or county here.' : askDefault;
+      return;
+    }
+    ask.textContent = taxLeftOut()
+      ? 'Property tax isn\u2019t in these numbers yet. Florida home? Enter its ZIP or county for an estimate. Any other state? Tap the pencil under Est. Property Tax below and type the monthly amount.'
+      : 'Florida home? You can enter its ZIP or county here.';
+  }
   function clientPmi(){
     if (CP.pmiOverride == null) return null;
     if (!pmiQuoteDrifted()) return CP.pmiOverride;
@@ -5981,10 +6133,15 @@ function initClientView(p) {
     put('hoa', CS.hoa > 0, CS.hoa);
     put('cn',  !!CS.countyName, CS.countyName);
     put('mr',  CS.countyMillRate != null, CS.countyMillRate);
-    put('tax', CS.taxOverride != null, CS.taxOverride);
+    var taxFollows = !!TB && CS.countyMillRate == null && CS.taxOverride != null;   /* TAX-SCALE */
+    put('tax', CS.taxOverride != null, taxFollows ? TB.amt : CS.taxOverride);
+    put('tqp', taxFollows && TB.price !== CS.purchasePrice, taxFollows ? TB.price : '');
     put('ins', CS.insOverride != null, CS.insOverride);
     put('fld', CS.floodActive, '1');
     put('fi',  CS.floodActive && CS.floodIns !== 100, CS.floodIns);
+    put('txe', CS.taxOverride != null && CS.taxEst, '1');   /* MARK-EST */
+    put('ine', CS.insOverride != null && CS.insEst, '1');
+    put('fla', CS.floodActive && CS.floodActual, '1');
     put('cdd', CS.cddActive, '1');
     put('ca',  CS.cddActive && CS.cddAnnual > 0, CS.cddAnnual);
     put('ad',  !!clientHouse.text, clientHouse.text);   /* LENDER-ADDR: the home on screen right now (or none) */
@@ -6134,7 +6291,7 @@ function initClientView(p) {
   /* The question pulses gently while the DTI is at CONFIG.payoffAskDti or higher, until it is tapped */
   function payoffPulse(result){
     var ask = document.querySelector('#payoff .payoff-ask'); if (!ask || document.getElementById('payoff').hidden) return;
-    ask.classList.toggle('pulse', !payoffTapped && !!result && !result.error && result.backDTI >= CONFIG.payoffAskDti);
+    ask.classList.toggle('pulse', !payoffTapped && !!result && !result.error && !taxLeftOut() && result.backDTI >= CONFIG.payoffAskDti);   /* TAX-OMIT: no nudge from a DTI the client can't see */
   }
 
   /* -- Rate display -- */
@@ -6197,8 +6354,8 @@ function initClientView(p) {
   /* -- Location gate -- */
   if (CS.countyName && CS.countyMillRate != null) {
     showClientLocationConfirmed(CS.countyName, CS.countyMillRate);
-  } else {
-    document.getElementById('client-sliders-section').classList.add('sliders-locked');
+  } else {   /* TAX-OMIT / TAX-SCALE: frozen only while there is no tax number and the lender did not leave tax out */
+    paintSliderLock();
   }
 
   /* -- Tax label -- */
@@ -6213,6 +6370,8 @@ function initClientView(p) {
   function showClientLocationConfirmed(countyName, millRate) {
     CS.countyName = countyName;
     CS.countyMillRate = millRate;
+    if (taxIsScaled()) clientClearTaxOverride();   /* TAX-SCALE: a scaled guess gives way to the county estimate */
+    TB = null;
     document.getElementById('client-location-confirmed').style.display = '';
     document.getElementById('client-location-label').textContent = countyName+' County';
     document.getElementById('client-location-entry').style.display = 'none';
@@ -6364,8 +6523,8 @@ function initClientView(p) {
   document.getElementById('client-price').addEventListener('input', function(){
     CS.purchasePrice = parseInt(this.value);
     document.getElementById('client-price-val').textContent = '$'+CS.purchasePrice.toLocaleString();
-    /* Reset overrides on price change */
-    clientClearTaxOverride();
+    /* Reset overrides on price change (TAX-SCALE: with no county, a tax amount follows the price instead) */
+    taxOnPriceMove();
     clientClearPriceOverride();
     if (CS.insOverride==null) {
       var newIns = Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
@@ -6391,7 +6550,7 @@ function initClientView(p) {
       document.getElementById('client-price-val').textContent='$'+Math.round(val).toLocaleString();
       var slider=document.getElementById('client-price');
       slider.value=Math.min(Math.max(Math.round(val/5000)*5000,100000),1500000);
-      clientClearTaxOverride();
+      taxOnPriceMove();
       if(CS.insOverride==null){
         var newIns=Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
         insSlider.value=Math.min(Math.max(newIns,50),1500);
@@ -6444,7 +6603,7 @@ function initClientView(p) {
 
   /* Insurance slider */
   insSlider.addEventListener('input', function(){
-    CS.insOverride = parseInt(this.value);
+    CS.insOverride = parseInt(this.value); CS.insEst = false;
     var insEl = document.getElementById('client-ins-val');
     var insBadge = document.getElementById('client-ins-badge');
     insEl.textContent = '$'+CS.insOverride+'/mo';
@@ -6463,7 +6622,10 @@ function initClientView(p) {
     if(this.value==='0'||this.value===0)this.value='';
   });
   document.getElementById('client-tax-override').addEventListener('input', function(){
-    CS.taxOverride = this.value===''?null:parseFloat(this.value); clientRefreshAll();
+    CS.taxOverride = this.value===''?null:parseFloat(this.value); CS.taxEst = false;
+    taxBaseSet(CS.taxOverride, CS.purchasePrice);   /* TAX-SCALE: a typed amount belongs to the price on screen */
+    if (CS.taxOverride == null) taxLenderBase();
+    clientRefreshAll();
   });
   document.getElementById('client-tax-override-clear').addEventListener('click', function(){
     clientClearTaxOverride(); clientRefreshAll();
@@ -6480,7 +6642,7 @@ function initClientView(p) {
     if(this.value==='0'||this.value===0)this.value='';
   });
   document.getElementById('client-ins-override').addEventListener('input', function(){
-    CS.insOverride = this.value===''?null:parseFloat(this.value);
+    CS.insOverride = this.value===''?null:parseFloat(this.value); CS.insEst = false;
     if (CS.insOverride!=null) {
       document.getElementById('client-ins-val').textContent = '$'+Math.round(CS.insOverride)+'/mo';
       document.getElementById('client-ins-badge').textContent='ACTUAL';
@@ -6503,7 +6665,7 @@ function initClientView(p) {
     clientRefreshAll();
   });
   document.getElementById('client-flood-slider').addEventListener('input', function(){
-    CS.floodIns = parseInt(this.value);
+    CS.floodIns = parseInt(this.value); CS.floodActual = false;
     document.getElementById('client-flood-val').textContent = '$'+CS.floodIns+'/mo';
     clientRefreshAll();
   });
@@ -6543,6 +6705,7 @@ function initClientView(p) {
 
   function clientClearTaxOverride(){
     CS.taxOverride = null;
+    TB = null; taxLenderBase();   /* TAX-SCALE: with no county, Clear goes back to the lender's amount (if the link has one) */
     var el = document.getElementById('client-tax-override');
     if(el) el.value='';
     var wrap = document.getElementById('client-tax-override-wrap');
@@ -6603,7 +6766,10 @@ function initClientView(p) {
     var miniDot = document.getElementById('mini-status-dot');
 
     var noLocation = CS.countyMillRate == null && CS.taxOverride == null;
-    if (!result || result.error || !CS.income || noLocation) {
+    var leftOut = taxLeftOut();   /* TAX-OMIT */
+    var payLabel = document.getElementById('client-housing-label');
+    if (payLabel) payLabel.textContent = leftOut ? 'Payment Before Property Tax' : 'Total Monthly Housing Payment';
+    if (!result || result.error || !CS.income || (noLocation && !leftOut)) {
       if(fill) fill.style.width='0%';
       if(miniFill) miniFill.style.width='0%';
       if(badge) { badge.textContent='Enter your location to get started'; badge.style.background='var(--surface2)'; badge.style.color='var(--text-muted)'; badge.className=''; }
@@ -6642,6 +6808,18 @@ function initClientView(p) {
     var miniStatusEl = document.getElementById('mini-status-dot');
     if(miniStatusEl) miniStatusEl.textContent = badgeText;
     if(badge) { badge.textContent=badgeText; badge.style.background=badgeBg; badge.style.color=badgeColor; badge.className=pulseClass; }
+
+    /* TAX-OMIT: the payment below has no property tax in it, so no DTI is shown until a tax amount is added */
+    if (leftOut) {
+      if(frontEl) frontEl.textContent='\u2014';
+      if(backEl)  backEl.textContent='\u2014';
+      if(miniDti) miniDti.textContent='\u2014';
+      if(miniFront) miniFront.textContent='\u2014';
+      if(fill) { fill.style.width='0%'; fill.className=''; }
+      if(miniFill) miniFill.style.width='0%';
+      if(miniStatusEl) miniStatusEl.textContent='';
+      if(badge) { badge.textContent='Add property tax to see your debt-to-income'; badge.style.background='var(--surface2)'; badge.style.color='var(--text-muted)'; badge.className=''; }
+    }
 
     /* Housing total */
     var htEl = document.getElementById('client-housing-total');
@@ -6697,7 +6875,7 @@ function initClientView(p) {
     }
 
     /* Watermark */
-    clientHandleWatermark(result.overallStatus==='over');
+    clientHandleWatermark(!leftOut && result.overallStatus==='over');
 
     /* Breakdown */
     renderClientBreakdown(result);
@@ -6711,7 +6889,7 @@ function initClientView(p) {
     var sd=function(id,show){var e=document.getElementById(id);if(e)e.style.display=show?'flex':'none';};
 
     s('cbr-pi',  fmt(result.pi));
-    s('cbr-tax', result.monthlyTax!=null?fmt(result.monthlyTax):'\u2014');
+    s('cbr-tax', result.monthlyTax!=null?fmt(result.monthlyTax):(taxLeftOut()?'Left out':'\u2014'));   /* TAX-OMIT: short on purpose, it has to fit the tile on a 320px phone */
     s('cbr-ins', fmt(result.monthlyIns));
 
     sd('cbr-flood-row', CS.floodActive&&result.floodIns>0);
@@ -6787,19 +6965,24 @@ function initClientView(p) {
      CLIENT: TAX & INSURANCE DISPLAY
      ============================================================ */
   function updateClientTaxDisplay(result){
+    paintTag(document.getElementById('client-flood-badge'), !CS.floodActual);
     var taxEl = document.getElementById('client-tax-val');
     var taxBadge = document.getElementById('client-tax-badge');
     if(!taxEl) return;
     if (CS.taxOverride!=null){
       taxEl.textContent=fmt(CS.taxOverride)+'/mo';
-      taxBadge.textContent='ACTUAL'; taxBadge.className='tax-ins-badge badge-actual';
+      paintTag(taxBadge, taxIsScaled() || CS.taxEst);   /* TAX-SCALE / MARK-EST */
     } else if(CS.countyMillRate!=null){
       var taxable=CS.homestead?Math.max(CS.purchasePrice-CONFIG.homesteadExemption,0):CS.purchasePrice;
       taxEl.textContent=fmt((taxable*(CS.countyMillRate/1000))/12)+'/mo';
       taxBadge.textContent='EST'; taxBadge.className='tax-ins-badge badge-est';
+    } else if (CP.taxOmit) {   /* TAX-OMIT */
+      taxEl.textContent='Not added yet'; taxBadge.textContent='Tap the pencil'; taxBadge.className='tax-ins-badge badge-locked';
     } else {
       taxEl.textContent='\u2014'; taxBadge.textContent='Select Location'; taxBadge.className='tax-ins-badge badge-locked';
     }
+    paintTaxLeftOut();
+    paintSliderLock();
     // Stamp mill rate + purchase price for the global handleTaxBillUpload to read
     var millDataEl = document.getElementById('tax-soh-mill-data');
     if (millDataEl) {
@@ -6810,7 +6993,7 @@ function initClientView(p) {
     var insBadge=document.getElementById('client-ins-badge');
     if(CS.insOverride!=null){
       insEl.textContent=fmt(CS.insOverride)+'/mo';
-      insBadge.textContent='ACTUAL'; insBadge.className='tax-ins-badge badge-actual';
+      paintTag(insBadge, CS.insEst);
     } else {
       var insAmt=Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
       insEl.textContent='$'+insAmt+'/mo';
@@ -7078,7 +7261,9 @@ function initClientView(p) {
     }
     /* B9: no county = no property tax in the numbers — don't send or print them */
     if (CS.countyMillRate == null && CS.taxOverride == null) {
-      errEl.textContent='Pick the property location above first, so your summary includes property tax.';
+      errEl.textContent = CP.taxOmit   /* TAX-OMIT */
+        ? 'Add the property tax first (tap the pencil under Est. Property Tax), so your summary shows the full payment.'
+        : 'Pick the property location above first, so your summary includes property tax.';
       errEl.style.display='block'; confirmEl.style.display='none'; return;
     }
     errEl.style.display='none';
@@ -7250,11 +7435,13 @@ function initClientView(p) {
     var price = '$'+Math.round(CS.purchasePrice/1000)+'K';
     var county = CS.countyName ? ' in '+CS.countyName+' County' : '';
     /* Build dynamic inclusions list */
-    var includes = ['taxes', 'insurance'];
+    var taxIn = !(result && !result.error && result.monthlyTax == null);   /* TAX-OMIT: false when the payment has no property tax in it */
+    var includes = taxIn ? ['taxes', 'insurance'] : ['insurance'];
     if (CS.hoa > 0) includes.push('HOA');
     if (CS.floodActive) includes.push('flood insurance');
     if (CS.cddActive && CS.cddAnnual > 0) includes.push('community fee');
     var inclStr = includes.slice(0,-1).join(', ') + (includes.length > 1 ? ' & ' : '') + includes[includes.length-1];
+    if (!taxIn) payment += ' before property tax';
     var payoffBit = CS.paidOff.length ? ', assuming we pay off ' + payoffNames() : '';   /* LENDER FLAG */
     var message = 'Hey, check out what our monthly payment looks like on the '+price+' home'+county+' \u2014 comes out to '+payment+' (including '+inclStr+')'+payoffBit+'. You can adjust the numbers yourself. Chris set this up for us:\n\n'+shareUrl;
 
@@ -7491,7 +7678,7 @@ function initClientView(p) {
     }
     /* The property tax note under the breakdown, in the words Chris picked (Dec 6, 2026). A tax figure that
        was entered as the actual one (the screen's ACTUAL tag) is not called an estimate. */
-    var taxNote = (CS.taxOverride != null
+    var taxNote = (CS.taxOverride != null && !CS.taxEst
       ? 'Depending on when the home last sold, a new owner’s second-year property tax bill can be quite different.'
       : 'Property tax is an estimate. Depending on when the home last sold, a new owner’s second-year bill can be quite different.')
       + ' Ask ' + first + ' about it.';
@@ -7503,7 +7690,7 @@ function initClientView(p) {
       row('Principal & Interest', params.monthly_pi, margin, colW);
       row('Property Tax', params.monthly_tax, margin, colW, { tag: taxTag });
       row('Home Insurance', params.monthly_ins, margin, colW, { tag: insTag });
-      if (CS.floodActive) row('Flood Insurance', params.flood, margin, colW);
+      if (CS.floodActive) row('Flood Insurance', params.flood, margin, colW, { tag: CS.floodActual ? 'ACTUAL' : 'EST' });
       if (CS.hoa > 0) row('HOA', params.hoa, margin, colW);
       if (CS.cddActive) row('Community Fee (CDD)', params.cdd, margin, colW);
       if (params.pmi !== 'None') row('Mortgage Insurance', params.pmi, margin, colW, { tag: miTag });
@@ -7851,7 +8038,10 @@ function initClientView(p) {
         text: 'The big number is your <b>debt-to-income ratio (DTI)</b>: your new house payment plus your other monthly debts, as a percentage of your monthly income before taxes. The small one counts only the house payment. The loan you’re applying for has DTI limits. <b class="b6-good">Green:</b> Ratios look good! <b class="b6-heads-up">Yellow:</b> DTI is approaching the limit. <b class="b6-over">Red:</b> Give ' + first + ' a call.' },
       { title: 'Your monthly payment',
         parts: function(){ return [byId('client-compact-grid')]; },
-        text: 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.' },
+        text: function(){   /* TAX-OMIT: says "before property tax" while the card does */
+          return /before property tax/i.test((byId('client-housing-label') || {}).textContent || '')
+            ? 'Your monthly payment <b>before property tax</b>: the loan, insurance, and any HOA or mortgage insurance. Property tax isn\u2019t in it yet. Add it under <b>Est. Property Tax</b> to see your full payment and your debt-to-income ratio.'
+            : 'Your total monthly payment: the loan, taxes, insurance, and any HOA or mortgage insurance. It updates as you go and stays in view while you scroll.'; } },
       { title: 'What ' + first + ' loaded for you',
         parts: function(){ return [q('.b6-basis')]; },
         text: 'The income and monthly debts shown were calculated for you by ' + first + ' after reviewing the information you submitted. They stay the same no matter which home you look at. Curious how ' + first + ' got these numbers, or something looks off? ' + first + ' is happy to walk you through it.' },
