@@ -134,6 +134,7 @@ const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
   'ad',    // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
   'nt',    // nt = 1 when the lender left property tax out of the link on purpose (Dec 20, 2026); then no cn, mr or tax travels
+  'txe', 'ine', 'fla',   // MARK-EST (Dec 21, 2026): tax / insurance marked as an estimate; flood marked as actual
   'tqp',   // tqp = the price a tax amount belongs to, on a link with no county, once the client has moved the price (Dec 20, 2026)
   'dl', 'po'];   // Paid-off debts (Chris, Dec 13, 2026): dl = each debt "name~payment~payoff~1/0" joined by "|" (1 = the
                  // client may mark it paid off; payoff = about how much it takes to pay it off, entered by the lender);

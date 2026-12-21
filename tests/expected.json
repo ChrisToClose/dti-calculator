@@ -716,6 +716,7 @@
       "client-tax-label": "Est. Property Tax",
       "client-tax-val": "$528/mo",
       "client-tax-badge": "EST",
+      "client-flood-badge": "EST",
       "client-flood-val": "$150/mo",
       "client-cdd-hint": "Monthly: $150/mo — added to housing payment"
     }

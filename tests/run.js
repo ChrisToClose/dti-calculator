@@ -2221,6 +2221,62 @@ async function readScreen(page, pattern) {
     if (problems.length) failures.push('TF. Tax amount with no county follows the price, sliders not frozen — ' + problems.join(' | '));
   }
 
+  /* ME. Mark as estimate (v9.9.0, Chris, Dec 21, 2026: "i need the ability to add est tag even when i type a number in
+     for flood insruance or hoi or taxes", lender screen only; the client sees the same tags; flood gets a typed box). */
+  {
+    const problems = [];
+    const pg = await context.newPage();
+    pg.on('pageerror', (e) => problems.push('page error: ' + e.message));
+    const want = (label, got, exp) => { if (JSON.stringify(got) !== JSON.stringify(exp)) problems.push(`${label}: want ${JSON.stringify(exp)}, got ${JSON.stringify(got)}`); };
+    try {
+      await pg.goto(PAGE);
+      await pg.waitForFunction(() => typeof calcAll === 'function' && typeof S === 'object');
+      const lenderRun = (steps) => pg.evaluate((steps) => {
+        steps.forEach(([id, v]) => {
+          const el = document.getElementById(id);
+          if (el.type === 'checkbox') { el.checked = v; el.dispatchEvent(new Event('change', { bubbles: true })); }
+          else { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+        });
+        const t = (id) => document.getElementById(id).textContent.trim();
+        return { tax: t('tax-badge'), ins: t('ins-badge'), flood: t('flood-badge'), floodVal: t('flood-val'),
+          rows: ['tax', 'ins', 'flood'].map((k) => !document.getElementById(k + '-est-row').hidden), link: buildClientUrl() };
+      }, steps);
+      await pg.evaluate(() => { Object.assign(S, { clientName: 'Test', priceTouched: true, downTouched: true, income: 11000, rate: 7, countyName: 'Pinellas', countyMillRate: 17.43 }); refreshAll(); });
+      let L = await lenderRun([['flood-toggle', true]]);
+      want('nothing typed', [L.tax, L.ins, L.flood, L.rows], ['EST', 'EST', 'EST', [false, false, false]]);
+      L = await lenderRun([['tax-override-input', '300'], ['ins-override-input', '150'], ['flood-override-input', '137']]);
+      want('typed amounts', [L.tax, L.ins, L.flood, L.floodVal, L.rows], ['ACTUAL', 'ACTUAL', 'ACTUAL', '$137/mo', [true, true, true]]);
+      const actualUrl = L.link;
+      L = await lenderRun([['tax-est-toggle', true], ['ins-est-toggle', true], ['flood-est-toggle', true]]);
+      want('marked as estimate', [L.tax, L.ins, L.flood], ['EST', 'EST', 'EST']);
+      const q = new URL(L.link).searchParams;
+      want('link values', ['tax', 'ins', 'fi', 'txe', 'ine', 'fla'].map((k) => q.get(k)), ['300', '150', '137', '1', '1', null]);
+      const readClient = async (url) => {
+        await pg.goto(url); await pg.waitForFunction(() => document.getElementById('client-back-dti')); await pg.waitForTimeout(250);
+        return pg.evaluate(() => { const t = (id) => document.getElementById(id).textContent.trim();
+          return [t('client-tax-val'), t('client-tax-badge'), t('client-ins-val'), t('client-ins-badge'), t('client-flood-val'), t('client-flood-badge')]; });
+      };
+      const share = () => pg.evaluate(async () => { let d = null; navigator.share = (x) => { d = x; return Promise.resolve(); };
+        document.getElementById('btn-share-scenario').click(); await new Promise((r) => setTimeout(r, 150)); return (d || {}).url || ''; });
+      const estUrl = L.link;
+      const marked = ['$300/mo', 'EST', '$150/mo', 'EST', '$137/mo', 'EST'];
+      want('client sees estimates', await readClient(estUrl), marked);
+      const shared = await share();
+      want('client-shared link keeps them', await readClient(shared), marked);
+      want('client sees actuals on an unmarked link', await readClient(actualUrl), ['$300/mo', 'ACTUAL', '$150/mo', 'ACTUAL', '$137/mo', 'ACTUAL']);
+      // clearing or re-pricing drops the mark
+      await pg.goto(PAGE); await pg.waitForFunction(() => typeof S === 'object');
+      await lenderRun([['tax-override-input', '300'], ['tax-est-toggle', true], ['tax-override-input', '']]);
+      L = await lenderRun([['tax-override-input', '310']]);
+      want('a new amount after clearing starts as ACTUAL', L.tax, 'ACTUAL');
+      await lenderRun([['flood-toggle', true], ['flood-override-input', '137']]);
+      L = await lenderRun([['flood-slider', '200']]);
+      want('moving the flood slider is an estimate again', [L.flood, L.floodVal, L.rows[2]], ['EST', '$200/mo', false]);
+    } catch (e) { problems.push(String(e.message || e)); }
+    await pg.close();
+    if (problems.length) failures.push('ME. Mark as estimate — ' + problems.join(' | '));
+  }
+
   /* DW. Debt boxes have room (Dec 13, 2026: on a computer the monthly payment box shrank to about 21px inside and hid the
      number once the name and payoff boxes came in). At phone, tablet and computer widths, "Store card", "1919" and "50000"
      fit inside their boxes. */
