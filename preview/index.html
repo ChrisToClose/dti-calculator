@@ -1275,7 +1275,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 #client-thermo-section #client-compact-grid > #cbr-shortfall-row { color: var(--b6-over-text); }
 #client-thermo-section .b6-tile { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 9.5px; padding: 1px 0; min-width: 0; }
 #client-thermo-section .b6-tile > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#cbr-pi-row > span:first-child, #cbr-flood-row > span:first-child, #cbr-hoa-row > span:first-child, #cbr-cdd-row > span:first-child { flex: 1; }   /* the rows with no EST tag */
+#cbr-pi-row > span:first-child, #cbr-flood-row > span:first-child, #cbr-hoa-row > span:first-child, #cbr-cdd-row > span:first-child { flex: 1; }   /* the rows with no EST tag (flood keeps this until its tag is on) */
 #client-thermo-section .b6-tile > span:last-child { font-weight: 700; flex-shrink: 0; white-space: nowrap; color: var(--b6-ink); }
 /* Flood, HOA and CDD show only when they apply; the page's code switches them (and Mortgage Ins.) on and off. */
 #client-thermo-section #cbr-flood-row, #client-thermo-section #cbr-hoa-row, #client-thermo-section #cbr-cdd-row { display: none; }
@@ -2042,6 +2042,10 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
               <input type="number" id="pmi-override" min="0" step="1" placeholder="Leave blank to use estimate">
             </div>
             <span class="field-hint">If entered, locks the PMI value in the client view</span>
+          </div>
+          <div class="toggle-row est-mark-row" id="pmi-est-row" hidden>
+            <label class="toggle"><input type="checkbox" id="pmi-est-toggle"><div class="toggle-track"></div></label>
+            <label for="pmi-est-toggle">Mark as estimate (EST)</label>
           </div>
           <div id="jumbo-disclaimer" class="info-box" style="display:none;background:#fdf0f0;border-left-color:#e74c3c;color:#7a1010;margin-top:10px;">
             &#9888; Loan exceeds $<span id="jumbo-limit-text"></span> (Jumbo). PMI shown is an estimate — obtain an actual MI quote.
@@ -3085,7 +3089,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.9.0',
+  version: '9.10.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3496,7 +3500,7 @@ var S = {
   income:0, otherDebts:0, debtList:[],
   countyName:null, countyMillRate:null,
   homestead:true, taxOverride:null, insOverride:null,
-  taxEst:false, insEst:false, floodTyped:false, floodEst:false,   /* MARK-EST: a typed amount he marked as an estimate */
+  taxEst:false, insEst:false, floodTyped:false, floodEst:true, pmiEst:false,   /* MARK-EST: an amount he marked as an estimate; flood starts as one */
   taxOmit:false,   /* TAX-OMIT (Dec 20, 2026): true = leave property tax out of this client's link and of the numbers here */
   floodActive:false, floodIns:100,
   cddActive:false, cddAnnual:0,
@@ -4278,8 +4282,9 @@ function refreshAllInner() {
   /* MARK-EST: each switch shows only when there is a typed (or pulled) amount to mark */
   paintEstSwitch('tax', S.taxOverride!=null && !S.taxOmit, S.taxEst);
   paintEstSwitch('ins', S.insOverride!=null, S.insEst);
-  paintEstSwitch('flood', S.floodTyped, S.floodEst);
-  paintTag(document.getElementById('flood-badge'), !S.floodTyped || S.floodEst);
+  paintEstSwitch('flood', S.floodActive, S.floodEst);   /* shows for a slider amount too (Chris, Dec 21, 2026) */
+  paintEstSwitch('pmi', S.pmiOverride!=null, S.pmiEst);
+  paintTag(document.getElementById('flood-badge'), S.floodEst);
 
   /* PMI card visibility */
   updatePmiCardVisibility();
@@ -4852,7 +4857,7 @@ document.getElementById('tax-override-input').addEventListener('input',function(
 document.getElementById('tax-override-clear').addEventListener('click',function(){clearTaxOverride();refreshAll();});
 function paintTag(el,est){ el.textContent=est?'EST':'ACTUAL'; el.className='tax-ins-badge '+(est?'badge-est':'badge-actual'); }
 function paintEstSwitch(kind,show,on){ document.getElementById(kind+'-est-row').hidden=!show; document.getElementById(kind+'-est-toggle').checked=!!on; }
-['tax','ins','flood'].forEach(function(k){
+['tax','ins','flood','pmi'].forEach(function(k){
   document.getElementById(k+'-est-toggle').addEventListener('change',function(){ S[k+'Est']=this.checked; refreshAll(); });
 });
 function clearTaxOverride(){
@@ -4906,7 +4911,8 @@ document.getElementById('flood-toggle').addEventListener('change',function(){
 });
 document.getElementById('flood-override-input').addEventListener('input',function(){
   var v=parseFloat(this.value);
-  if(!isFinite(v)||v<0){ S.floodTyped=false; S.floodEst=false; refreshAll(); return; }   /* emptied: the amount stays, as an estimate */
+  if(!isFinite(v)||v<0){ S.floodTyped=false; S.floodEst=true; refreshAll(); return; }   /* emptied: the amount stays, as an estimate */
+  if(!S.floodTyped) S.floodEst=false;   /* a freshly typed amount reads ACTUAL until he marks it */
   S.floodIns=v; S.floodTyped=true;
   document.getElementById('flood-slider').value=v;
   document.getElementById('flood-val').textContent='$'+v.toLocaleString()+'/mo';
@@ -4914,7 +4920,7 @@ document.getElementById('flood-override-input').addEventListener('input',functio
 });
 document.getElementById('flood-slider').addEventListener('input',function(){
   S.floodIns=parseInt(this.value);
-  S.floodTyped=false; S.floodEst=false; document.getElementById('flood-override-input').value='';
+  S.floodTyped=false; S.floodEst=true; document.getElementById('flood-override-input').value='';
   document.getElementById('flood-val').textContent='$'+S.floodIns+'/mo';
   refreshAll();
 });
@@ -4927,7 +4933,7 @@ document.querySelectorAll('input[name="fico"]').forEach(function(r){
 });
 document.getElementById('pmi-override').addEventListener('focus',function(){if(this.value==='0'||this.value===0)this.value='';});
 document.getElementById('pmi-override').addEventListener('input',function(){
-  S.pmiOverride=this.value===''?null:parseFloat(this.value); refreshAll();
+  S.pmiOverride=this.value===''?null:parseFloat(this.value); if(S.pmiOverride==null) S.pmiEst=false; refreshAll();
 });
 
 /* ============================================================
@@ -5002,10 +5008,11 @@ function buildClientUrl(){
   if (S.floodActive)                          { p.fld = '1'; if(S.floodIns !== URL_DEFAULTS.fi) p.fi = S.floodIns; }
   if (S.taxEst && p.tax != null)                p.txe = '1';   /* MARK-EST */
   if (S.insEst && p.ins != null)                p.ine = '1';
-  if (S.floodActive && S.floodTyped && !S.floodEst) p.fla = '1';   /* flood is an estimate unless he typed it and left it unmarked */
+  if (S.floodActive && !S.floodEst)             p.fla = '1';   /* flood is an estimate unless it reads ACTUAL on this screen */
   if (S.cddActive)                            { p.cdd = '1'; if(S.cddAnnual > 0) p.ca = S.cddAnnual; }
   if (S.ficoVal !== URL_DEFAULTS.fco)           p.fco = S.ficoVal;
   if (S.pmiOverride != null)                    p.pmi = S.pmiOverride;
+  if (S.pmiEst && p.pmi != null)                p.pme = '1';
   if (S.rentalActive)                         { p.ren = '1'; if(S.grossRent > 0) p.grn = S.grossRent; if(S.departingPitia > 0) p.pit = S.departingPitia; }
   if (S.clientName)                            p.nm  = S.clientName;
   if (S.coBorrowerName)                        p.nm2 = S.coBorrowerName;
@@ -5770,6 +5777,7 @@ function readClientLink(p) {
     taxEst:        p.get('txe') === '1',   /* MARK-EST */
     insEst:        p.get('ine') === '1',
     floodActual:   p.get('fla') === '1',
+    pmiEst:        p.get('pme') === '1',
     floodActive:   p.get('fld') === '1',
     floodIns:      num('fi',  'Flood insurance',  100,  0, BIG),
     cddActive:     p.get('cdd') === '1',
@@ -6142,6 +6150,7 @@ function initClientView(p) {
     put('txe', CS.taxOverride != null && CS.taxEst, '1');   /* MARK-EST */
     put('ine', CS.insOverride != null && CS.insEst, '1');
     put('fla', CS.floodActive && CS.floodActual, '1');
+    put('pme', CP.pmiOverride != null && CP.pmiEst, '1');
     put('cdd', CS.cddActive, '1');
     put('ca',  CS.cddActive && CS.cddAnnual > 0, CS.cddAnnual);
     put('ad',  !!clientHouse.text, clientHouse.text);   /* LENDER-ADDR: the home on screen right now (or none) */
@@ -6914,9 +6923,9 @@ function initClientView(p) {
       if(pmiBadge && CS.loanType==='CONV' && CP.pmiOverride!=null){
         var hasDrift = pmiQuoteDrifted();
         pmiBadge.style.display = '';
-        if(hasDrift){
+        if(hasDrift || CP.pmiEst){
           pmiBadge.textContent = 'EST';
-          pmiBadge.title = "Estimate based on Chris's quote, adjusted to your new price and down payment";
+          pmiBadge.title = hasDrift ? "Estimate based on Chris's quote, adjusted to your new price and down payment" : 'Estimate';
           pmiBadge.style.background = '#e67e22';
           pmiBadge.style.color = '#fff';
         } else {
@@ -7025,7 +7034,7 @@ function initClientView(p) {
   function b6BarTags(result){
     try {
       var t = b6ScreenTags({ pmi: result && !result.error && result.monthlyMI > 0 ? 'yes' : 'None' });
-      [['tax', 'cbr-tax'], ['ins', 'cbr-ins'], ['mi', 'cbr-mi']].forEach(function(pair){
+      [['tax', 'cbr-tax'], ['ins', 'cbr-ins'], ['mi', 'cbr-mi'], ['flood', 'cbr-flood']].forEach(function(pair){
         var val = document.getElementById(pair[1]), row = val && val.parentElement;
         if (!row) return;
         var tag = row.querySelector('.b6-est');
@@ -7498,6 +7507,7 @@ function initClientView(p) {
     return {
       tax: screenTag('client-tax-badge', ['EST', 'ACTUAL']),
       ins: screenTag('client-ins-badge', ['EST', 'ACTUAL']),
+      flood: CS.floodActive ? screenTag('client-flood-badge', ['EST', 'ACTUAL']) : '',
       mi: CS.loanType === 'CONV' && params.pmi !== 'None' ? (screenTag('cbr-pmi-badge', ['EST', 'QUOTED']) || 'EST') : '',
     };
   }

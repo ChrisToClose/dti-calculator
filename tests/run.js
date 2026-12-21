@@ -2239,11 +2239,15 @@ async function readScreen(page, pattern) {
         });
         const t = (id) => document.getElementById(id).textContent.trim();
         return { tax: t('tax-badge'), ins: t('ins-badge'), flood: t('flood-badge'), floodVal: t('flood-val'),
-          rows: ['tax', 'ins', 'flood'].map((k) => !document.getElementById(k + '-est-row').hidden), link: buildClientUrl() };
+          rows: ['tax', 'ins', 'flood'].map((k) => !document.getElementById(k + '-est-row').hidden), pmiRow: !document.getElementById('pmi-est-row').hidden, link: buildClientUrl() };
       }, steps);
       await pg.evaluate(() => { Object.assign(S, { clientName: 'Test', priceTouched: true, downTouched: true, income: 11000, rate: 7, countyName: 'Pinellas', countyMillRate: 17.43 }); refreshAll(); });
       let L = await lenderRun([['flood-toggle', true]]);
-      want('nothing typed', [L.tax, L.ins, L.flood, L.rows], ['EST', 'EST', 'EST', [false, false, false]]);
+      want('nothing typed', [L.tax, L.ins, L.flood, L.rows, L.pmiRow], ['EST', 'EST', 'EST', [false, false, true], false]);
+      // v9.10.0: a slider amount can be marked actual; a typed PMI quote can be marked as an estimate
+      L = await lenderRun([['flood-est-toggle', false]]);
+      want('slider amount marked actual', [L.flood, new URL(L.link).searchParams.get('fla')], ['ACTUAL', '1']);
+      await lenderRun([['flood-est-toggle', true]]);
       L = await lenderRun([['tax-override-input', '300'], ['ins-override-input', '150'], ['flood-override-input', '137']]);
       want('typed amounts', [L.tax, L.ins, L.flood, L.floodVal, L.rows], ['ACTUAL', 'ACTUAL', 'ACTUAL', '$137/mo', [true, true, true]]);
       const actualUrl = L.link;
@@ -2271,7 +2275,27 @@ async function readScreen(page, pattern) {
       want('a new amount after clearing starts as ACTUAL', L.tax, 'ACTUAL');
       await lenderRun([['flood-toggle', true], ['flood-override-input', '137']]);
       L = await lenderRun([['flood-slider', '200']]);
-      want('moving the flood slider is an estimate again', [L.flood, L.floodVal, L.rows[2]], ['EST', '$200/mo', false]);
+      want('moving the flood slider is an estimate again', [L.flood, L.floodVal, L.rows[2]], ['EST', '$200/mo', true]);
+      // PMI quote: QUOTED unless marked; the flood box in the payment card is tagged like its neighbors
+      const tiles = async (url) => { await pg.goto(url); await pg.waitForFunction(() => document.getElementById('client-back-dti')); await pg.waitForTimeout(250);
+        return pg.evaluate(() => { const on = (id) => !!document.getElementById(id).parentElement.querySelector('.b6-est.on');
+          return { mi: document.getElementById('cbr-pmi-badge').textContent.trim(), miTile: on('cbr-mi'), floodTile: on('cbr-flood'), back: location.href }; }); };
+      const fresh = async (steps) => { await pg.goto(PAGE); await pg.waitForFunction(() => typeof S === 'object');
+        await pg.evaluate(() => { Object.assign(S, { clientName: 'Test', priceTouched: true, downTouched: true, income: 11000, rate: 7, countyName: 'Pinellas', countyMillRate: 17.43 }); refreshAll(); });
+        return lenderRun(steps); };
+      L = await fresh([['flood-toggle', true], ['pmi-override', '90']]);
+      want('quote typed: switch shows', [L.pmiRow, new URL(L.link).searchParams.get('pme')], [true, null]);
+      let C = await tiles(L.link);
+      want('unmarked quote and slider flood', [C.mi, C.miTile, C.floodTile], ['QUOTED', false, true]);
+      L = await fresh([['flood-toggle', true], ['flood-override-input', '137'], ['pmi-override', '90'], ['pmi-est-toggle', true]]);
+      want('quote marked', new URL(L.link).searchParams.get('pme'), '1');
+      C = await tiles(L.link);
+      want('marked quote; actual flood has no tag', [C.mi, C.miTile, C.floodTile], ['EST', true, false]);
+      const sharedQ = await share();
+      C = await tiles(sharedQ);
+      want('client-shared link keeps the PMI mark', [C.mi, C.miTile], ['EST', true]);
+      L = await fresh([['pmi-override', '90'], ['pmi-est-toggle', true], ['pmi-override', ''], ['pmi-override', '95']]);
+      want('a new quote after clearing is unmarked', new URL(L.link).searchParams.get('pme'), null);
     } catch (e) { problems.push(String(e.message || e)); }
     await pg.close();
     if (problems.length) failures.push('ME. Mark as estimate — ' + problems.join(' | '));
