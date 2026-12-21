@@ -27,17 +27,68 @@ let lastEmail = null;
 let emailjsStatus = 200;   // set to 500 to make the fake EmailJS refuse
 let turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
 let realieCalls = 0;
-let pinellasParcels = [];
-let pinellasDown = null;   // null = county answers normally; 'json-error' / 'http-500' / 'html' = county is broken
+let pinellasAccounts = [];   // fake Pinellas Tax Collector accounts (see acct() below)
+let pinellasDown = null;     // null = county site answers normally; 'http-500' / 'html' / 'no-tables' = it is broken
+let pinellasSearches = [];   // what was typed into the county search box
 let googleCalls = 0, lastGoogleBody = null;
-const parcel = (site, legal, taxes) => ({ PARCELID_DSP1: 'P-' + site, STRAP: '1', TAXABLE_VALUE: 200000, HOMESTEAD: 'No', HOMESTEAD_EXEMP: 0, TAXES: taxes || 4000, SITE_ADDRESS: site, SITE_CITY: 'ST PETERSBURG', SITE_ZIP: '33701', LEGAL: legal || 'LOT 1', LAND_VALUE: 50000, IMP_VALUE: 150000, NEW_CONST_VALUE: 0, SALEPRICE1: 0 });
+/* A fake Pinellas Tax Collector account. Rates are the full-price millage per authority; the bill's
+   "Charged" column is shown AFTER the 4% early-payment discount, like the real site on Dec 21, 2026. */
+const acct = (street, o = {}) => ({ id: 'R' + (100000 + Math.abs([...street].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 899999), street, city: 'ST PETERSBURG', year: 2026,
+  rates: o.rates || [['GENERAL FUND', 4.4989], ['SCHOOL-STATE LAW', 3.0250], ['ST PETERSBURG', 6.4525]],
+  taxable: o.taxable || { 'GENERAL FUND': 357730, 'SCHOOL-STATE LAW': 384141, 'ST PETERSBURG': 357730 },
+  assessed: o.assessed || 409141, exemptions: o.exemptions || [['ADDITIONAL HOMESTEAD', 26411], ['HOMESTEAD', 25000]], type: o.type || 'Real Estate', ...o });
+const fullPrice = (a) => Math.round(a.rates.reduce((s, [n, r]) => s + Math.round(a.taxable[n] * r) / 1000, 0) * 100) / 100;
+const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const tr = (cells, th) => '<tr>' + cells.map((c) => `<${th ? 'th' : 'td'}>${c}</${th ? 'th' : 'td'}>`).join('') + '</tr>';
+function siteDetailHtml(a) {
+  const tax = fullPrice(a), charged = Math.round(tax * 0.96 * 100) / 100;
+  const tbl = (id, head, rows) => `<table id="${id}">${tr(head, true)}${rows.map((r) => tr(r)).join('')}</table>`;
+  return `<html><body><table class="property-info-table" id="MainContent_PropertyGeneralInfo"><tr><td>Property Tax Account: <b>${a.id}</b> SECRET OWNER</td></tr></table>
+  <b>Year:</b> ${a.year} <b>Property Type:</b> ${a.type}
+  ${a.down === 'no-tables' ? '' : tbl('MainContent_PropertyContainer_tpTaxes_TaxesGrid', ['Authority/Fund', 'Tax Rate', 'Charged', 'Paid', 'Due'],
+    [...a.rates.map(([n, r]) => [n, r.toFixed(4), money(Math.round(a.taxable[n] * r * 0.96) / 1000), '$0.00', '$0.00']), ['TOTAL', a.rates.reduce((s, [, r]) => s + r, 0).toFixed(4), money(charged), '$0.00', '$0.00']])}
+  ${tbl('MainContent_PropertyContainer_tpAssessments_ExemptionsGrid', ['Exemption', 'Amount'], a.exemptions.map(([n, v]) => [n, v.toLocaleString('en-US')]))}
+  ${tbl('MainContent_PropertyContainer_tpAssessments_TaxableValuesGrid', ['Authority', 'Assessed', 'Exemption', 'Taxable'],
+    a.rates.map(([n]) => [n, a.assessed.toLocaleString('en-US'), (a.assessed - a.taxable[n]).toLocaleString('en-US'), a.taxable[n].toLocaleString('en-US')]))}
+  </body></html>`;
+}
+function siteResultsHtml(list, total) {
+  return `<html><body><span>Showing records 1-${list.length} of ${total || list.length} records found.</span>` + list.map((a, i) =>
+    `<div id="MainContent_ListView1_PropertyTaxResults_${i}" class="card mb-3 result-table"><div class="card-body"><h5 class="card-title"><a href="PropertyDetail?p=${a.id}&amp;y=${a.year}&amp;b=1${i}">${a.id} - SECRET OWNER</a></h5>
+     <div class="row"><div class="col-12 col-md-6 mb-2"><i><b>Mailing Address</b></i><br> SECRET OWNER<br>1 MAIL ST</div><div class="col-12 col-md-6 mb-2"><i><b>Property Address</b></i><br />\r\n   ${a.street.replace(/^(\d+) /, '$1  ')}</br>${a.city}\r\n  </div></div></div></div>`).join('') + '</body></html>';
+}
+function pinellasSite(url, opts) {
+  const u = new URL(url);
+  if (pinellasDown === 'http-500') return new Response('Server Error', { status: 500 });
+  if (u.pathname === '/AccountSearch' && (!opts || !opts.method || opts.method === 'GET')) {
+    if (pinellasDown === 'html') return new Response('<html>Maintenance</html>', { status: 200 });
+    return new Response('<html><form><input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="vs123" /><input type="hidden" name="__EVENTVALIDATION" value="ev456" /></form></html>',
+      { status: 200, headers: { 'Set-Cookie': 'ASP.NET_SessionId=abc; path=/; HttpOnly' } });
+  }
+  if (u.pathname === '/AccountSearch') {
+    const form = new URLSearchParams(String(opts.body));
+    const cookie = (opts.headers && (opts.headers.Cookie || opts.headers.cookie)) || '';
+    if (!/ASP.NET_SessionId=abc/.test(cookie) || form.get('__VIEWSTATE') !== 'vs123' || form.get('__EVENTTARGET') !== 'ctl00$MainContent$btnSearch') return new Response('<html>Session expired</html>', { status: 200 });
+    const q = form.get('ctl00$MainContent$txtSearchCriteria').toUpperCase().trim();
+    pinellasSearches.push(q);
+    const hits = pinellasAccounts.filter((a) => a.street.toUpperCase().startsWith(q));
+    return new Response(hits.length ? siteResultsHtml(hits.slice(0, 10), hits.length) : '<html><span>No Records Found</span></html>', { status: 200 });
+  }
+  if (u.pathname === '/PropertyDetail') {
+    const a = pinellasAccounts.find((x) => x.id === u.searchParams.get('p'));
+    if (!a) return new Response('Not found', { status: 404 });
+    return new Response(siteDetailHtml({ ...a, down: pinellasDown }), { status: 200 });
+  }
+  return new Response('?', { status: 404 });
+}
 let realieAnswer = { status: 200, body: { property: {
   propertyIdentification: { county: 'MIAMI-DADE', currentOwner: { ownerName: 'SECRET OWNER' } },
   propertyLocation: { addressFull: '1 TEST ST APT 5, MIAMI, FL 33101', unitNumberStripped: '5' },
   valuationInformation: { totalAssessedValue: 300000, exemptions: [{ exemptionType: 'Homestead' }] },
   taxInformation: { taxAmount: 3911.5, taxYear: 2024 }, mortgages: [{ amount: 1 }] }, otherResults: [] } };
-globalThis.fetch = async function (url) {
+globalThis.fetch = async function (url, opts) {
   url = String(url);
+  if (url.includes('pinellas.floridatax.us')) return pinellasSite(url, opts);
   if (url.includes('api.emailjs.com')) { lastEmail = JSON.parse(arguments[1].body); if (emailjsStatus !== 200) return new Response('Nope', { status: emailjsStatus }); emailsSent++; return new Response('OK', { status: 200 }); }
   if (url.includes('places.googleapis.com/v1/places:autocomplete')) { googleCalls++; lastGoogleBody = JSON.parse(arguments[1].body); return new Response(JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'ChIJ_abcdefghij123', text: { text: '4900 Brittany Dr S, St. Petersburg, FL, USA' }, structuredFormat: { mainText: { text: '4900 Brittany Dr S' }, secondaryText: { text: 'St. Petersburg, FL, USA' } } } },
@@ -47,12 +98,6 @@ globalThis.fetch = async function (url) {
     { longText: '1808', shortText: '1808', types: ['subpremise'] }, { longText: 'St. Petersburg', shortText: 'St. Petersburg', types: ['locality', 'political'] },
     { longText: 'Pinellas County', shortText: 'Pinellas County', types: ['administrative_area_level_2', 'political'] },
     { longText: 'Florida', shortText: 'FL', types: ['administrative_area_level_1'] }, { longText: '33715', shortText: '33715', types: ['postal_code'] } ] }), { status: 200 }); }
-  if (url.includes('egis.pinellas.gov')) {
-    if (pinellasDown === 'json-error') return new Response(JSON.stringify({ error: { code: 500, message: 'Service PublicWebGIS/Parcels/MapServer not started ', details: [] } }), { status: 200 });
-    if (pinellasDown === 'http-500') return new Response('Server Error', { status: 500 });
-    if (pinellasDown === 'html') return new Response('<html>Maintenance</html>', { status: 200 });
-    return new Response(JSON.stringify({ features: pinellasParcels.map((a) => ({ attributes: a })) }), { status: 200 });
-  }
   if (url.includes('app.realie.ai')) { realieCalls++; return new Response(JSON.stringify(realieAnswer.body), { status: realieAnswer.status }); }
   if (url.includes('turnstile/v0/siteverify')) return new Response(JSON.stringify(turnstileAnswer), { status: 200 });
   throw new Error('unexpected outside call: ' + url);
@@ -262,37 +307,69 @@ async function lookup(env, body) {
 {
   const env = baseEnv(); env.LOOKUP_KV = fakeKV();
   const ask = async (address, unit) => (await lookup(env, { address, unit: unit || '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' })).body;
-  pinellasParcels = [parcel('100 MAIN AVE')];
+  pinellasAccounts = [acct('100 MAIN AVE')];
   let r = await ask('100 Main St');
   check('Q5: typed Main St, only Main Ave exists → asks to confirm', r.needs_confirmation === true && /100 MAIN AVE/.test(r.address_confirmed || ''), JSON.stringify(r));
-  pinellasParcels = [parcel('100 S MAIN ST')];
+  pinellasAccounts = [acct('100 S MAIN ST')];
   r = await ask('100 N Main St');
-  check('Q5: typed N Main, only S Main exists → asks to confirm', r.needs_confirmation === true, JSON.stringify(r));
-  pinellasParcels = [parcel('100 MAIN ST'), parcel('100 MAIN AVE')];
+  check('Q5: typed N Main, only S Main exists → never auto-used (asks to confirm or says not found)', r.needs_confirmation === true || /not found/i.test(r.error || ''), JSON.stringify(r));
+  pinellasAccounts = [acct('100 MAIN ST'), acct('100 MAIN AVE')];
   r = await ask('100 Main St');
   check('Q5: exact match → used without asking', r.needs_confirmation === false && /^100 MAIN ST/.test(r.address_confirmed || ''), JSON.stringify(r));
   r = await ask('100 Main Street');
   check('Q5: "Street" spelled out still counts as an exact match', r.needs_confirmation === false, JSON.stringify(r));
-  pinellasParcels = [parcel('200 OCEAN DR', 'OCEAN CONDO')];
-  r = await ask('200 Ocean Dr', '5');
-  check('Q5: unit typed but not on the county record → asks to confirm', r.needs_confirmation === true && /unit 5/i.test(r.confirm_reason || ''), JSON.stringify(r));
-  pinellasParcels = [parcel('200 OCEAN DR', 'OCEAN CONDO UNIT 5'), parcel('200 OCEAN DR', 'OCEAN CONDO UNIT 6')];
-  r = await ask('200 Ocean Dr', '5');
-  check('Q5: unit found on the county record → used without asking', r.needs_confirmation === false, JSON.stringify(r));
+  pinellasAccounts = [acct('1299 SAVONA DR NE')];
+  r = await ask('1299 Savona Dr');
+  check('Q5: typed without N/S/E/W but the county has NE → asks to confirm', r.needs_confirmation === true && /1299 SAVONA DR NE/.test(r.address_confirmed || ''), JSON.stringify(r));
+  pinellasAccounts = [acct('4900 BRITTANY DR S 409'), acct('4900 BRITTANY DR S 410')];
+  r = await ask('4900 Brittany Dr S', '409');
+  check('Q5: condo unit found on the county record → used without asking, written as UNIT 409', r.needs_confirmation === false && /4900 BRITTANY DR S UNIT 409/.test(r.address_confirmed || '') && r.unit_verified === true, JSON.stringify(r));
+  r = await ask('4900 Brittany Dr S Apt 410');
+  check('Q5: unit typed inside the address is picked up too', r.needs_confirmation === false && /UNIT 410/.test(r.address_confirmed || ''), JSON.stringify(r));
+  r = await ask('4900 Brittany Dr S', '999');
+  check('condo unit that does not exist → "not found" asking to check the unit', /not found/i.test(r.error || '') && /unit 999/i.test(r.error || ''), JSON.stringify(r));
+  pinellasAccounts = [acct('200 OCEAN DR 5'), acct('200 OCEAN DR 6')];
+  r = await ask('200 Ocean Dr');
+  check('condo typed without a unit → asks for the Unit / Apt #', /Unit \/ Apt #/.test(r.error || ''), JSON.stringify(r));
+  pinellasAccounts = [acct('300 PINE ST', { type: 'Real Estate' }), acct('300 PINE ST', { type: 'Real Estate' })];
+  r = await ask('300 Pine St');
+  check('two accounts at one address → asks for the unit', /2 accounts/.test(r.error || ''), JSON.stringify(r));
 }
-/* 12b. Pinellas county server down (Dec 21, 2026 "Service ... not started") — plain words, no county jargon, tells him what to do */
+/* 12a. Pinellas numbers come from the Tax Collector bill: FULL-PRICE tax (not the discounted "Charged"), exemptions, millage */
 {
   const env = baseEnv(); env.LOOKUP_KV = fakeKV();
-  for (const mode of ['json-error', 'http-500', 'html']) {
+  const a = acct('1299 SAVONA DR NE');
+  pinellasAccounts = [a]; pinellasSearches = [];
+  const r = (await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' })).body;
+  check('Pinellas: annual tax is the full-price bill (rates x taxable), not the discounted charge', r.annual_tax === fullPrice(a) && r.annual_tax > 5000, JSON.stringify(r));
+  check('Pinellas: tax year is the bill year', r.tax_year === 2026, JSON.stringify(r));
+  check('Pinellas: homestead + additional homestead read', r.is_homesteaded === true && r.homestead_value === 51411 && r.all_exemptions.length === 2, JSON.stringify(r));
+  check('Pinellas: assessed and county taxable value read', r.assessed_value === 409141 && r.taxable_value === 357730, JSON.stringify(r));
+  check('Pinellas: millage is the sum of the bill rates', Math.abs(r._internal.millage_per_thousand - 13.9764) < 0.0001, JSON.stringify(r._internal));
+  check('Pinellas: exact address needs no confirmation', r.needs_confirmation === false && r.county === 'Pinellas', JSON.stringify(r));
+  check('Pinellas: link goes to the county bill and owner name is not returned', /pinellas\.floridatax\.us\/PropertyDetail/.test(r.tax_record_link || '') && !JSON.stringify(r).includes('SECRET OWNER'), JSON.stringify(r));
+  check('Pinellas: searched by the typed street address', pinellasSearches[0] === '1299 SAVONA DR NE', JSON.stringify(pinellasSearches));
+  pinellasAccounts = [acct('77 ELM ST', { exemptions: [] })];
+  const r2 = (await lookup(env, { address: '77 Elm St', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' })).body;
+  check('Pinellas: no exemptions → not homesteaded', r2.is_homesteaded === false && r2.homestead_value === 0, JSON.stringify(r2));
+  pinellasAccounts = [acct('88 OAK ST')];
+  pinellasSearches = [];
+  const r3 = (await lookup(env, { address: '88 Oak Street', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' })).body;
+  check('Pinellas: "Street" is searched as the county writes it (ST)', pinellasSearches[0] === '88 OAK ST' && r3.annual_tax > 0, JSON.stringify([pinellasSearches, r3]));
+}
+/* 12b. Pinellas county site down or changed — plain words, no county jargon, tells him what to do */
+{
+  const env = baseEnv(); env.LOOKUP_KV = fakeKV();
+  pinellasAccounts = [acct('1299 SAVONA DR NE')];
+  for (const mode of ['http-500', 'html', 'no-tables']) {
     pinellasDown = mode;
-    const r = await lookup(env, { address: '1299 Savona Dr', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' });
+    const r = await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' });
     const msg = (r.body && r.body.error) || '';
     check('Pinellas down (' + mode + '): friendly message tells him to type the tax or retry', /pencil/i.test(msg) && /try again later/i.test(msg), JSON.stringify(r));
-    check('Pinellas down (' + mode + '): no county technical text (MapServer, status code) shown', !/MapServer|not started|status \d|returned an error/i.test(msg), JSON.stringify(r));
+    check('Pinellas down (' + mode + '): no technical text (MapServer, status code) shown', !/MapServer|not started|status \d|returned an error|VIEWSTATE/i.test(msg), JSON.stringify(r));
   }
   pinellasDown = null;
-  pinellasParcels = [parcel('100 MAIN ST')];
-  const ok = await lookup(env, { address: '100 Main St', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
+  const ok = await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
   check('Pinellas back up: normal lookup still works', ok.body && ok.body.annual_tax > 0, JSON.stringify(ok));
 }
 /* 13. Q5 — the 3 scraper counties report whether the address came from the county (no echoing the typed one) */

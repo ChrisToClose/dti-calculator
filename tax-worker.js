@@ -1369,15 +1369,24 @@ async function lookupHillsborough(address, city) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// PINELLAS COUNTY — egis.pinellas.gov PublicWebGIS Parcels layer (JSON)
-// One query returns taxes, taxable value, exemptions, sales, site address.
-// No pcpao.gov calls (that site 403s requests coming from the Worker).
-// Tested 2026-10-28 in browser on two real parcels (a condo unit and a high-rise
-// condo unit): annual tax, taxable value and homestead all matched the county site.
-// Condo buildings share one SITE_ADDRESS; the unit lives in LEGAL
-// ("UNIT 100", "APT 1205"), so the unit # is used to pick the parcel.
+// PINELLAS COUNTY — Tax Collector site pinellas.floridatax.us (HTML scrape)
+// The county's old parcel service (egis.pinellas.gov PublicWebGIS/Parcels) was retired
+// (Dec 21, 2026: "Service ... not started") and no replacement answers; pcpao.gov 403s the
+// Worker. The Tax Collector's public bill pages still work and carry the real bill:
+//   1. GET  /AccountSearch?s=pt   → ASP.NET form fields + a session cookie
+//   2. POST the same page with the address typed in the search box → result cards
+//   3. GET  /PropertyDetail?p=..&y=..&b=..  (link on the card) → the bill
+// The bill shows the amount AFTER the early-payment discount (Nov 4%, Dec 3% ...), so the
+// real full-price annual tax is rebuilt as the sum of (taxable value x millage rate) for each
+// taxing authority on the bill. Verified Dec 21, 2026 in Chrome on a house: 2025 bill's
+// full-price tax matched Zillow's $7,087 and its 4%-discounted payment ($6,803.72) exactly.
+// NOT available on this site (so null for Pinellas): last sale, just/market value, year built,
+// new-construction flag, so no year-2 estimate.
+// Condos: the county lists the unit at the end of the address ("4900 BRITTANY DR S 409") and a
+// search without the unit on a big building returns nothing, so the unit # is required to find one.
 // ─────────────────────────────────────────────────────────────────
-const PINELLAS_PARCELS_URL = 'https://egis.pinellas.gov/gis/rest/services/PublicWebGIS/Parcels/MapServer/1/query';
+const PINELLAS_TAX_SITE = 'https://pinellas.floridatax.us';
+const PINELLAS_DOWN = "Pinellas County's online property records aren't answering right now, so the tax bill can't be pulled automatically. Type the monthly property tax yourself with the pencil, or try again later.";
 
 const PIN_DIRECTIONS = { NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', NORTHEAST: 'NE', NORTHWEST: 'NW', SOUTHEAST: 'SE', SOUTHWEST: 'SW' };
 const PIN_DIR_SET = new Set(['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW']);
@@ -1397,19 +1406,71 @@ function pinNormalizeTokens(str) {
     .map(t => PIN_DIRECTIONS[t] || PIN_STREET_TYPES[t] || t);
 }
 
-function pinEscapeSql(s) {
-  return String(s).replace(/'/g, "''");
+function pinDecode(s) {
+  return String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+}
+function pinText(html) {
+  return pinDecode(String(html || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+function pinMoney(s) {
+  const m = String(s || '').replace(/[$,\s]/g, '').match(/^-?\d+(?:\.\d+)?$/);
+  return m ? Number(m[0]) : null;
+}
+// Rows of one table on the bill page (found by its id) as arrays of cell text.
+function pinGridRows(html, id) {
+  const start = html.indexOf(`id="${id}"`);
+  if (start < 0) return null;
+  const end = html.indexOf('</table>', start);
+  const table = html.slice(start, end < 0 ? undefined : end);
+  return (table.match(/<tr[\s\S]*?<\/tr>/gi) || [])
+    .map(tr => (tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(pinText))
+    .filter(cells => cells.length > 0);
+}
+// The session cookie the county hands out on the first request has to come back on the next ones.
+function pinCookies(resp) {
+  const raw = typeof resp.headers.getSetCookie === 'function' ? resp.headers.getSetCookie() : [resp.headers.get('set-cookie')].filter(Boolean);
+  return raw.map(c => String(c).split(';')[0]).filter(Boolean).join('; ');
 }
 
-function pinEscapeRegex(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function pinFormatDate(ms) {
-  if (!ms) return null;
-  const d = new Date(ms);
-  if (isNaN(d.getTime())) return null;
-  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear()}`;
+async function pinSearch(keywords, headers) {
+  const searchUrl = `${PINELLAS_TAX_SITE}/AccountSearch?s=pt`;
+  const getResp = await countyFetch(searchUrl, { headers });
+  if (!getResp.ok) { console.error('Pinellas tax site HTTP', getResp.status); throw new Error(PINELLAS_DOWN); }
+  const page = await getResp.text();
+  const cookie = pinCookies(getResp);
+  const form = new URLSearchParams();
+  for (const tag of page.match(/<input\b[^>]*>/gi) || []) {
+    if (!/type=["']hidden["']/i.test(tag)) continue;
+    const name = (tag.match(/name=["']([^"']*)["']/i) || [])[1];
+    const value = (tag.match(/value=["']([^"']*)["']/i) || [])[1];
+    if (name) form.set(name, pinDecode(value || ''));
+  }
+  if (!form.has('__VIEWSTATE')) { console.error('Pinellas tax site search page changed (no form fields)'); throw new Error(PINELLAS_DOWN); }
+  form.set('__EVENTTARGET', 'ctl00$MainContent$btnSearch');
+  form.set('ctl00$MainContent$txtSearchCriteria', keywords);
+  const postResp = await countyFetch(searchUrl, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded', ...(cookie ? { Cookie: cookie } : {}) },
+    body: form.toString(),
+  });
+  if (!postResp.ok) { console.error('Pinellas tax site search HTTP', postResp.status); throw new Error(PINELLAS_DOWN); }
+  const html = await postResp.text();
+  const cards = [];
+  for (const chunk of html.split(/class="card mb-3 result-table"/i).slice(1)) {
+    const link = chunk.match(/<a[^>]*href="([^"]*PropertyDetail[^"]*)"[^>]*>([\s\S]*?)<\/a>/i);
+    const addrBlock = chunk.match(/Property Address<\/b><\/i>([\s\S]*?)<\/div>/i);
+    if (!link || !addrBlock) continue;
+    // the county writes a stray </br> between the street and the city, so split on <br>, <br /> and </br>
+    const lines = addrBlock[1].split(/<\/?br\s*\/?>/i).map(pinText).filter(Boolean);
+    cards.push({
+      account: (pinText(link[2]).match(/^R\d+/) || [''])[0],
+      href: new URL(pinDecode(link[1]), searchUrl).href,
+      street: lines[0] || '',
+      city: lines[1] || '',
+    });
+  }
+  const total = (html.match(/of\s+([\d,]+)\s+records found/i) || [])[1];
+  return { cards, total: total ? Number(total.replace(/,/g, '')) : cards.length, cookie };
 }
 
 async function lookupPinellas(address, city, unit) {
@@ -1423,172 +1484,149 @@ async function lookupPinellas(address, city, unit) {
   }
   unitNum = unitNum.replace(/^(?:APT|UNIT|STE|SUITE|#)\.?\s*#?\s*/i, '').trim().toUpperCase();
 
-  let unitVerified = !unitNum;   // true once the typed unit is found in the county's legal description
   const tokens = pinNormalizeTokens(rawAddr);
   if (tokens.length < 2 || !/^\d+[A-Z]?$/.test(tokens[0])) {
     throw new Error('Could not read that Pinellas address — please enter it like "123 Main St".');
   }
   const streetNum = tokens[0];
   const streetTokens = tokens.slice(1);
-  // First word of the street name that isn't a direction (e.g. "W UNION ST" → UNION)
   const coreWord = streetTokens.find(t => !PIN_DIR_SET.has(t)) || streetTokens[0];
   const targetAddr = [streetNum, ...streetTokens].join(' ');
+  const unitKey = unitNum.replace(/^0+(?=.)/, '');
+  const wantedLine = unitKey ? `${targetAddr} ${unitKey}` : targetAddr;
+  const lineKey = c => pinNormalizeTokens(c.street).map(t => (/^\d+$/.test(t) ? t.replace(/^0+(?=.)/, '') : t)).join(' ');
 
-  // ── Query the county parcel layer ──
-  const params = new URLSearchParams({
-    where: `SITE_NUM='${pinEscapeSql(streetNum)}' AND SITE_ADDRESS LIKE '%${pinEscapeSql(coreWord)}%'`,
-    outFields: 'PARCELID_DSP1,STRAP,TAXABLE_VALUE,HOMESTEAD_EXEMP,WIDOW_EXEMP,DISABILITY_EXEMP,TAX_EXEMP,AGRICULT_EXEMP,LAND_VALUE,IMP_VALUE,NEW_CONST_VALUE,TAXES,SALEDATE1,SALEPRICE1,SALEDATE2,SALEPRICE2,USE_CODE,LEGAL,SITE_ADDRESS,SITE_CITY,SITE_ZIP,HOMESTEAD',
-    returnGeometry: 'false',
-    resultRecordCount: '1000',
-    f: 'json',
-  });
-  const resp = await countyFetch(`${PINELLAS_PARCELS_URL}?${params.toString()}`, {
-    headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (ChrisToClose tax lookup)' },
-  });
-  // The county's server is down or retired a service (Dec 21, 2026: "Service PublicWebGIS/Parcels/MapServer
-  // not started"). Never show the county's technical text; say what to do instead. Real error goes to the log.
-  const PINELLAS_DOWN = "Pinellas County's online property records aren't answering right now, so the tax bill can't be pulled automatically. Type the monthly property tax yourself with the pencil, or try again later.";
-  if (!resp.ok) {
-    console.error('Pinellas county service HTTP', resp.status);
-    throw new Error(PINELLAS_DOWN);
+  const headers = { 'Accept': 'text/html', 'User-Agent': 'Mozilla/5.0 (ChrisToClose tax lookup)' };
+
+  // ── Search the county site: the full street first, then number + street name only ──
+  const attempts = [unitKey ? `${targetAddr} ${unitNum}` : targetAddr];
+  if (!unitKey && coreWord && `${streetNum} ${coreWord}` !== attempts[0]) attempts.push(`${streetNum} ${coreWord}`);
+  let found = null;
+  for (const keywords of attempts) {
+    const res = await pinSearch(keywords, headers);
+    if (res.cards.length > 0) { found = res; break; }
   }
-  let data;
-  try { data = await resp.json(); } catch (e) { console.error('Pinellas county service sent unreadable data'); throw new Error(PINELLAS_DOWN); }
-  if (data.error) {
-    console.error('Pinellas county service error:', data.error.code, data.error.message);
-    throw new Error(PINELLAS_DOWN);
+  if (!found) {
+    throw new Error(unitKey
+      ? `Property not found in Pinellas County records. Check the street number, street name and unit ${unitNum}.`
+      : 'Property not found in Pinellas County records. Check the street number and street name. For a condo, enter the Unit / Apt #.');
   }
 
-  let candidates = (data.features || []).map(f => f.attributes);
-  if (candidates.length === 0) {
-    throw new Error('Property not found in Pinellas County records. Check the street number and street name.');
-  }
-
-  // ── Narrow to the right street (handles N/S/E/W and St vs Street) ──
-  const exact = candidates.filter(c => pinNormalizeTokens(c.SITE_ADDRESS).join(' ') === targetAddr);
+  // ── Narrow to the right property (handles N/S/E/W and St vs Street) ──
+  let candidates = found.cards;
+  const exact = candidates.filter(c => lineKey(c) === wantedLine);
   if (exact.length > 0) {
     candidates = exact;
   } else {
-    const startsWith = candidates.filter(c => pinNormalizeTokens(c.SITE_ADDRESS).join(' ').startsWith(targetAddr));
+    const startsWith = candidates.filter(c => (lineKey(c) + ' ').startsWith(wantedLine + ' ') || lineKey(c).startsWith(wantedLine + ' '));
     if (startsWith.length > 0) candidates = startsWith;
   }
-
-  const distinctAddrs = [...new Set(candidates.map(c => c.SITE_ADDRESS))];
-  if (distinctAddrs.length > 1 && city) {
+  const distinctLines = [...new Set(candidates.map(c => c.street))];
+  if (distinctLines.length > 1 && city) {
     const cityNorm = pinNormalizeTokens(city).join(' ').replace(/^SAINT /, 'ST ');
-    const byCity = candidates.filter(c => pinNormalizeTokens(c.SITE_CITY).join(' ').replace(/^SAINT /, 'ST ') === cityNorm);
+    const byCity = candidates.filter(c => pinNormalizeTokens(c.city).join(' ').replace(/^SAINT /, 'ST ') === cityNorm);
     if (byCity.length > 0) candidates = byCity;
   }
-  const remainingAddrs = [...new Set(candidates.map(c => c.SITE_ADDRESS))];
-  if (remainingAddrs.length > 1) {
-    throw new Error(`More than one Pinellas street matches: ${remainingAddrs.slice(0, 4).join('; ')}. Please enter the full street name including direction (N/S/E/W).`);
-  }
-
-  // ── Condo buildings: pick the unit ──
-  if (unitNum) {
-    const unitRe = new RegExp(`\\b(?:UNIT|APT|STE|SUITE|#)\\s*0*${pinEscapeRegex(unitNum.replace(/^0+(?=.)/, ''))}\\b`, 'i');
-    const byUnit = candidates.filter(c => unitRe.test(c.LEGAL || ''));
-    if (byUnit.length > 0) {
-      candidates = byUnit;
-      unitVerified = true;
-    } else if (candidates.length > 1) {
-      throw new Error(`Unit ${unitNum} was not found at ${remainingAddrs[0]}. Please double-check the unit number.`);
+  const remainingLines = [...new Set(candidates.map(c => c.street))];
+  if (remainingLines.length > 1) {
+    // Same building, different last word (the unit) → ask for the unit rather than blaming the street.
+    const stripLast = l => pinNormalizeTokens(l).slice(0, -1).join(' ');
+    if (remainingLines.every(l => stripLast(l) === wantedLine)) {
+      throw new Error(`${stripLast(remainingLines[0])} has ${remainingLines.length} units on record. Please enter the Unit / Apt # to get the right tax bill.`);
     }
-    // One parcel and the unit wasn't in LEGAL (e.g. townhome with its own address) → use it.
+    throw new Error(`More than one Pinellas street matches: ${remainingLines.slice(0, 4).join('; ')}. Please enter the full street name including direction (N/S/E/W).`);
   }
   if (candidates.length > 1) {
-    throw new Error(`${remainingAddrs[0]} has ${candidates.length} units on record. Please enter the Unit / Apt # to get the right tax bill.`);
+    throw new Error(`${remainingLines[0]} has ${candidates.length} accounts on record. Please enter the Unit / Apt # to get the right tax bill.`);
   }
+  if (found.total > found.cards.length && exact.length === 0) {
+    // A common street name filled the first page and our property wasn't on it.
+    throw new Error('Pinellas County returned too many matches for that street. Please enter the full street name including direction (N/S/E/W) and type (St, Ave, Dr).');
+  }
+  const card = candidates[0];
 
-  const p = candidates[0];
+  // ── Open the bill ──
+  const detailResp = await countyFetch(card.href, { headers: { ...headers, ...(found.cookie ? { Cookie: found.cookie } : {}) } });
+  if (!detailResp.ok) { console.error('Pinellas tax bill HTTP', detailResp.status); throw new Error(PINELLAS_DOWN); }
+  const html = await detailResp.text();
 
-  // ── Values ──
-  const num = v => (v === null || v === undefined || v === '' ? 0 : Number(v) || 0);
-  const annualTax = p.TAXES != null ? num(p.TAXES) : null;
-  const taxableVal = p.TAXABLE_VALUE != null ? num(p.TAXABLE_VALUE) : null;
-  const homesteadValue = num(p.HOMESTEAD_EXEMP);
-  const isHomesteaded = String(p.HOMESTEAD || '').toUpperCase() === 'YES' || homesteadValue > 0;
+  const taxRows = pinGridRows(html, 'MainContent_PropertyContainer_tpTaxes_TaxesGrid');
+  const valueRows = pinGridRows(html, 'MainContent_PropertyContainer_tpAssessments_TaxableValuesGrid');
+  const exemptRows = pinGridRows(html, 'MainContent_PropertyContainer_tpAssessments_ExemptionsGrid');
+  if (!taxRows || !valueRows) { console.error('Pinellas tax bill page changed (tables missing)'); throw new Error(PINELLAS_DOWN); }
+
+  const rateByAuthority = new Map();
+  let chargedTotal = null;
+  for (const [name, rate, charged] of taxRows.slice(1)) {
+    if (/^TOTAL$/i.test(name)) { chargedTotal = pinMoney(charged); continue; }
+    if (name && pinMoney(rate) !== null) rateByAuthority.set(name.toUpperCase(), pinMoney(rate));
+  }
+  let fullPriceTax = 0, totalMillage = 0, assessedVal = null, countyTaxable = null;
+  let authorities = 0;
+  for (const [name, assessed, , taxable] of valueRows.slice(1)) {
+    const rate = rateByAuthority.get(String(name).toUpperCase());
+    const taxableNum = pinMoney(taxable);
+    if (rate === undefined || taxableNum === null) { console.error('Pinellas bill: authority without a rate', name); throw new Error(PINELLAS_DOWN); }
+    fullPriceTax += Math.round(taxableNum * rate) / 1000;   // county rounds each authority to the cent
+    totalMillage += rate;
+    authorities++;
+    if (assessedVal === null) assessedVal = pinMoney(assessed);
+    if (/^GENERAL FUND/i.test(name) || countyTaxable === null) countyTaxable = taxableNum;
+  }
+  fullPriceTax = Math.round(fullPriceTax * 100) / 100;
+  totalMillage = Math.round(totalMillage * 10000) / 10000;
+  // The bill's own charged total is the full price minus the early-payment discount (0-4%) or plus
+  // interest if late. Far below the rebuilt number means we misread the page — don't guess.
+  if (authorities === 0 || !(fullPriceTax > 0) || (chargedTotal !== null && chargedTotal < fullPriceTax * 0.94)) {
+    console.error('Pinellas bill: totals do not add up', fullPriceTax, chargedTotal);
+    throw new Error(PINELLAS_DOWN);
+  }
 
   const allExemptions = [];
-  if (homesteadValue > 0) allExemptions.push({ exemptionType: 'Homestead', exemptionValue: homesteadValue });
-  if (num(p.WIDOW_EXEMP) > 0) allExemptions.push({ exemptionType: 'Widow/Widower', exemptionValue: num(p.WIDOW_EXEMP) });
-  if (num(p.DISABILITY_EXEMP) > 0) allExemptions.push({ exemptionType: 'Disability', exemptionValue: num(p.DISABILITY_EXEMP) });
-  if (num(p.TAX_EXEMP) > 0) allExemptions.push({ exemptionType: 'Other', exemptionValue: num(p.TAX_EXEMP) });
-  if (num(p.AGRICULT_EXEMP) > 0) allExemptions.push({ exemptionType: 'Agricultural', exemptionValue: num(p.AGRICULT_EXEMP) });
-  const totalExemptions = allExemptions.reduce((s, e) => s + e.exemptionValue, 0);
-
-  // Assessed value = taxable value + exemptions (Florida definition)
-  const assessedVal = taxableVal != null ? taxableVal + totalExemptions : null;
-  const landVal = num(p.LAND_VALUE);
-  const buildingValue = num(p.IMP_VALUE);
-  const hasLandBuildingSplit = landVal + buildingValue > 0; // condos show 0 / 0
-  const marketVal = hasLandBuildingSplit ? landVal + buildingValue : null;
-
-  // Effective millage from the actual bill
-  let millagePerThousand = null, millageRate = null;
-  if (annualTax > 0 && taxableVal > 0) {
-    millagePerThousand = Math.round((annualTax / taxableVal) * 1000 * 10000) / 10000;
-    millageRate = millagePerThousand / 1000;
+  for (const [name, amount] of (exemptRows || []).slice(1)) {
+    const amt = pinMoney(amount);
+    if (name && amt > 0) allExemptions.push({ exemptionType: titleCase(name), exemptionValue: amt });
   }
+  const homesteadValue = allExemptions.filter(e => /homestead/i.test(e.exemptionType)).reduce((s, e) => s + e.exemptionValue, 0);
+  const isHomesteaded = homesteadValue > 0;
 
-  // Most recent sale
-  const sales = [
-    { date: p.SALEDATE1, price: num(p.SALEPRICE1) },
-    { date: p.SALEDATE2, price: num(p.SALEPRICE2) },
-  ].filter(s => s.date || s.price > 0).sort((a, b) => (b.date || 0) - (a.date || 0));
-  const lastSalePrice = sales[0] && sales[0].price > 0 ? sales[0].price : null;
-  const lastSaleDate = sales[0] ? pinFormatDate(sales[0].date) : null;
+  const billYear = Number((html.match(/Year:\s*<\/b>\s*(\d{4})/i) || [])[1]) || Number((card.href.match(/[?&]y=(\d{4})/i) || [])[1]) || new Date().getFullYear();
+  const millageRate = totalMillage / 1000;
 
-  // New construction flags
-  let isNewConstruction = false;
-  const newConstructionReasons = [];
-  if (num(p.NEW_CONST_VALUE) > 0) {
-    isNewConstruction = true;
-    newConstructionReasons.push(`New construction value on record: $${num(p.NEW_CONST_VALUE).toLocaleString()}`);
-  }
-  if (hasLandBuildingSplit && lastSalePrice > 0) {
-    if (buildingValue === 0) {
-      isNewConstruction = true;
-      newConstructionReasons.push('No building value on record (land-only assessment)');
-    } else if (buildingValue < lastSalePrice * 0.20) {
-      isNewConstruction = true;
-      newConstructionReasons.push(`Building assessed at only ${Math.round(buildingValue / lastSalePrice * 100)}% of sale price`);
+  // Address shown back: the county's street line, with the unit written the way the Q5 guard reads it.
+  let street = card.street;
+  let unitVerified = !unitKey;
+  if (unitKey) {
+    const parts = pinNormalizeTokens(street);
+    if (parts[parts.length - 1] && parts[parts.length - 1].replace(/^0+(?=.)/, '') === unitKey) {
+      street = `${street.replace(/\s+\S+\s*$/, '')} UNIT ${unitKey}`;
+      unitVerified = true;
     }
   }
-
-  // Year-2 estimate: reassessed at purchase price with $50K homestead
-  let year2Estimate = null, year2Basis = null;
-  if (millageRate && lastSalePrice > 0) {
-    year2Estimate = Math.round(Math.max(0, lastSalePrice - 50000) * millageRate);
-    year2Basis = `Reassessed at $${Math.round(lastSalePrice).toLocaleString()} purchase price, $50K homestead, effective mill rate ${millagePerThousand.toFixed(4)}`;
-  }
-
-  const unitMatch = (p.LEGAL || '').match(/\b(?:UNIT|APT)\s*([A-Z0-9-]+)/i);
-  const unitLabel = unitNum ? ` UNIT ${unitNum}` : (unitMatch && candidates.length === 1 && unitMatch[1] !== streetNum ? ` UNIT ${unitMatch[1]}` : '');
-  const addressConfirmed = `${p.SITE_ADDRESS}${unitLabel}, ${p.SITE_CITY || ''}, FL ${p.SITE_ZIP || ''}`.replace(/\s+,/g, ',').trim();
+  const addressConfirmed = `${street}, ${card.city}, FL`.replace(/\s+,/g, ',').trim();
 
   return buildResponse({
-    annualTax,
-    taxYear: new Date().getFullYear() - 1,
+    annualTax: fullPriceTax,
+    taxYear: billYear,
     assessedVal,
-    marketVal,
-    taxableVal,
+    marketVal: null,
+    taxableVal: countyTaxable,
     addressConfirmed,
     unitVerified,
     county: 'Pinellas',
-    taxRecordLink: p.STRAP ? `https://www.pcpao.gov/property-details?s=${encodeURIComponent(p.STRAP)}` : 'https://www.pcpao.gov/quick-search?qu=1',
-    isNewConstruction,
-    newConstructionReasons,
+    taxRecordLink: card.href,
+    isNewConstruction: false,
+    newConstructionReasons: [],
     isHomesteaded,
     homesteadValue,
     allExemptions,
-    year2Estimate,
-    year2Basis,
+    year2Estimate: null,
+    year2Basis: null,
     millageRate,
-    millagePerThousand,
-    lastSalePrice,
-    lastSaleDate,
-    buildingValue: hasLandBuildingSplit ? buildingValue : null,
+    millagePerThousand: totalMillage,
+    lastSalePrice: null,
+    lastSaleDate: null,
+    buildingValue: null,
     yearBuilt: null,
     taxHistory: [],
     assessmentHistory: [],
