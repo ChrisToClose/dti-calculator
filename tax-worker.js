@@ -255,7 +255,7 @@ export default {
         if (countyNorm.includes('hillsborough')) {
           result = await lookupHillsborough(address, city);
         } else if (countyNorm.includes('pinellas')) {
-          result = await lookupPinellas(address, city, unit);
+          result = await lookupPinellasTwice(address, city, unit);
         } else if (countyNorm.includes('pasco')) {
           result = await lookupPasco(address, city);
         } else if (countyNorm.includes('manatee')) {
@@ -1389,6 +1389,35 @@ async function lookupHillsborough(address, city) {
 const PINELLAS_TAX_SITE = 'https://pinellas.floridatax.us';
 const PINELLAS_DOWN = "Pinellas County's online property records aren't answering right now, so the tax bill can't be pulled automatically. Type the monthly property tax yourself with the pencil, or try again later.";
 
+// Which step failed, shown as a short code after the message so a screenshot tells us the cause:
+// P0 no connection · P1 search page error · P2 search page changed · P3 search error ·
+// P4 bill page error · P5 bill tables missing · P6 authority without a rate · P7 totals don't add up
+function pinDown(code, ...detail) {
+  console.error('Pinellas lookup failed', code, ...detail);
+  const err = new Error(`${PINELLAS_DOWN} (Code ${code})`);
+  err.countyDown = true;
+  return err;
+}
+
+// A bad answer from the county is often a brief hiccup: try one more time before giving up.
+// A slow site (timeout) is not retried, so nobody waits twice as long.
+const PINELLAS_RETRY_MS = 800;
+async function lookupPinellasTwice(address, city, unit) {
+  try {
+    return await lookupPinellas(address, city, unit);
+  } catch (err) {
+    if (err && err.name === 'TypeError' && /fetch|network|connect/i.test(err.message)) err = pinDown('P0', err.message);
+    if (!err || !err.countyDown) throw err;
+    await new Promise((r) => setTimeout(r, PINELLAS_RETRY_MS));
+    try {
+      return await lookupPinellas(address, city, unit);
+    } catch (again) {
+      if (again && again.name === 'TypeError' && /fetch|network|connect/i.test(again.message)) throw pinDown('P0', again.message);
+      throw again;
+    }
+  }
+}
+
 const PIN_DIRECTIONS = { NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', NORTHEAST: 'NE', NORTHWEST: 'NW', SOUTHEAST: 'SE', SOUTHWEST: 'SW' };
 const PIN_DIR_SET = new Set(['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW']);
 const PIN_STREET_TYPES = {
@@ -1436,7 +1465,7 @@ function pinCookies(resp) {
 async function pinSearch(keywords, headers) {
   const searchUrl = `${PINELLAS_TAX_SITE}/AccountSearch?s=pt`;
   const getResp = await countyFetch(searchUrl, { headers });
-  if (!getResp.ok) { console.error('Pinellas tax site HTTP', getResp.status); throw new Error(PINELLAS_DOWN); }
+  if (!getResp.ok) throw pinDown(`P1-${getResp.status}`);
   const page = await getResp.text();
   const cookie = pinCookies(getResp);
   const form = new URLSearchParams();
@@ -1446,7 +1475,7 @@ async function pinSearch(keywords, headers) {
     const value = (tag.match(/value=["']([^"']*)["']/i) || [])[1];
     if (name) form.set(name, pinDecode(value || ''));
   }
-  if (!form.has('__VIEWSTATE')) { console.error('Pinellas tax site search page changed (no form fields)'); throw new Error(PINELLAS_DOWN); }
+  if (!form.has('__VIEWSTATE')) throw pinDown('P2');
   form.set('__EVENTTARGET', 'ctl00$MainContent$btnSearch');
   form.set('ctl00$MainContent$txtSearchCriteria', keywords);
   const postResp = await countyFetch(searchUrl, {
@@ -1454,7 +1483,7 @@ async function pinSearch(keywords, headers) {
     headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded', ...(cookie ? { Cookie: cookie } : {}) },
     body: form.toString(),
   });
-  if (!postResp.ok) { console.error('Pinellas tax site search HTTP', postResp.status); throw new Error(PINELLAS_DOWN); }
+  if (!postResp.ok) throw pinDown(`P3-${postResp.status}`);
   const html = await postResp.text();
   const cards = [];
   for (const chunk of html.split(/class="card mb-3 result-table"/i).slice(1)) {
@@ -1548,13 +1577,13 @@ async function lookupPinellas(address, city, unit) {
 
   // ── Open the bill ──
   const detailResp = await countyFetch(card.href, { headers: { ...headers, ...(found.cookie ? { Cookie: found.cookie } : {}) } });
-  if (!detailResp.ok) { console.error('Pinellas tax bill HTTP', detailResp.status); throw new Error(PINELLAS_DOWN); }
+  if (!detailResp.ok) throw pinDown(`P4-${detailResp.status}`);
   const html = await detailResp.text();
 
   const taxRows = pinGridRows(html, 'MainContent_PropertyContainer_tpTaxes_TaxesGrid');
   const valueRows = pinGridRows(html, 'MainContent_PropertyContainer_tpAssessments_TaxableValuesGrid');
   const exemptRows = pinGridRows(html, 'MainContent_PropertyContainer_tpAssessments_ExemptionsGrid');
-  if (!taxRows || !valueRows) { console.error('Pinellas tax bill page changed (tables missing)'); throw new Error(PINELLAS_DOWN); }
+  if (!taxRows || !valueRows) throw pinDown('P5');
 
   const rateByAuthority = new Map();
   let chargedTotal = null;
@@ -1567,7 +1596,7 @@ async function lookupPinellas(address, city, unit) {
   for (const [name, assessed, , taxable] of valueRows.slice(1)) {
     const rate = rateByAuthority.get(String(name).toUpperCase());
     const taxableNum = pinMoney(taxable);
-    if (rate === undefined || taxableNum === null) { console.error('Pinellas bill: authority without a rate', name); throw new Error(PINELLAS_DOWN); }
+    if (rate === undefined || taxableNum === null) throw pinDown('P6', name);
     fullPriceTax += Math.round(taxableNum * rate) / 1000;   // county rounds each authority to the cent
     totalMillage += rate;
     authorities++;
@@ -1579,8 +1608,7 @@ async function lookupPinellas(address, city, unit) {
   // The bill's own charged total is the full price minus the early-payment discount (0-4%) or plus
   // interest if late. Far below the rebuilt number means we misread the page — don't guess.
   if (authorities === 0 || !(fullPriceTax > 0) || (chargedTotal !== null && chargedTotal < fullPriceTax * 0.94)) {
-    console.error('Pinellas bill: totals do not add up', fullPriceTax, chargedTotal);
-    throw new Error(PINELLAS_DOWN);
+    throw pinDown('P7', fullPriceTax, chargedTotal);
   }
 
   const allExemptions = [];

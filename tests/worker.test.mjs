@@ -29,6 +29,7 @@ let turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
 let realieCalls = 0;
 let pinellasAccounts = [];   // fake Pinellas Tax Collector accounts (see acct() below)
 let pinellasDown = null;     // null = county site answers normally; 'http-500' / 'html' / 'no-tables' = it is broken
+let pinellasFailNext = 0;   // fail this many county requests with a 503, then behave
 let pinellasSearches = [];   // what was typed into the county search box
 let googleCalls = 0, lastGoogleBody = null;
 /* A fake Pinellas Tax Collector account. Rates are the full-price millage per authority; the bill's
@@ -59,6 +60,7 @@ function siteResultsHtml(list, total) {
 }
 function pinellasSite(url, opts) {
   const u = new URL(url);
+  if (pinellasFailNext > 0) { pinellasFailNext--; return new Response('Busy', { status: 503 }); }
   if (pinellasDown === 'http-500') return new Response('Server Error', { status: 500 });
   if (u.pathname === '/AccountSearch' && (!opts || !opts.method || opts.method === 'GET')) {
     if (pinellasDown === 'html') return new Response('<html>Maintenance</html>', { status: 200 });
@@ -369,6 +371,15 @@ async function lookup(env, body) {
     check('Pinellas down (' + mode + '): no technical text (MapServer, status code) shown', !/MapServer|not started|status \d|returned an error|VIEWSTATE/i.test(msg), JSON.stringify(r));
   }
   pinellasDown = null;
+  // one bad answer from the county → the second try succeeds and nobody sees an error
+  pinellasFailNext = 1;
+  const again = await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
+  check('Pinellas hiccup: one bad answer is retried and the lookup works', again.body && again.body.annual_tax > 0, JSON.stringify(again));
+  // two in a row → stop, and the message carries the step code
+  pinellasFailNext = 2;
+  const twice = await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
+  check('Pinellas down twice: message ends with the step code', /\(Code P1-503\)$/.test((twice.body && twice.body.error) || ''), JSON.stringify(twice));
+  check('Pinellas: only one retry', pinellasFailNext === 0, String(pinellasFailNext));
   const ok = await lookup(env, { address: '1299 Savona Dr NE', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
   check('Pinellas back up: normal lookup still works', ok.body && ok.body.annual_tax > 0, JSON.stringify(ok));
 }
