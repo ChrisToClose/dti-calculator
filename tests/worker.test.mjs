@@ -28,6 +28,7 @@ let emailjsStatus = 200;   // set to 500 to make the fake EmailJS refuse
 let turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
 let realieCalls = 0;
 let pinellasParcels = [];
+let pinellasDown = null;   // null = county answers normally; 'json-error' / 'http-500' / 'html' = county is broken
 let googleCalls = 0, lastGoogleBody = null;
 const parcel = (site, legal, taxes) => ({ PARCELID_DSP1: 'P-' + site, STRAP: '1', TAXABLE_VALUE: 200000, HOMESTEAD: 'No', HOMESTEAD_EXEMP: 0, TAXES: taxes || 4000, SITE_ADDRESS: site, SITE_CITY: 'ST PETERSBURG', SITE_ZIP: '33701', LEGAL: legal || 'LOT 1', LAND_VALUE: 50000, IMP_VALUE: 150000, NEW_CONST_VALUE: 0, SALEPRICE1: 0 });
 let realieAnswer = { status: 200, body: { property: {
@@ -46,7 +47,12 @@ globalThis.fetch = async function (url) {
     { longText: '1808', shortText: '1808', types: ['subpremise'] }, { longText: 'St. Petersburg', shortText: 'St. Petersburg', types: ['locality', 'political'] },
     { longText: 'Pinellas County', shortText: 'Pinellas County', types: ['administrative_area_level_2', 'political'] },
     { longText: 'Florida', shortText: 'FL', types: ['administrative_area_level_1'] }, { longText: '33715', shortText: '33715', types: ['postal_code'] } ] }), { status: 200 }); }
-  if (url.includes('egis.pinellas.gov')) return new Response(JSON.stringify({ features: pinellasParcels.map((a) => ({ attributes: a })) }), { status: 200 });
+  if (url.includes('egis.pinellas.gov')) {
+    if (pinellasDown === 'json-error') return new Response(JSON.stringify({ error: { code: 500, message: 'Service PublicWebGIS/Parcels/MapServer not started ', details: [] } }), { status: 200 });
+    if (pinellasDown === 'http-500') return new Response('Server Error', { status: 500 });
+    if (pinellasDown === 'html') return new Response('<html>Maintenance</html>', { status: 200 });
+    return new Response(JSON.stringify({ features: pinellasParcels.map((a) => ({ attributes: a })) }), { status: 200 });
+  }
   if (url.includes('app.realie.ai')) { realieCalls++; return new Response(JSON.stringify(realieAnswer.body), { status: realieAnswer.status }); }
   if (url.includes('turnstile/v0/siteverify')) return new Response(JSON.stringify(turnstileAnswer), { status: 200 });
   throw new Error('unexpected outside call: ' + url);
@@ -273,6 +279,21 @@ async function lookup(env, body) {
   pinellasParcels = [parcel('200 OCEAN DR', 'OCEAN CONDO UNIT 5'), parcel('200 OCEAN DR', 'OCEAN CONDO UNIT 6')];
   r = await ask('200 Ocean Dr', '5');
   check('Q5: unit found on the county record → used without asking', r.needs_confirmation === false, JSON.stringify(r));
+}
+/* 12b. Pinellas county server down (Dec 21, 2026 "Service ... not started") — plain words, no county jargon, tells him what to do */
+{
+  const env = baseEnv(); env.LOOKUP_KV = fakeKV();
+  for (const mode of ['json-error', 'http-500', 'html']) {
+    pinellasDown = mode;
+    const r = await lookup(env, { address: '1299 Savona Dr', unit: '', state: 'FL', county: 'Pinellas', city: 'St. Petersburg' });
+    const msg = (r.body && r.body.error) || '';
+    check('Pinellas down (' + mode + '): friendly message tells him to type the tax or retry', /pencil/i.test(msg) && /try again later/i.test(msg), JSON.stringify(r));
+    check('Pinellas down (' + mode + '): no county technical text (MapServer, status code) shown', !/MapServer|not started|status \d|returned an error/i.test(msg), JSON.stringify(r));
+  }
+  pinellasDown = null;
+  pinellasParcels = [parcel('100 MAIN ST')];
+  const ok = await lookup(env, { address: '100 Main St', unit: '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' });
+  check('Pinellas back up: normal lookup still works', ok.body && ok.body.annual_tax > 0, JSON.stringify(ok));
 }
 /* 13. Q5 — the 3 scraper counties report whether the address came from the county (no echoing the typed one) */
 {

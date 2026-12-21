@@ -1445,9 +1445,19 @@ async function lookupPinellas(address, city, unit) {
   const resp = await countyFetch(`${PINELLAS_PARCELS_URL}?${params.toString()}`, {
     headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (ChrisToClose tax lookup)' },
   });
-  if (!resp.ok) throw new Error(`Pinellas County records are not responding right now (status ${resp.status}). Please try again shortly.`);
-  const data = await resp.json();
-  if (data.error) throw new Error(`Pinellas County records returned an error: ${data.error.message || 'unknown error'}.`);
+  // The county's server is down or retired a service (Dec 21, 2026: "Service PublicWebGIS/Parcels/MapServer
+  // not started"). Never show the county's technical text; say what to do instead. Real error goes to the log.
+  const PINELLAS_DOWN = "Pinellas County's online property records aren't answering right now, so the tax bill can't be pulled automatically. Type the monthly property tax yourself with the pencil, or try again later.";
+  if (!resp.ok) {
+    console.error('Pinellas county service HTTP', resp.status);
+    throw new Error(PINELLAS_DOWN);
+  }
+  let data;
+  try { data = await resp.json(); } catch (e) { console.error('Pinellas county service sent unreadable data'); throw new Error(PINELLAS_DOWN); }
+  if (data.error) {
+    console.error('Pinellas county service error:', data.error.code, data.error.message);
+    throw new Error(PINELLAS_DOWN);
+  }
 
   let candidates = (data.features || []).map(f => f.attributes);
   if (candidates.length === 0) {
