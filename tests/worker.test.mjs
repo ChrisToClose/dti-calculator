@@ -85,6 +85,26 @@ function pinellasSite(url, opts) {
   }
   return new Response('?', { status: 404 });
 }
+/* A fake Manatee County Property Appraiser (the real one answers {cols, rows} and sends up to 1,000 rows, whatever the page size). */
+let manateeParcels = [];
+const manCols = (...t) => t.map((title) => ({ title, type: 'text' }));
+function manateeSite(url, opts) {
+  const u = new URL(url);
+  if (u.pathname.endsWith('pao-model-parcel-search-results.php')) {
+    const q = String(new URLSearchParams(String(opts.body)).get('Address') || '').toUpperCase().trim();
+    const rows = manateeParcels.filter((p) => p.situs.some((x) => x.includes(q))).map((p) => [p.id, 'REAL PROPERTY', ';SECRET OWNER;', ';' + p.situs.join(';') + ';', p.city || 'BRADENTON']);
+    return new Response(JSON.stringify({ cols: manCols('Parcel ID', 'Property Type', 'Owner(s)', 'Situs Address', 'Postal City'), rows }), { status: 200 });
+  }
+  const p = manateeParcels.find((x) => x.id === u.searchParams.get('parid'));
+  if (!p) return new Response('{}', { status: 404 });
+  if (u.pathname.endsWith('pao-model-value-history.php')) {
+    return new Response(JSON.stringify({ cols: manCols('January&nbsp;1 Tax Year', 'Homestead Exemption', 'Land Value', 'Improvements Value', 'Just/Market Value', 'Non-School Assessed Value', 'School Assessed Value', 'County Taxable Value', 'School Taxable Value', 'Municipality Taxable Value', 'Ind. Spc. Dist Taxable Value', 'Ad Valorem Taxes', 'Non-Ad Valorem Taxes'), rows: p.values }), { status: 200 });
+  }
+  if (u.pathname.endsWith('pao-model-sales.php')) {
+    return new Response(JSON.stringify({ cols: manCols('Sale Date', 'BOOK', 'PAGE', 'Instrument Type', 'Vacant / Improved', 'Qualification Code', 'Sale Price', 'Grantee'), rows: p.sales || [] }), { status: 200 });
+  }
+  return new Response('?', { status: 404 });
+}
 let realieAnswer = { status: 200, body: { property: {
   propertyIdentification: { county: 'MIAMI-DADE', currentOwner: { ownerName: 'SECRET OWNER' } },
   propertyLocation: { addressFull: '1 TEST ST APT 5, MIAMI, FL 33101', unitNumberStripped: '5' },
@@ -93,6 +113,7 @@ let realieAnswer = { status: 200, body: { property: {
 globalThis.fetch = async function (url, opts) {
   url = String(url);
   if (url.includes('pinellas.floridatax.us')) return pinellasSite(url, opts);
+  if (url.includes('manateepao.gov')) return manateeSite(url, opts);
   if (url.includes('api.emailjs.com')) { lastEmail = JSON.parse(arguments[1].body); if (emailjsStatus !== 200) return new Response('Nope', { status: emailjsStatus }); emailsSent++; return new Response('OK', { status: 200 }); }
   if (url.includes('places.googleapis.com/v1/places:autocomplete')) { googleCalls++; lastGoogleBody = JSON.parse(arguments[1].body); return new Response(JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'ChIJ_abcdefghij123', text: { text: '4900 Brittany Dr S, St. Petersburg, FL, USA' }, structuredFormat: { mainText: { text: '4900 Brittany Dr S' }, secondaryText: { text: 'St. Petersburg, FL, USA' } } } },
@@ -357,6 +378,31 @@ async function lookup(env, body) {
   r = await ask('200 Ocean Dr');
   check('building the county does list (several units) → asks for the unit and flags needs_unit', r.needs_unit === true && /2 units/.test(r.error || ''), JSON.stringify(r));
 }
+/* 12c. Manatee: reads the county's {cols, rows} answer, picks the RIGHT property by street address, takes the newest year that has a bill */
+{
+  const env = baseEnv(); env.LOOKUP_KV = fakeKV();
+  const ask = async (address, unit) => (await lookup(env, { address, unit: unit || '', state: 'FL', county: 'Manatee', city: 'Bradenton' })).body;
+  manateeParcels = [
+    { id: '1000000008', situs: ['49 US 301 N', '117 5TH ST E'], values: [['2026', 'No', '1', '1', '1531618', '1531618', '1531618', null, null, null, null, '0.00', '0.00']] },
+    { id: '2000000001', situs: ['17 5TH ST E'], values: [['2026', 'Yes', '800000', '700000', '827537', '776126', '802537', '776126', '802537', null, null, '15096.99', '1217.67'], ['2025', 'Yes', '1', '1', '805781', '755059', '780781', '755059', '780781', null, null, '14633.76', '1202.20']],
+      sales: [['2024-05-01 00:00:00', '1', '1', 'DE', 'I', '01', '1', 'X'], ['2021-03-10 00:00:00', '1', '1', 'WD', 'I', '01', '640000', 'Y']] },
+    { id: '3000000002', situs: ['1701 5TH ST E'], values: [['2026', 'No', '1', '1', '500000', '500000', '500000', '500000', '500000', null, null, '0.00', '0.00'], ['2025', 'No', '1', '1', '480000', '480000', '480000', '480000', '480000', null, null, '7000.50', '300.25']] },
+    { id: '4000000003', situs: ['900 BAY DR 101'], values: [['2026', 'Yes', '1', '1', '300000', '300000', '300000', '250000', '275000', null, null, '4000.00', '500.00']] },
+    { id: '4000000004', situs: ['900 BAY DR 102'], values: [['2026', 'Yes', '1', '1', '310000', '310000', '310000', '260000', '285000', null, null, '4200.00', '500.00']] },
+  ];
+  let r = await ask('17 5th St E');
+  check('Manatee: picks the property whose street matches (not the first row the county sent); tax = ad valorem + non-ad valorem', r.annual_tax === 16314.66 && r.tax_year === 2026 && r.county === 'Manatee' && r.is_homesteaded === true, JSON.stringify(r));
+  check('Manatee: address confirmed matches what was typed → no "is this the right property?" question', r.needs_confirmation === false && /17 5TH ST E/.test(r.address_confirmed || ''), JSON.stringify(r));
+  check('Manatee: values read by column name (just value, taxable) and the last real sale (not the $1 transfer)', r.just_value === 827537 && r.taxable_value === 776126 && r._internal.last_sale_price === 640000, JSON.stringify(r));
+  r = await ask('1701 5th St E');
+  check('Manatee: newest row not billed yet ($0) → uses the newest row that has a bill (2025)', r.annual_tax === 7300.75 && r.tax_year === 2025, JSON.stringify(r));
+  r = await ask('900 Bay Dr');
+  check('Manatee: two units at one street address → asks for the Unit / Apt # and flags needs_unit', r.needs_unit === true && /Unit \/ Apt #/.test(r.error || ''), JSON.stringify(r));
+  r = await ask('900 Bay Dr', '102');
+  check('Manatee: unit typed → picks that unit', r.annual_tax === 4700 && !r.error, JSON.stringify(r));
+  r = await ask('99999 Nowhere Blvd');
+  check('Manatee: address not on record → plain "not found"', /not found/i.test(r.error || '') && r.needs_unit === undefined, JSON.stringify(r));
+}
 /* 12a. Pinellas numbers come from the Tax Collector bill: FULL-PRICE tax (not the discounted "Charged"), exemptions, millage */
 {
   const env = baseEnv(); env.LOOKUP_KV = fakeKV();
@@ -407,7 +453,7 @@ async function lookup(env, body) {
 {
   check('Q5: Hillsborough flags when the county gave no address', /addressVerified: !!countySite/.test(src));
   check('Q5: Pasco flags when the county gave no address', /const addressVerified = !!addrMatch;/.test(src));
-  check('Q5: Manatee flags when the county gave no address', /if \(cleaned\) \{ addressConfirmed = cleaned; addressVerified = true; \}/.test(src));
+  check('Q5: Manatee flags when the county gave no address', /addressVerified: !!matchedLine,/.test(src));
 }
 /* 14. ADDR1 Google address autocomplete */
 async function post(env, path, body) {

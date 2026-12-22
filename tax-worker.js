@@ -260,7 +260,7 @@ export default {
         } else if (countyNorm.includes('pasco')) {
           result = await lookupPasco(address, city);
         } else if (countyNorm.includes('manatee')) {
-          result = await lookupManatee(address, city);
+          result = await lookupManatee(address, city, unit);
         } else {
           // Every other county: Realie public-record lookup, shown to the client as GUIDANCE only
           // (the current owner's bill — the buyer's will likely differ). Chris, Nov 9, 2026.
@@ -1792,10 +1792,25 @@ async function lookupPasco(address, city) {
 // ─────────────────────────────────────────────────────────────────
 // MANATEE COUNTY — manateepao.gov JSON PHP endpoints
 // ─────────────────────────────────────────────────────────────────
-async function lookupManatee(address, city) {
+async function lookupManatee(address, city, unit) {
+  // The county answers every search with {cols, rows}: each row is [parcel id, type, owners, situs addresses
+  // (";addr;addr;"), postal city]. It ignores the page size and sends up to 1,000 rows, so the RIGHT row is picked
+  // here by street address, never "the first one". (Found broken Dec 21, 2026: the Worker still read `data`.)
+  const MAN_BASE = 'https://www.manateepao.gov/wp-content/themes/frontier-child/models';
+  let rawAddr = String(address || '').trim();
+  let unitNum = String(unit || '').trim();
+  const inlineUnit = rawAddr.match(/\s+(?:APT|UNIT|STE|SUITE|#)\.?\s*#?\s*([A-Z0-9-]+)\s*$/i);
+  if (inlineUnit) { if (!unitNum) unitNum = inlineUnit[1]; rawAddr = rawAddr.slice(0, inlineUnit.index).trim(); }
+  unitNum = unitNum.replace(/^(?:APT|UNIT|STE|SUITE|#)\.?\s*#?\s*/i, '').replace(/^0+(?=.)/, '').trim().toUpperCase();
+  const tokens = pinNormalizeTokens(rawAddr);
+  if (tokens.length < 2 || !/^\d+[A-Z]?$/.test(tokens[0])) {
+    throw new Error('Could not read that Manatee address — please enter it like "123 Main St".');
+  }
+  const wanted = tokens.join(' ');
+
   const searchBody = new URLSearchParams();
   searchBody.set('Address_include_field', 'on');
-  searchBody.set('Address', address);
+  searchBody.set('Address', rawAddr);
   if (city) {
     searchBody.set('City_include_field', 'on');
     searchBody.set('City', city);
@@ -1803,18 +1818,7 @@ async function lookupManatee(address, city) {
   searchBody.set('draw', '1');
   searchBody.set('start', '0');
   searchBody.set('length', '10');
-  searchBody.set('columns[0][data]', '0');
-  searchBody.set('columns[0][name]', '');
-  searchBody.set('columns[0][searchable]', 'true');
-  searchBody.set('columns[0][orderable]', 'false');
-  searchBody.set('columns[0][search][value]', '');
-  searchBody.set('columns[0][search][regex]', 'false');
-  searchBody.set('order[0][column]', '0');
-  searchBody.set('order[0][dir]', 'asc');
-  searchBody.set('search[value]', '');
-  searchBody.set('search[regex]', 'false');
-
-  const searchResp = await countyFetch('https://www.manateepao.gov/wp-content/themes/frontier-child/models/pao-model-parcel-search-results.php', {
+  const searchResp = await countyFetch(`${MAN_BASE}/pao-model-parcel-search-results.php`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -1826,108 +1830,76 @@ async function lookupManatee(address, city) {
   });
   if (!searchResp.ok) throw new Error(`Manatee search failed: ${searchResp.status}`);
   const searchData = await searchResp.json();
+  const rows = (searchData && (searchData.rows || searchData.data)) || (Array.isArray(searchData) ? searchData : null);
+  if (!rows || rows.length === 0) throw new Error('Property not found in Manatee County records. Check the street number and street name.');
 
-  const rows = searchData.data || (Array.isArray(searchData) ? searchData : null);
-  if (!rows || rows.length === 0) throw new Error('Property not found in Manatee County.');
-
-  let parid = null;
-  const firstRow = rows[0];
-  for (const cell of firstRow) {
-    if (typeof cell === 'string') {
-      const match = cell.match(/parid=([0-9]+)/i);
-      if (match) { parid = match[1]; break; }
-      if (/^[0-9]{7,12}$/.test(cell.trim())) { parid = cell.trim(); break; }
-    }
+  // Each parcel can list several situs addresses; compare each one, with the unit (if the county shows one) at the end.
+  const situsOf = (row) => String(row[3] || '').split(';').map(x => x.trim()).filter(Boolean);
+  const norm = (x) => pinNormalizeTokens(x).join(' ');
+  const exactRows = rows.filter(r => situsOf(r).some(x => norm(x) === wanted));
+  let pool = exactRows;
+  if (pool.length === 0) pool = rows.filter(r => situsOf(r).some(x => (norm(x) + ' ').startsWith(wanted + ' ')));
+  if (pool.length > 1 && unitNum) {
+    const withUnit = pool.filter(r => situsOf(r).some(x => {
+      const t = pinNormalizeTokens(x).map(w => w.replace(/^0+(?=.)/, ''));
+      return t.includes(unitNum);
+    }));
+    if (withUnit.length > 0) pool = withUnit;
   }
-  if (!parid) throw new Error('Could not extract Manatee parcel ID from search results.');
+  if (pool.length === 0) {
+    // Nothing on that exact street line: do not guess. Offer the closest record for the client to confirm only when there is exactly one.
+    const sameNumber = rows.filter(r => situsOf(r).some(x => pinNormalizeTokens(x)[0] === tokens[0]));
+    if (sameNumber.length === 1) pool = sameNumber;
+    else throw new Error('Property not found in Manatee County records. Check the street number and street name.');
+  }
+  if (pool.length > 1) {
+    throw needsUnit(`${pool.length} properties at that address are on record. Please enter the Unit / Apt # to get the right tax bill.`);
+  }
+  const row = pool[0];
+  const parid = String(row[0] || '').trim();
+  if (!/^[0-9]{6,14}$/.test(parid)) throw new Error('Could not read the Manatee parcel ID from the search results.');
+  const matchedLine = situsOf(row).find(x => norm(x) === wanted || (norm(x) + ' ').startsWith(wanted + ' ')) || situsOf(row)[0] || '';
 
-  const valueResp = await countyFetch(`https://www.manateepao.gov/wp-content/themes/frontier-child/models/pao-model-value-history.php?parid=${parid}`, {
-    headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0', 'Referer': `https://www.manateepao.gov/parcel/?parid=${parid}` }
-  });
+  const headers = { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0', 'Referer': `https://www.manateepao.gov/parcel/?parid=${parid}` };
+  const valueResp = await countyFetch(`${MAN_BASE}/pao-model-value-history.php?parid=${parid}`, { headers });
   if (!valueResp.ok) throw new Error(`Manatee value history fetch failed: ${valueResp.status}`);
   const valueData = await valueResp.json();
+  const salesResp = await countyFetch(`${MAN_BASE}/pao-model-sales.php?parid=${parid}`, { headers });
+  let salesData = { cols: [], rows: [] };
+  if (salesResp.ok) { try { salesData = await salesResp.json(); } catch (e) { /* a missing sales list is fine */ } }
 
-  const salesResp = await countyFetch(`https://www.manateepao.gov/wp-content/themes/frontier-child/models/pao-model-sales.php?parid=${parid}`, {
-    headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0', 'Referer': `https://www.manateepao.gov/parcel/?parid=${parid}` }
-  });
-  let salesData = { data: [] };
-  if (salesResp.ok) { try { salesData = await salesResp.json(); } catch(e) {} }
-
-  const cleanCell = (v) => {
-    if (typeof v !== 'string') return String(v || '');
-    return v.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/,/g, '').trim();
+  // Read every table by its column TITLES, not by position.
+  const colIndex = (data) => {
+    const titles = ((data && data.cols) || []).map(c => String((c && c.title) || '').replace(/&nbsp;/g, ' ').toLowerCase());
+    return (re) => titles.findIndex(t => re.test(t));
   };
-
-  const valueRows = valueData.data || (Array.isArray(valueData) ? valueData : []);
-  let annualTax = null, taxYear = null, justValue = null, assessedValue = null;
-  let taxableValue = null, isHomesteaded = false, homesteadValue = 0;
-  let taxHistory = [];
-
-  if (valueRows.length > 0) {
-    const latestRow = valueRows[0];
-    const cells = Array.isArray(latestRow) ? latestRow : Object.values(latestRow);
-
-    let yearIdx = -1, homesteadIdx = -1;
-    const numericCells = [];
-
-    cells.forEach((cell, idx) => {
-      const clean = cleanCell(cell);
-      if (/^20[0-9]{2}$/.test(clean)) yearIdx = idx;
-      else if (/^(yes|no)$/i.test(clean)) homesteadIdx = idx;
-      else {
-        const numStr = clean.replace(/[,$\s]/g, '');
-        if (/^[0-9]+(\.[0-9]+)?$/.test(numStr) && numStr.length > 0) {
-          numericCells.push({ idx, val: parseFloat(numStr) });
-        }
-      }
-    });
-
-    if (yearIdx >= 0) taxYear = parseInt(cleanCell(cells[yearIdx]));
-    if (homesteadIdx >= 0) {
-      isHomesteaded = /yes/i.test(cleanCell(cells[homesteadIdx]));
-      homesteadValue = isHomesteaded ? 50000 : 0;
-    }
-
-    numericCells.sort((a, b) => a.idx - b.idx);
-    if (numericCells.length >= 6) {
-      justValue = numericCells[2]?.val || null;
-      taxableValue = numericCells[3]?.val || null;
-      const adValorem = numericCells[4]?.val || 0;
-      const nonAdValorem = numericCells[5]?.val || 0;
-      annualTax = adValorem > 0 ? Math.round((adValorem + nonAdValorem) * 100) / 100 : null;
-    } else if (numericCells.length >= 4) {
-      justValue = numericCells[1]?.val || null;
-      taxableValue = numericCells[2]?.val || null;
-      annualTax = numericCells[3]?.val || null;
-    }
-    assessedValue = taxableValue;
-
-    taxHistory = valueRows.slice(0, 5).map(row => {
-      const rc = Array.isArray(row) ? row : Object.values(row);
-      return rc.map(c => cleanCell(c)).join(' | ');
-    });
-  }
-
-  if (!taxYear) taxYear = new Date().getFullYear() - 1;
+  const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return Number.isFinite(n) ? n : null; };
+  const vRows = (valueData && (valueData.rows || valueData.data)) || [];
+  const vi = colIndex(valueData);
+  const iYear = vi(/tax year/), iHome = vi(/homestead/), iJust = vi(/just|market/), iNonSchool = vi(/non-school assessed/), iAdv = vi(/^ad valorem/), iNonAdv = vi(/non-ad valorem/), iCounty = vi(/county taxable/);
+  if (iYear < 0 || iAdv < 0 || iNonAdv < 0) throw new Error('Manatee County changed its records page, so the tax bill cannot be read right now. Type the monthly property tax yourself with the pencil.');
+  // Newest year that already has a bill (the newest row can be $0 before bills are mailed)
+  const billed = vRows.find(r => (num(r[iAdv]) || 0) > 0);
+  if (!billed) throw new Error('Manatee County has no tax bill on record for that property yet (new construction or a tax-exempt owner). Type the monthly property tax yourself with the pencil.');
+  const taxYear = parseInt(billed[iYear], 10) || null;
+  const annualTax = Math.round(((num(billed[iAdv]) || 0) + (num(billed[iNonAdv]) || 0)) * 100) / 100;
+  const justValue = iJust >= 0 ? num(billed[iJust]) : null;
+  const assessedValue = iNonSchool >= 0 ? num(billed[iNonSchool]) : null;
+  const taxableValue = iCounty >= 0 ? num(billed[iCounty]) : null;
+  const isHomesteaded = iHome >= 0 && /^yes/i.test(String(billed[iHome] || ''));
+  const homesteadValue = isHomesteaded ? (assessedValue && taxableValue && assessedValue > taxableValue ? assessedValue - taxableValue : 50000) : 0;
+  const taxHistory = vRows.slice(0, 5).map(r => r.map(c => String(c == null ? '' : c).replace(/<[^>]+>/g, '')).join(' | '));
 
   let lastSalePrice = null, lastSaleDate = null;
-  const salesRows = salesData.data || (Array.isArray(salesData) ? salesData : []);
-  if (salesRows.length > 0) {
-    const sr = Array.isArray(salesRows[0]) ? salesRows[0] : Object.values(salesRows[0]);
-    for (const cell of sr) {
-      const clean = cleanCell(cell);
-      if (!lastSalePrice && /^[0-9]{6,}$/.test(clean)) {
-        lastSalePrice = parseInt(clean, 10);
-      }
-      if (!lastSaleDate && /[0-9]{1,2}[\/\-][0-9]{1,2}[\/\-][0-9]{4}/.test(clean)) {
-        lastSaleDate = clean;
-      }
+  const sRows = (salesData && (salesData.rows || salesData.data)) || [];
+  const si = colIndex(salesData);
+  const iPrice = si(/sale price/), iDate = si(/sale date/);
+  if (iPrice >= 0) {
+    const real = sRows.find(r => (num(r[iPrice]) || 0) >= 1000);   // "$1" rows are transfers, not sales
+    if (real) {
+      lastSalePrice = num(real[iPrice]);
+      lastSaleDate = iDate >= 0 ? String(real[iDate] || '').slice(0, 10) : null;
     }
-  }
-
-  let isNewConstruction = false, newConstructionReasons = [];
-  if (lastSalePrice > 0 && (!annualTax || annualTax === 0)) {
-    isNewConstruction = true; newConstructionReasons.push('No tax record found (possible new construction)');
   }
 
   let millagePerThousand = null, millageRate = null;
@@ -1935,31 +1907,22 @@ async function lookupManatee(address, city) {
     millageRate = annualTax / taxableValue;
     millagePerThousand = parseFloat((millageRate * 1000).toFixed(4));
   }
-
   let year2Estimate = null, year2Basis = null;
   if (millageRate && lastSalePrice > 0) {
-    const newTaxableValue = Math.max(0, lastSalePrice - 50000);
-    year2Estimate = Math.round(newTaxableValue * millageRate);
+    year2Estimate = Math.round(Math.max(0, lastSalePrice - 50000) * millageRate);
     year2Basis = `Reassessed at $${Math.round(lastSalePrice).toLocaleString()} purchase price, $50K homestead, mill rate ${(millageRate * 1000).toFixed(4)}`;
   }
 
-  let addressConfirmed = address;
-  let addressVerified = false;
-  if (firstRow && firstRow.length > 1) {
-    const addrCell = firstRow[1];
-    if (typeof addrCell === 'string' && addrCell.length > 5) {
-      const cleaned = addrCell.replace(/<[^>]+>/g, '').trim();
-      if (cleaned) { addressConfirmed = cleaned; addressVerified = true; }
-    }
-  }
+  const cityLine = String(row[4] || '').trim();
+  const addressConfirmed = [matchedLine, cityLine].filter(Boolean).join(', ') || address;
 
   return buildResponse({
     annualTax, taxYear, assessedVal: assessedValue, marketVal: justValue, taxableVal: taxableValue,
     addressConfirmed,
-    addressVerified,
+    addressVerified: !!matchedLine,
     county: 'Manatee',
     taxRecordLink: `https://www.manateepao.gov/parcel/?parid=${parid}`,
-    isNewConstruction, newConstructionReasons,
+    isNewConstruction: false, newConstructionReasons: [],
     isHomesteaded, homesteadValue,
     allExemptions: isHomesteaded ? [{ exemptionType: 'Homestead', exemptionValue: homesteadValue }] : [],
     year2Estimate, year2Basis, millageRate, millagePerThousand,
