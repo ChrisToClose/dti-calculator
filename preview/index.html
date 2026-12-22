@@ -3096,7 +3096,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.12.0',
+  version: '9.12.1',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3649,6 +3649,9 @@ async function lookupRealieAddress() {
       if (guidanceOnly) {
         /* Counties without a county lookup: show the current owner's public-record bill as
            GUIDANCE only — the payment keeps the estimate unless they choose to use it (with a confirm). */
+        /* TAX-STALE (Dec 21, 2026): this result never fills the payment, so a tax left over from the home
+           before it (its county bill, or its public-record bill if they used it) must go. Same as Clear. */
+        document.getElementById('client-tax-override-clear').click();
         realiePendingAnnual = data.annual_tax;
         titleEl.textContent = '📄 Current owner\u2019s tax bill (public record)';
         titleEl.style.color = 'var(--teal)';

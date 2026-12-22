@@ -504,6 +504,48 @@ async function readScreen(page, pattern) {
   if (L.afterSwitchBack !== '' || L.btnAfterBack !== 'Use this number instead') failures.push(`C6: "Switch back to my estimate" should clear the owner's bill (got "${L.afterSwitchBack}", button "${L.btnAfterBack}")`);
   if (L.countyFill !== '372.33' || !L.guidanceHiddenForCounty) failures.push(`C6: county lookups must still auto-fill (got "${L.countyFill}") and hide the guidance note`);
 
+  /* TAX-STALE (Dec 21, 2026): one home's tax must never stay in the payment when a different home is shown.
+     Found live: county bill for home A filled the payment, then a public-record (guidance) result for home B
+     left A's bill in it, tagged ACTUAL, next to "your payment still uses the estimate for you". */
+  for (const link of ['', '&tax=372.33&ad=' + encodeURIComponent('456 Oak Ave, St. Petersburg, FL')]) {
+    await client.goto(BASE + link);
+    await client.waitForFunction(() => typeof calcAll === 'function' && document.getElementById('cbr-mi'));
+    const TS = await client.evaluate(async (fromLink) => {
+      const out = {};
+      const $ = (id) => document.getElementById(id);
+      const wait = () => new Promise((r) => setTimeout(r, 60));
+      const reply = (obj, ok) => async () => ({ ok: ok !== false, status: ok === false ? 500 : 200, text: async () => JSON.stringify(obj) });
+      const state = () => [$('client-tax-val').textContent, $('client-tax-badge').textContent, $('client-tax-override').value, $('client-house-text').textContent].join('|');
+      const look = async (street, county, obj, ok) => { $('realie-address').value = street; $('realie-county').value = county; window.fetch = reply(obj, ok); await lookupRealieAddress(); await wait(); };
+      const A = { annual_tax: 20927.64, tax_year: 2026, county: 'Pinellas', address_confirmed: '1 FIRST ST' };
+      const B = { source: 'realie', guidance_only: true, annual_tax: 3525, tax_year: 2024, county: 'Osceola', address_confirmed: '2 SECOND ST' };
+      const C = { source: 'realie', guidance_only: true, annual_tax: 6000, tax_year: 2024, county: 'Orange', address_confirmed: '3 THIRD ST' };
+      // the estimate to expect, read with nothing filled in
+      if (fromLink) { await look('2 Second St', 'Osceola', B); out.linkThenB = state(); }
+      $('client-tax-override-clear').click(); await wait(); out.est = $('client-tax-val').textContent;
+      await look('1 First St', 'Pinellas', A); out.a = state();
+      await look('9 Nowhere St', 'Orange', { error: 'We couldn\u2019t find that address' }, false); out.missKeepsA = state();
+      await look('2 Second St', 'Osceola', B); out.b = state(); out.bStatus = $('realie-status').textContent;
+      $('realie-use-btn').click(); await wait(); out.useB = state();
+      await look('3 Third St', 'Orange', C); out.c = state(); out.cBtn = $('realie-use-btn').textContent;
+      await look('1 First St', 'Pinellas', A); out.aAgain = state();
+      return out;
+    }, !!link);
+    const est = TS.est, where = link ? 'link with a home and tax' : 'plain link';
+    const want = {
+      a: '$1,744/mo|ACTUAL|1743.97|1 First St, Pinellas County, FL',
+      missKeepsA: '$1,744/mo|ACTUAL|1743.97|1 First St, Pinellas County, FL',
+      b: est + '|EST||2 Second St, Osceola County, FL',
+      bStatus: 'Shown for guidance \u2014 your payment still uses the estimate for you.',
+      useB: '$294/mo|ACTUAL|293.75|2 Second St, Osceola County, FL',
+      c: est + '|EST||3 Third St, Orange County, FL', cBtn: 'Use this number instead',
+      aAgain: '$1,744/mo|ACTUAL|1743.97|1 First St, Pinellas County, FL',
+    };
+    if (link) want.linkThenB = est + '|EST||2 Second St, Osceola County, FL';
+    for (const k of Object.keys(want)) if (TS[k] !== want[k]) failures.push(`TAX-STALE (${where}) ${k}: expected "${want[k]}", got "${TS[k]}"`);
+    if (!/^\$[\d,]+\/mo$/.test(est) || est === '$1,744/mo') failures.push(`TAX-STALE (${where}): could not read the estimate ("${est}")`);
+  }
+
   /* M. Q5: a county record that isn't an exact match is never used without the client's OK */
   await client.goto(BASE);
   const M = await client.evaluate(async () => {
