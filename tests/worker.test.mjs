@@ -113,8 +113,8 @@ function pascoSite(url) {
   if (u.pathname.endsWith('default.aspx')) {
     if (u.searchParams.get('key') !== 'MWI') return new Response('<html><body>No records</body></html>', { status: 200 });
     const num = u.searchParams.get('add1'), st = String(u.searchParams.get('add2') || '').toUpperCase();
-    const rows = pascoParcels.filter((p) => p.situs.startsWith(num + ' ') && p.situs.includes(st)).map((p) => `<tr><td><a href="map.aspx">View on Map Parcel ${p.dash}</a></td><td><a href="parcel.aspx?parcel=${p.id}">View Parcel Card For ${p.dash}</a></td><td>SECRET OWNER</td><td>${p.situs}</td></tr>`);
-    return new Response('<table>' + rows.join('') + '</table>', { status: 200 });
+    const rows = pascoParcels.filter((p) => [p.situs, p.alt].filter(Boolean).some((x) => x.startsWith(num + ' ') && (x + ' ').replace(/ (DRIVE|STREET|COURT|BOULEVARD|DR|ST)(?= |$)/, '').startsWith(num + ' ' + st + ' '))).map((p) => `<tr><td class="data"><a href="map.aspx"><span class="visually-hidden">View on Map Parcel ${p.dash}</span><img alt=""></a></td><td class="data"><span class="d-block text-center"><a href="parcel.aspx?parcel=${p.id}"><span class="visually-hidden">View Parcel Card For </span>${p.dash}</a></span></td><td class="data"><span>SECRET OWNER</span></td><td class="data"><span class="d-block text-center">${p.situs}${p.alt ? ' <span>Matched Alternate: ' + p.alt + '</span>' : ''}</span></td></tr>`);
+    return new Response('<table><tr><td><table><thead><tr><th>Map</th><th>Parcel</th><th>Owner</th><th>Address</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></td></tr></table>', { status: 200 });
   }
   const p = pascoParcels.find((x) => x.dash === u.searchParams.get('parcel') || x.id === u.searchParams.get('parcel'));
   if (!p) return new Response('', { status: 404 });
@@ -429,7 +429,7 @@ async function lookup(env, body) {
   pascoParcels = [
     { id: '1626360060000007090', dash: '36-26-16-0060-00000-7090', situs: '10001 MILANO DRIVE', just: 996080, hs: 51411, taxable: 944669, adv: 16052.11, total: 16626.79 },
     { id: '1626360060000007091', dash: '36-26-16-0060-00000-7091', situs: '10001 MILANO COURT', just: 400000, hs: 0, taxable: 400000, adv: 8000, total: 8000 },
-    { id: '1626050030207000100', dash: '05-26-16-0030-20700-0100', situs: '5310 MAIN STREET', just: 382609, hs: 0, taxable: 382609, adv: 8604.57, total: 9539.91 },
+    { id: '1626050030207000100', dash: '05-26-16-0030-20700-0100', situs: '5304 MAIN STREET', alt: '5310 MAIN (STREET)', just: 382609, hs: 0, taxable: 382609, adv: 8604.57, total: 9539.91 },
     { id: '1425010000001000001', dash: '01-25-14-0000-00100-0001', situs: '700 BAY DRIVE 101', just: 200000, hs: 0, taxable: 200000, adv: 3000, total: 3100 },
     { id: '1425010000001000002', dash: '01-25-14-0000-00100-0002', situs: '700 BAY DRIVE 102', just: 210000, hs: 0, taxable: 210000, adv: 3200, total: 3300 },
   ];
@@ -438,7 +438,7 @@ async function lookup(env, body) {
   check('Pasco: reads value, homestead and last real sale (not the $0 transfer)', r.just_value === 996080 && r.is_homesteaded === true && r.homestead_value === 51411 && r._internal.last_sale_price === 310000, JSON.stringify(r));
   check('Pasco: matched street → no "is this the right property?" question and no owner name leaked', r.needs_confirmation === false && !/SECRET/.test(JSON.stringify(r)), JSON.stringify(r));
   r = await ask('5310 Main St');
-  check('Pasco: non-homesteaded home uses its own total ($9,539.91)', r.annual_tax === 9539.91 && r.is_homesteaded === false, JSON.stringify(r));
+  check('Pasco: a parcel the county matches on its ALTERNATE address (5304 / 5310 Main) is found, with its own total ($9,539.91), and the matched line is shown', r.annual_tax === 9539.91 && r.is_homesteaded === false && /5310 MAIN/.test(r.address_confirmed || '') && r.needs_confirmation === false, JSON.stringify(r));
   r = await ask('700 Bay Dr');
   check('Pasco: two units at one address → asks for the Unit / Apt # (needs_unit)', r.needs_unit === true, JSON.stringify(r));
   r = await ask('700 Bay Dr', '102');

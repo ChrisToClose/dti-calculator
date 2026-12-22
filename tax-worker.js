@@ -1707,29 +1707,46 @@ async function lookupPasco(address, city, unit) {
     }
   } catch (e) { if (/taking too long/.test(String(e && e.message))) throw e; }
 
-  const searchResp = await countyFetch(`${PA}/default.aspx?pid=add&key=${encodeURIComponent(key)}&add1=${encodeURIComponent(addressParts[1])}&add2=${encodeURIComponent(addressParts[2])}`, { headers: hdrs });
-  if (!searchResp.ok) throw new Error(`Pasco search failed: ${searchResp.status}`);
-  const searchHtml = await searchResp.text();
+  // The county matches the street NAME only ("Main" finds MAIN STREET, "Main St" finds nothing), so search the name
+  // without its trailing type/direction first (Dr, Blvd, N...), then the full text; the exact match is picked below.
+  const nameTokens = addressParts[2].trim().split(/\s+/);
+  const suffixWords = new Set([...Object.keys(PIN_STREET_TYPES), ...Object.values(PIN_STREET_TYPES), ...Object.keys(PIN_DIRECTIONS), ...Object.values(PIN_DIRECTIONS)]);
+  while (nameTokens.length > 1 && suffixWords.has(nameTokens[nameTokens.length - 1].toUpperCase().replace(/\./g, ''))) nameTokens.pop();
+  const searchTerms = [...new Set([nameTokens.join(' '), addressParts[2].trim()])];
+  let searchHtml = '';
+  for (const term of searchTerms) {
+    const searchResp = await countyFetch(`${PA}/default.aspx?pid=add&key=${encodeURIComponent(key)}&add1=${encodeURIComponent(addressParts[1])}&add2=${encodeURIComponent(term)}`, { headers: hdrs });
+    if (!searchResp.ok) throw new Error(`Pasco search failed: ${searchResp.status}`);
+    searchHtml = await searchResp.text();
+    if (/View Parcel Card For/i.test(pinText(searchHtml))) break;
+  }
 
   // Each result row: map link | "View Parcel Card For <parcel>" | owner | situs address (last cell). Owners are never read.
   const hits = [];
-  for (const tr of searchHtml.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
-    const pm = tr.match(/View Parcel Card For\s*([0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9]{5}-[0-9]{4})/i);
+  // The real page nests tables and hides "View Parcel Card For" in a visually-hidden span, so split on each <tr and read its text.
+  for (const part of searchHtml.split(/<tr\b/i).slice(1)) {
+    const tr = part.split(/<\/tr>/i)[0];
+    const pm = pinText(tr).match(/View Parcel Card For\s*([0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9]{5}-[0-9]{4})/i);
     if (!pm) continue;
-    const cells = (tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(pinText);
-    hits.push({ parcel: pm[1], situs: cells[cells.length - 1] || '' });
+    const cells = (tr.match(/<td[^>]*>[\s\S]*?<\/td>/gi) || []).map(pinText);
+    // A parcel can match on a second address: "5304 MAIN STREET Matched Alternate: 5310 MAIN (STREET)"
+    const cell = cells[cells.length - 1] || '';
+    const parts = cell.split(/Matched Alternate:/i).map(x => x.replace(/[()]/g, ' ').trim());
+    hits.push({ parcel: pm[1], situs: parts[0], alts: parts.slice(1) });
   }
   if (hits.length === 0) throw new Error('Property not found in Pasco County records. Check the street number and street name.');
   const norm = (x) => pinNormalizeTokens(x).join(' ');
-  let pool = hits.filter(h => norm(h.situs) === wanted);
-  if (pool.length === 0) pool = hits.filter(h => (norm(h.situs) + ' ').startsWith(wanted + ' '));
+  const lines = (h) => [h.situs, ...(h.alts || [])];
+  let pool = hits.filter(h => lines(h).some(x => norm(x) === wanted));
+  if (pool.length === 0) pool = hits.filter(h => lines(h).some(x => (norm(x) + ' ').startsWith(wanted + ' ')));
   if (pool.length > 1 && unitNum) {
-    const withUnit = pool.filter(h => pinNormalizeTokens(h.situs).map(w => w.replace(/^0+(?=.)/, '')).includes(unitNum));
+    const withUnit = pool.filter(h => lines(h).some(x => pinNormalizeTokens(x).map(w => w.replace(/^0+(?=.)/, '')).includes(unitNum)));
     if (withUnit.length > 0) pool = withUnit;
   }
   if (pool.length === 0) throw new Error('Property not found in Pasco County records. Check the street number and street name.');
   if (pool.length > 1) throw needsUnit(`${pool.length} properties at that address are on record. Please enter the Unit / Apt # to get the right tax bill.`);
-  const { parcel, situs } = pool[0];
+  const { parcel } = pool[0];
+  const situs = lines(pool[0]).find(x => norm(x) === wanted || (norm(x) + ' ').startsWith(wanted + ' ')) || pool[0].situs;
   const rawParcel = parcel.replace(/-/g, '');
   const reordered = rawParcel.slice(4, 6) + rawParcel.slice(2, 4) + rawParcel.slice(0, 2) + rawParcel.slice(6);
 
