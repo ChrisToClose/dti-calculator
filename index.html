@@ -2317,12 +2317,18 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
 
         <!-- Homeowners Insurance -->
         <div class="field" style="margin-bottom:14px;">
+          <div class="label-row"><span class="field-label">Property type (sets the insurance estimate)</span></div>
+          <select id="prop-type" aria-label="Property type" style="width:100%;margin-bottom:10px;">
+            <option value="HOUSE">House</option>
+            <option value="TOWN">Townhome (you insure the whole building)</option>
+            <option value="CONDO">Condo (HOA insures the building)</option>
+          </select>
           <div class="label-row">
             <span class="field-label">Est. Homeowners Insurance</span>
             <span class="tip-anchor">
               <button class="info-btn" data-tip="tip-ins">i</button>
               <div class="tooltip-popup" id="tip-ins">
-                <button class="tooltip-close" data-close="tip-ins">&times;</button>Starts at 0.5% of the price per year. Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>, unless you turn on Mark as estimate. Changing the price resets it to the estimate.</div>
+                <button class="tooltip-close" data-close="tip-ins">&times;</button>Starts from the property type: about 0.45% of the price a year for a condo, 0.7% for a townhome, 0.75% for a house (provisional until real premiums replace them). Florida quotes swing a lot with roof age, wind mitigation, location and carrier. Tap <strong>Edit</strong> to enter the actual quote; the client sees it marked <strong>ACTUAL</strong>, unless you turn on Mark as estimate. Changing the price resets it to the estimate.</div>
             </span>
           </div>
           <div class="tax-ins-field">
@@ -2758,6 +2764,7 @@ html.b6-touring #help-btn, html.b6-touring #help-btn-top { visibility: hidden !i
           <span style="font-size:16px;font-weight:800;color:var(--navy);" class="client-val-text" id="client-ins-val">$167/mo</span>
           <span class="tax-ins-badge badge-est" id="client-ins-badge">EST</span>
         </div>
+        <div class="field-hint" id="client-ins-type" style="margin:-4px 0 8px;"></div>
         <input type="range" id="client-ins-slider" aria-label="Homeowners insurance per month" min="50" max="1500" step="25" value="167" style="width:100%;accent-color:var(--teal);">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-light);margin-top:4px;"><span>$50/mo</span><span>$1,500/mo</span></div>
         <div class="override-input-wrap" id="client-ins-override-wrap">
@@ -3089,7 +3096,7 @@ var CONFIG = {
   /* ── VERSION — the ONLY place the version number is set. Bump it for every
      change; the header and footer read it from here, and "Publish preview to
      live" refuses to publish a change that still has the live version number. */
-  version: '9.10.0',
+  version: '9.12.0',
   /* ── LENDER IDENTITY ─────────────────────────────────────── */
   lender: {
     name:'Chris Greenidge', title:'Senior Loan Officer',
@@ -3145,7 +3152,11 @@ var CONFIG = {
   jumboLimit:          855400,  /* Conforming loan limit: FHFA 2027 one-unit baseline (FHFA news release, Nov 24, 2026; was $832,750 for 2026). Chris, Dec 17, 2026: "nobody is buying in 2026 lets update to 2027 limits". Update every January. NOT the FHA MIP breakpoint. */
   homesteadExemption:  50000,   /* FL standard homestead exemption */
   /* ── INSURANCE DEFAULTS ──────────────────────────────────── */
-  insuranceDefaultPct: 0.005,   /* 0.5% of purchase price annually */
+  /* Insurance estimate by property type (Chris, Dec 21, 2026: a $550k townhome on a full HO-3 policy at about $250 a month looked low).
+     Share of the purchase price per year. PROVISIONAL: the condo number comes from one real Encompass file ($115/mo on $304k = 0.454%);
+     townhome and house are placed from broker averages and get replaced with Chris's real premiums. */
+  insuranceDefaultPct: { CONDO: 0.0045, TOWN: 0.007, HOUSE: 0.0075 },
+  insuranceDefaultType: 'HOUSE',   /* a link made before property type existed reads as a house */
   /* ── TIMING ──────────────────────────────────────────────── */
   watermarkDelayLender:10000,   /* ms — lender view watermark delay */
   watermarkDelayClient:5000,    /* ms — client view watermark delay */
@@ -3418,6 +3429,8 @@ function scalePmiQuote(quote, origPrice, origDown, newPrice, newDown, fico) {
 /* ============================================================
    SECTION: MATH ENGINE — Single source of truth
    ============================================================ */
+var PROP_TYPES = { CONDO: 'condo', TOWN: 'townhome', HOUSE: 'house' };
+function insDefaultPct(t) { return CONFIG.insuranceDefaultPct[PROP_TYPES[t] ? t : CONFIG.insuranceDefaultType]; }
 function calcAll(p) {
   var income=p.income||0, otherDebts=p.otherDebts||0, rate=p.rate||0;
   var loanType=p.loanType, purchasePrice=p.purchasePrice||0;
@@ -3451,7 +3464,7 @@ function calcAll(p) {
     monthlyTax=(taxable*(countyMillRate/1000))/12;
   }
 
-  var monthlyIns=insOverride!=null?insOverride:(purchasePrice*CONFIG.insuranceDefaultPct)/12;
+  var monthlyIns=insOverride!=null?insOverride:(purchasePrice*insDefaultPct(p.propType))/12;
 
   var monthlyMI=0;
   if (loanType==='CONV'&&downPct<20) {
@@ -3499,7 +3512,7 @@ var S = {
   rate:7.00, rateReveal:false, hoa:0,
   income:0, otherDebts:0, debtList:[],
   countyName:null, countyMillRate:null,
-  homestead:true, taxOverride:null, insOverride:null,
+  homestead:true, taxOverride:null, insOverride:null, propType:'HOUSE',
   taxEst:false, insEst:false, floodTyped:false, floodEst:true, pmiEst:false,   /* MARK-EST: an amount he marked as an estimate; flood starts as one */
   taxOmit:false,   /* TAX-OMIT (Dec 20, 2026): true = leave property tax out of this client's link and of the numbers here */
   floodActive:false, floodIns:100,
@@ -3540,6 +3553,24 @@ function toggleTaxLookup(){
   btn.innerHTML = open ? '🔍 Have an address? Look up its actual tax bill.' : '<span>✕</span> Close Tax Lookup';
 }
 
+/* UNIT-REQ (Chris, Dec 21, 2026): when the county says the address needs a Unit / Apt #, the Unit box turns
+   red, says "required" and gets the cursor. It goes back to normal as soon as a unit is typed or the lookup runs again. */
+function setUnitRequired(on) {
+  var el = document.getElementById('realie-unit');
+  if (!el) return;
+  el.style.borderColor = on ? '#ef4444' : '';
+  el.style.background = on ? '#fef2f2' : '';
+  el.placeholder = on ? 'Unit # (required)' : 'Unit / Apt # (optional)';
+  if (on) {
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    el.focus();
+  }
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var u = document.getElementById('realie-unit');
+  if (u) u.addEventListener('input', function(){ setUnitRequired(false); });
+});
+
 /* ── Realie Address Tax Lookup ── */
 async function lookupRealieAddress() {
   var address = (document.getElementById('realie-address').value || '').trim();
@@ -3564,6 +3595,7 @@ async function lookupRealieAddress() {
   var homesteadInfo = document.getElementById('realie-homestead-info');
 
   // Loading state
+  setUnitRequired(false);
   btn.disabled = true;
   btn.style.opacity = '0.7';
   btnIcon.textContent = '⏳';
@@ -3592,7 +3624,9 @@ async function lookupRealieAddress() {
     try { data = JSON.parse(rawText); } catch(e) { throw new Error('Unexpected response. Please try again.'); }
 
     if (!response.ok || data.error) {
-      throw new Error(data.error || 'Lookup failed. Please try again.');
+      var lookupErr = new Error(data.error || 'Lookup failed. Please try again.');
+      lookupErr.needsUnit = data.needs_unit === true;
+      throw lookupErr;
     }
 
     if (!data.annual_tax || data.found === false) {
@@ -3707,6 +3741,7 @@ async function lookupRealieAddress() {
     btnText.textContent = 'Pull Tax Record';
     btn.disabled = false;
     btn.style.opacity = '1';
+    if (err && err.needsUnit) setUnitRequired(true);
   } finally {
     document.getElementById('tax-skeleton').style.display = 'none';
   }
@@ -4276,7 +4311,7 @@ function refreshAllInner() {
   if (S.insOverride!=null) {
     insEl.textContent=fmt(S.insOverride)+'/mo'; paintTag(insBadge,S.insEst);
   } else {
-    insEl.textContent=fmt((price*CONFIG.insuranceDefaultPct)/12)+'/mo'; insBadge.textContent='EST'; insBadge.className='tax-ins-badge badge-est';
+    insEl.textContent=fmt((price*insDefaultPct(S.propType))/12)+'/mo'; insBadge.textContent='EST'; insBadge.className='tax-ins-badge badge-est';
   }
 
   /* MARK-EST: each switch shows only when there is a typed (or pulled) amount to mark */
@@ -4317,7 +4352,7 @@ function refreshAllInner() {
     cddActive:S.cddActive, cddAnnual:S.cddAnnual,
     countyMillRate:S.taxOmit?null:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
     rentalActive:S.rentalActive, grossRent:S.grossRent, departingPitia:S.departingPitia,
-    taxOverride:S.taxOmit?null:S.taxOverride, insOverride:S.insOverride, homestead:S.homestead,
+    taxOverride:S.taxOmit?null:S.taxOverride, insOverride:S.insOverride, propType:S.propType, homestead:S.homestead,
   });
   /* FHA/USDA cards show the engine's monthly MI (MI doesn't depend on income,
      so before income is entered we ask the engine with a placeholder income). */
@@ -4654,6 +4689,7 @@ function mcApply(c){
   if (rt.checked !== !!c.ren) { rt.checked = !!c.ren; rt.dispatchEvent(new Event('change', { bubbles: true })); }
   if (c.ren) { mcSet('rent-slider', c.grn || 0); mcSet('departing-pitia', c.pit || 0); }
   S.taxOmit = false;   /* TAX-OMIT: leaving tax out is a choice for one client, never carried to the next */
+  S.propType = CONFIG.insuranceDefaultType; document.getElementById('prop-type').value = S.propType;   /* PROP-TYPE: one house, not one client */
   refreshAll();
 }
 function mcBlank(){ return { nm: '', nm2: '', inc: 0, debts: [], lt: 'CONV', dp: null, tm: 30, rt: 0, fco: 760, ren: false, grn: 0, pit: 0 }; }
@@ -4880,6 +4916,7 @@ document.getElementById('ins-override-input').addEventListener('focus',function(
 document.getElementById('ins-override-input').addEventListener('input',function(){
   S.insOverride=this.value===''?null:parseFloat(this.value); if(S.insOverride==null) S.insEst=false; refreshAll();
 });
+document.getElementById('prop-type').addEventListener('change',function(){ S.propType=this.value; refreshAll(); });
 document.getElementById('ins-override-clear').addEventListener('click',function(){clearInsOverride();refreshAll();});
 function clearInsOverride(){
   S.insOverride=null; S.insEst=false;
@@ -5005,6 +5042,7 @@ function buildClientUrl(){
   if (!S.homestead)                             p.hs  = '0';
   if (S.taxOverride != null && !S.taxOmit)      p.tax = S.taxOverride;
   if (S.insOverride != null)                    p.ins = S.insOverride;
+  if (S.propType !== CONFIG.insuranceDefaultType) p.pt = S.propType;   /* PROP-TYPE: house is the default and travels as nothing */
   if (S.floodActive)                          { p.fld = '1'; if(S.floodIns !== URL_DEFAULTS.fi) p.fi = S.floodIns; }
   if (S.taxEst && p.tax != null)                p.txe = '1';   /* MARK-EST */
   if (S.insEst && p.ins != null)                p.ine = '1';
@@ -5047,7 +5085,7 @@ function houseEstimateMonthly(){
     hoa:S.hoa, floodActive:S.floodActive, floodIns:S.floodIns, cddActive:S.cddActive, cddAnnual:S.cddAnnual,
     countyMillRate:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
     rentalActive:S.rentalActive, grossRent:S.grossRent, departingPitia:S.departingPitia,
-    taxOverride:null, insOverride:S.insOverride, homestead:S.homestead
+    taxOverride:null, insOverride:S.insOverride, propType:S.propType, homestead:S.homestead
   });
   return r && !r.error && isFinite(r.monthlyTax) ? r.monthlyTax : null;
 }
@@ -5338,7 +5376,7 @@ function buildIntroMessage(url) {
     cddActive:S.cddActive, cddAnnual:S.cddAnnual,
     countyMillRate:S.countyMillRate, pmiOverride:S.pmiOverride, ficoVal:S.ficoVal,
     rentalActive:S.rentalActive, grossRent:S.grossRent, departingPitia:S.departingPitia,
-    taxOverride:S.taxOverride, insOverride:S.insOverride, homestead:S.homestead,
+    taxOverride:S.taxOverride, insOverride:S.insOverride, propType:S.propType, homestead:S.homestead,
   });
   var payment = result && !result.error ? '$'+Math.round(result.housingPayment).toLocaleString()+'/mo' : 'your estimated payment';
   var price = '$'+Math.round(S.purchasePrice/1000)+'K';
@@ -5756,6 +5794,10 @@ function readClientLink(p) {
   var fco = num('fco', 'Credit score tier', 760, 0, 1000, { int: true });
   if (!CONFIG.pmiTable[fco]) { problems.push('Credit score tier is not recognized'); fco = 760; }
 
+  var pt = raw('pt');
+  if (pt == null) pt = CONFIG.insuranceDefaultType;
+  else if (!PROP_TYPES[pt]) { problems.push('Property type is not recognized'); pt = CONFIG.insuranceDefaultType; }
+
   var BIG = 1e8;
   var values = {
     loanType:      lt,
@@ -5775,6 +5817,7 @@ function readClientLink(p) {
     taxQuotePrice: num('tqp', 'Tax amount price', null, 1, BIG),   /* TAX-SCALE: the price the tax amount belongs to (no-county links) */
     insOverride:   num('ins', 'Insurance',        null, 0, BIG),
     taxEst:        p.get('txe') === '1',   /* MARK-EST */
+    propType:      pt,   /* PROP-TYPE */
     insEst:        p.get('ine') === '1',
     floodActual:   p.get('fla') === '1',
     pmiEst:        p.get('pme') === '1',
@@ -6016,6 +6059,7 @@ function initClientView(p) {
     homestead:   CP.homestead,
     taxOverride: CP.taxOverride,
     insOverride: CP.insOverride,
+    propType:    CP.propType,
     taxEst:      CP.taxEst,   /* MARK-EST */
     insEst:      CP.insEst,
     floodActual: CP.floodActual,
@@ -6087,7 +6131,7 @@ function initClientView(p) {
       cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
       countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
       rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
-      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, propType:CS.propType, homestead:CS.homestead,
     });
     var words = { ok: 'looks good', warn: 'approaching the limit', over: 'over the limit' };
     return 'Assumes ' + payoffNames() + ' paid off before closing (payoff about ' + fmt(payoffSum()) + ').'
@@ -6145,6 +6189,7 @@ function initClientView(p) {
     put('tax', CS.taxOverride != null, taxFollows ? TB.amt : CS.taxOverride);
     put('tqp', taxFollows && TB.price !== CS.purchasePrice, taxFollows ? TB.price : '');
     put('ins', CS.insOverride != null, CS.insOverride);
+    put('pt',  CS.propType !== CONFIG.insuranceDefaultType, CS.propType);   /* PROP-TYPE */
     put('fld', CS.floodActive, '1');
     put('fi',  CS.floodActive && CS.floodIns !== 100, CS.floodIns);
     put('txe', CS.taxOverride != null && CS.taxEst, '1');   /* MARK-EST */
@@ -6356,7 +6401,7 @@ function initClientView(p) {
   }
 
   /* Insurance slider sync */
-  var defaultIns = Math.round(CS.purchasePrice * CONFIG.insuranceDefaultPct / 12);
+  var defaultIns = Math.round(CS.purchasePrice * insDefaultPct(CS.propType) / 12);
   var insSlider = document.getElementById('client-ins-slider');
   insSlider.value = CS.insOverride != null ? CS.insOverride : Math.min(Math.max(defaultIns,50),1500);
 
@@ -6536,7 +6581,7 @@ function initClientView(p) {
     taxOnPriceMove();
     clientClearPriceOverride();
     if (CS.insOverride==null) {
-      var newIns = Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
+      var newIns = Math.round(CS.purchasePrice*insDefaultPct(CS.propType)/12);
       insSlider.value = Math.min(Math.max(newIns,50),1500);
     }
     clientRefreshAll();
@@ -6561,7 +6606,7 @@ function initClientView(p) {
       slider.value=Math.min(Math.max(Math.round(val/5000)*5000,100000),1500000);
       taxOnPriceMove();
       if(CS.insOverride==null){
-        var newIns=Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
+        var newIns=Math.round(CS.purchasePrice*insDefaultPct(CS.propType)/12);
         insSlider.value=Math.min(Math.max(newIns,50),1500);
       }
       clientRefreshAll();
@@ -7004,10 +7049,11 @@ function initClientView(p) {
       insEl.textContent=fmt(CS.insOverride)+'/mo';
       paintTag(insBadge, CS.insEst);
     } else {
-      var insAmt=Math.round(CS.purchasePrice*CONFIG.insuranceDefaultPct/12);
+      var insAmt=Math.round(CS.purchasePrice*insDefaultPct(CS.propType)/12);
       insEl.textContent='$'+insAmt+'/mo';
       insBadge.textContent='EST'; insBadge.className='tax-ins-badge badge-est';
     }
+    document.getElementById('client-ins-type').textContent = CS.insOverride!=null ? '' : 'Estimate for a '+PROP_TYPES[CS.propType]+'. Your real quote may differ; tap Edit to enter it.';
   }
 
   /* ============================================================
@@ -7021,7 +7067,7 @@ function initClientView(p) {
       cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
       countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
       rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
-      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, propType:CS.propType, homestead:CS.homestead,
     });
     updateClientTaxDisplay(result);
     renderThermometer(result);
@@ -7284,7 +7330,7 @@ function initClientView(p) {
       cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
       countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
       rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
-      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, propType:CS.propType, homestead:CS.homestead,
     });
 
     var dtiStatus = result&&!result.error ? (result.overallStatus==='over'?'OVER LIMIT':result.overallStatus==='warn'?'Approaching Limit':'Looks Good') : 'N/A';
@@ -7413,7 +7459,7 @@ function initClientView(p) {
       cddActive:CS.cddActive, cddAnnual:CS.cddAnnual,
       countyMillRate:CS.countyMillRate, pmiOverride:clientPmi(), ficoVal:CS.ficoVal,
       rentalActive:CP.rentalActive, grossRent:CS.grossRent, departingPitia:CP.departingPitia,
-      taxOverride:CS.taxOverride, insOverride:CS.insOverride, homestead:CS.homestead,
+      taxOverride:CS.taxOverride, insOverride:CS.insOverride, propType:CS.propType, homestead:CS.homestead,
     });
 
     var shareBtn = this;
