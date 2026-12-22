@@ -258,7 +258,7 @@ export default {
         } else if (countyNorm.includes('pinellas')) {
           result = await lookupPinellasTwice(address, city, unit);
         } else if (countyNorm.includes('pasco')) {
-          result = await lookupPasco(address, city);
+          result = await lookupPasco(address, city, unit);
         } else if (countyNorm.includes('manatee')) {
           result = await lookupManatee(address, city, unit);
         } else {
@@ -1681,103 +1681,113 @@ async function lookupPinellas(address, city, unit) {
 // ─────────────────────────────────────────────────────────────────
 // PASCO COUNTY — search.pascopa.com (GET search → HTML scrape)
 // ─────────────────────────────────────────────────────────────────
-async function lookupPasco(address, city) {
-  const addressParts = address.trim().match(/^(\d+)\s+(.+)$/);
-  if (!addressParts) throw new Error('Could not parse Pasco address format.');
-  const streetNum = addressParts[1];
-  const streetName = addressParts[2];
+async function lookupPasco(address, city, unit) {
+  // Pasco's own bill lives on a JavaScript site a Worker cannot read, so the tax comes from the Property
+  // Appraiser's "Estimate Taxes" page (ad valorem + the non-ad valorem items such as CDD, when it lists them).
+  // Checked Dec 21, 2026 against 3 real paid bills: -10%, +0.5% and +4.3% (the bill is the county's estimate before
+  // the 4% pay-early discount), so the answer is labeled an ESTIMATE. The search form's hidden "key" changes
+  // (it was K\I, now MWI), so it is read from the page every time instead of being hardcoded.
+  const PA = 'https://search.pascopa.com';
+  const hdrs = { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' };
+  let rawAddr = String(address || '').trim();
+  let unitNum = String(unit || '').trim();
+  const inlineUnit = rawAddr.match(/\s+(?:APT|UNIT|STE|SUITE|#)\.?\s*#?\s*([A-Z0-9-]+)\s*$/i);
+  if (inlineUnit) { if (!unitNum) unitNum = inlineUnit[1]; rawAddr = rawAddr.slice(0, inlineUnit.index).trim(); }
+  unitNum = unitNum.replace(/^(?:APT|UNIT|STE|SUITE|#)\.?\s*#?\s*/i, '').replace(/^0+(?=.)/, '').trim().toUpperCase();
+  const addressParts = rawAddr.match(/^(\d+)\s+(.+)$/);
+  if (!addressParts) throw new Error('Could not read that Pasco address — please enter it like "123 Main St".');
+  const wanted = pinNormalizeTokens(rawAddr).join(' ');
 
-  const searchUrl = `https://search.pascopa.com/default.aspx?pid=add&key=K%5CI&add1=${encodeURIComponent(streetNum)}&add2=${encodeURIComponent(streetName)}`;
-  const searchResp = await countyFetch(searchUrl, {
-    headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }
-  });
+  let key = 'MWI';
+  try {
+    const home = await countyFetch(`${PA}/`, { headers: hdrs });
+    if (home.ok) {
+      const km = (await home.text()).match(/<input\b[^>]*name="key"[^>]*value="([^"]*)"/i) || [];
+      if (km[1]) key = km[1];
+    }
+  } catch (e) { if (/taking too long/.test(String(e && e.message))) throw e; }
+
+  const searchResp = await countyFetch(`${PA}/default.aspx?pid=add&key=${encodeURIComponent(key)}&add1=${encodeURIComponent(addressParts[1])}&add2=${encodeURIComponent(addressParts[2])}`, { headers: hdrs });
   if (!searchResp.ok) throw new Error(`Pasco search failed: ${searchResp.status}`);
   const searchHtml = await searchResp.text();
 
-  const parcelMatch = searchHtml.match(/href="[^"]*parcel\.aspx\?parcel=([^"&]+)"/i);
-  if (!parcelMatch) throw new Error('Property not found in Pasco County.');
-  const parcelId = parcelMatch[1];
-
-  const detailUrl = `https://search.pascopa.com/parcel.aspx?parcel=${encodeURIComponent(parcelId)}`;
-  const detailResp = await countyFetch(detailUrl, {
-    headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html' }
-  });
-  if (!detailResp.ok) throw new Error(`Pasco detail fetch failed: ${detailResp.status}`);
-  const html = await detailResp.text();
-
-  let justValue = null;
-  const justMatch = html.match(/(?:just\s*value|market\s*value)[^0-9$]*\$?\s*([0-9,]+)/i);
-  if (justMatch) justValue = parseInt(justMatch[1].replace(/,/g, ''), 10);
-
-  let assessedValue = null;
-  const assessedMatch = html.match(/(?:assessed\s*value|assessed)[^0-9$]*\$?\s*([0-9,]+)/i);
-  if (assessedMatch) assessedValue = parseInt(assessedMatch[1].replace(/,/g, ''), 10);
-
-  let taxableValue = null;
-  const taxableMatch = html.match(/(?:taxable\s*value|taxable)[^0-9$]*\$?\s*([0-9,]+)/i);
-  if (taxableMatch) taxableValue = parseInt(taxableMatch[1].replace(/,/g, ''), 10);
-
-  let annualTax = null;
-  const taxMatch = html.match(/(?:total\s*(?:tax|ad\s*valorem)|ad\s*valorem\s*tax)[^0-9$]*\$?\s*([0-9,]+(?:\.[0-9]{2})?)/i);
-  if (taxMatch) annualTax = parseFloat(taxMatch[1].replace(/,/g, ''));
-
-  let millagePerThousand = null;
-  const millMatch = html.match(/(?:millage|mill\s*rate)[^0-9]*([0-9]+\.[0-9]+)/i);
-  if (millMatch) millagePerThousand = parseFloat(millMatch[1]);
-
-  if (!annualTax && millagePerThousand && taxableValue) {
-    annualTax = Math.round(millagePerThousand * taxableValue / 1000 * 100) / 100;
+  // Each result row: map link | "View Parcel Card For <parcel>" | owner | situs address (last cell). Owners are never read.
+  const hits = [];
+  for (const tr of searchHtml.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+    const pm = tr.match(/View Parcel Card For\s*([0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9]{5}-[0-9]{4})/i);
+    if (!pm) continue;
+    const cells = (tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(pinText);
+    hits.push({ parcel: pm[1], situs: cells[cells.length - 1] || '' });
   }
-
-  const isHomesteaded = /homestead\s*exemption[^<]*(?:yes|\$\s*25,000|\$\s*50,000)/i.test(html) ||
-    html.match(/homestead[^<]{0,100}(?:\$25,000|\$50,000)/i) !== null;
-  const homesteadValue = isHomesteaded ? 50000 : 0;
-
-  const yearRawMatch = html.match(/20[0-9]{2}/);
-  const taxYear = yearRawMatch ? parseInt(yearRawMatch[0]) : new Date().getFullYear() - 1;
-
-  let yearBuilt = null;
-  const ybMatch = html.match(/(?:year\s*built|yr\s*built)[^0-9]*((?:19|20)[0-9]{2})/i);
-  if (ybMatch) yearBuilt = parseInt(ybMatch[1]);
-
-  let buildingValue = null;
-  const bvMatch = html.match(/(?:building|improvement)[^0-9$]*\$?\s*([0-9,]+)/i);
-  if (bvMatch) buildingValue = parseInt(bvMatch[1].replace(/,/g, ''), 10);
-
-  let lastSalePrice = null, lastSaleDate = null;
-  const saleMatch = html.match(/(?:sale\s*price|sold\s*for)[^0-9$]*\$?\s*([0-9,]+)/i);
-  if (saleMatch) lastSalePrice = parseInt(saleMatch[1].replace(/,/g, ''), 10);
-  const saleDateMatch = html.match(/(?:sale\s*date)[^0-9]*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})/i);
-  if (saleDateMatch) lastSaleDate = saleDateMatch[1];
-
-  let addressConfirmed = address;
-  const addrMatch = html.match(/(?:site|property|situs)\s*address[^:]*:?\s*([^\n<]{5,60})/i);
-  if (addrMatch) addressConfirmed = addrMatch[1].trim();
-  const addressVerified = !!addrMatch;
-
-  const currentYear = new Date().getFullYear();
-  let isNewConstruction = false, newConstructionReasons = [];
-  if (yearBuilt && yearBuilt >= currentYear - 2) {
-    isNewConstruction = true; newConstructionReasons.push(`Year built: ${yearBuilt}`);
+  if (hits.length === 0) throw new Error('Property not found in Pasco County records. Check the street number and street name.');
+  const norm = (x) => pinNormalizeTokens(x).join(' ');
+  let pool = hits.filter(h => norm(h.situs) === wanted);
+  if (pool.length === 0) pool = hits.filter(h => (norm(h.situs) + ' ').startsWith(wanted + ' '));
+  if (pool.length > 1 && unitNum) {
+    const withUnit = pool.filter(h => pinNormalizeTokens(h.situs).map(w => w.replace(/^0+(?=.)/, '')).includes(unitNum));
+    if (withUnit.length > 0) pool = withUnit;
   }
-  if (lastSalePrice > 0 && buildingValue > 0 && buildingValue < lastSalePrice * 0.20) {
-    isNewConstruction = true; newConstructionReasons.push(`Building assessed at only ${Math.round(buildingValue / lastSalePrice * 100)}% of sale price`);
-  }
+  if (pool.length === 0) throw new Error('Property not found in Pasco County records. Check the street number and street name.');
+  if (pool.length > 1) throw needsUnit(`${pool.length} properties at that address are on record. Please enter the Unit / Apt # to get the right tax bill.`);
+  const { parcel, situs } = pool[0];
+  const rawParcel = parcel.replace(/-/g, '');
+  const reordered = rawParcel.slice(4, 6) + rawParcel.slice(2, 4) + rawParcel.slice(0, 2) + rawParcel.slice(6);
 
-  let year2Estimate = null, year2Basis = null, millageRate = null;
-  if (millagePerThousand) {
-    millageRate = millagePerThousand / 1000;
-    if (lastSalePrice > 0) {
-      const newTaxableValue = Math.max(0, lastSalePrice - 50000);
-      year2Estimate = Math.round(newTaxableValue * millageRate);
-      year2Basis = `Reassessed at $${Math.round(lastSalePrice).toLocaleString()} purchase price, $50K homestead, mill rate ${millagePerThousand.toFixed(4)}`;
+  const detailUrl = `${PA}/parcel.aspx?parcel=${encodeURIComponent(reordered)}`;
+  const estResp = await countyFetch(`${PA}/estimate-taxes.aspx?parcel=${encodeURIComponent(parcel)}`, { headers: hdrs });
+  if (!estResp.ok) throw new Error(`Pasco estimate fetch failed: ${estResp.status}`);
+  const estHtml = await estResp.text();
+  const millRows = pinGridRows(estHtml, 'tblMillage') || [];
+  const adv = millRows.find(r => /^Total Ad Valorem/i.test(r[0] || ''));
+  const advTotal = adv ? pinMoney(adv[adv.length - 1]) : null;
+  const estText = pinText(estHtml);
+  const tm = estText.match(/Total Taxes and Assessments\s*\$?\s*([0-9,]+(?:\.[0-9]{2})?)/i);
+  const totalAll = tm ? pinMoney(tm[1]) : null;
+  const annualTax = totalAll || advTotal;
+  if (!annualTax) throw new Error('Pasco County changed its estimate page, so the tax bill cannot be read right now. Type the monthly property tax yourself with the pencil.');
+  const firstMill = millRows.find(r => /^\$[0-9]/.test(r[2] || ''));
+  const taxableValue = firstMill ? pinMoney(firstMill[2]) : null;
+  const taxYear = (estText.match(/\b(20[0-9]{2})\b[^.]{0,40}(?:tax|estimate)/i) || [])[1];
+
+  // Value details from the parcel card (optional: the tax number above does not depend on them)
+  let justValue = null, assessedValue = null, homesteadAmt = 0, buildingValue = null, yearBuilt = null, lastSalePrice = null, lastSaleDate = null;
+  try {
+    const dResp = await countyFetch(detailUrl, { headers: hdrs });
+    if (dResp.ok) {
+      const html = await dResp.text();
+      const vb = pinGridRows(html, 'tblValueBreakdown') || [];
+      const vrow = (re) => { const r = vb.find(x => re.test(x[0] || '')); return r ? pinMoney(r[1]) : null; };
+      justValue = vrow(/^Just Value/i); buildingValue = vrow(/^Building/i);
+      const tv = pinGridRows(html, 'tblTaxableValues') || [];
+      const trow = (re) => { const r = tv.find(x => re.test(x[0] || '')); return r ? pinMoney(r[1]) : null; };
+      assessedValue = trow(/^Assessed/i);
+      homesteadAmt = Math.abs(trow(/^Homestead/i) || 0);
+      const ym = pinText(html).match(/Year Built\s*:?\s*((?:19|20)[0-9]{2})/i);
+      if (ym) yearBuilt = parseInt(ym[1], 10);
+      const sl = pinGridRows(html, 'tblSaleLines') || [];
+      const real = sl.slice(1).find(r => (pinMoney(r[r.length - 1]) || 0) >= 1000);
+      if (real) { lastSalePrice = pinMoney(real[real.length - 1]); lastSaleDate = real[0]; }
     }
+  } catch (e) { if (/taking too long/.test(String(e && e.message))) throw e; }
+
+  const isHomesteaded = homesteadAmt > 0;
+  const homesteadValue = homesteadAmt;
+  const currentYear = new Date().getFullYear();
+  let isNewConstruction = false; const newConstructionReasons = [];
+  if (yearBuilt && yearBuilt >= currentYear - 2) { isNewConstruction = true; newConstructionReasons.push(`Year built: ${yearBuilt}`); }
+
+  let millageRate = null, millagePerThousand = null;
+  if (advTotal && taxableValue > 0) { millageRate = advTotal / taxableValue; millagePerThousand = parseFloat((millageRate * 1000).toFixed(4)); }
+  let year2Estimate = null, year2Basis = null;
+  if (millageRate && lastSalePrice > 0) {
+    year2Estimate = Math.round(Math.max(0, lastSalePrice - 50000) * millageRate);
+    year2Basis = `Reassessed at $${Math.round(lastSalePrice).toLocaleString()} purchase price, $50K homestead, mill rate ${millagePerThousand.toFixed(4)}`;
   }
 
-  return buildResponse({
-    annualTax, taxYear, assessedVal: assessedValue, marketVal: justValue, taxableVal: taxableValue,
-    addressConfirmed,
-    addressVerified,
+  const result = buildResponse({
+    annualTax, taxYear: taxYear ? parseInt(taxYear, 10) : currentYear, assessedVal: assessedValue, marketVal: justValue, taxableVal: taxableValue,
+    addressConfirmed: [situs, city].filter(Boolean).join(', '),
+    addressVerified: !!situs,
     county: 'Pasco',
     taxRecordLink: detailUrl,
     isNewConstruction, newConstructionReasons,
@@ -1787,6 +1797,9 @@ async function lookupPasco(address, city) {
     lastSalePrice, lastSaleDate, buildingValue, yearBuilt,
     taxHistory: [], assessmentHistory: [],
   });
+  result.is_estimate = true;
+  result._note = 'county estimate; the real bill can differ a few percent (before the 4% pay-early discount)';
+  return result;
 }
 
 // ─────────────────────────────────────────────────────────────────

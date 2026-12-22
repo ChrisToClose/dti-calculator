@@ -105,6 +105,24 @@ function manateeSite(url, opts) {
   }
   return new Response('?', { status: 404 });
 }
+/* A fake Pasco Property Appraiser: the search form's hidden key is "MWI" (the old Worker hardcoded K\\I, which the county now refuses). */
+let pascoParcels = [];
+function pascoSite(url) {
+  const u = new URL(url);
+  if (u.pathname === '/' || u.pathname === '') return new Response('<form><input type="hidden" name="pid" value="add"><input type="hidden" name="key" value="MWI"></form>', { status: 200 });
+  if (u.pathname.endsWith('default.aspx')) {
+    if (u.searchParams.get('key') !== 'MWI') return new Response('<html><body>No records</body></html>', { status: 200 });
+    const num = u.searchParams.get('add1'), st = String(u.searchParams.get('add2') || '').toUpperCase();
+    const rows = pascoParcels.filter((p) => p.situs.startsWith(num + ' ') && p.situs.includes(st)).map((p) => `<tr><td><a href="map.aspx">View on Map Parcel ${p.dash}</a></td><td><a href="parcel.aspx?parcel=${p.id}">View Parcel Card For ${p.dash}</a></td><td>SECRET OWNER</td><td>${p.situs}</td></tr>`);
+    return new Response('<table>' + rows.join('') + '</table>', { status: 200 });
+  }
+  const p = pascoParcels.find((x) => x.dash === u.searchParams.get('parcel') || x.id === u.searchParams.get('parcel'));
+  if (!p) return new Response('', { status: 404 });
+  if (u.pathname.endsWith('estimate-taxes.aspx')) {
+    return new Response(`<table id="tblMillage"><tr><th>Authority Name</th><th>Type</th><th>Taxable Value</th><th>Millage Rate</th><th>Estimated Taxes</th></tr><tr><td>County</td><td>County</td><td>$${p.taxable.toLocaleString()}</td><td>7.4</td><td>$1.00</td></tr><tr><td>Total Ad Valorem Taxes</td><td>$${p.adv.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr></table><p>Total Taxes and Assessments $${p.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>`, { status: 200 });
+  }
+  return new Response(`<table id="tblValueBreakdown"><tr><th>Value type</th><th>Amount</th></tr><tr><td>Just Value</td><td>$${p.just.toLocaleString()}</td></tr><tr><td>Building</td><td>$${(p.just - 30000).toLocaleString()}</td></tr></table><table id="tblTaxableValues"><tr><th>Metric</th><th>Non-School</th><th>School</th></tr><tr><td>Assessed</td><td>$${p.just.toLocaleString()}</td><td>$${p.just.toLocaleString()}</td></tr><tr><td>Homestead Exemption</td><td>-$${p.hs.toLocaleString()}</td><td>-$25,000</td></tr><tr><td>Taxable Value</td><td>$${p.taxable.toLocaleString()}</td><td>$1</td></tr></table><table id="tblSaleLines"><tr><th>Month/Year</th><th>Book/Page</th><th>Type</th><th>DOR</th><th>Cond</th><th>Amount</th></tr><tr><td>5/2024</td><td>x</td><td>Deed</td><td>01</td><td>I</td><td>$0</td></tr><tr><td>7/2019</td><td>x</td><td>Warranty Deed</td><td>01</td><td>I</td><td>$310,000</td></tr></table>`, { status: 200 });
+}
 let realieAnswer = { status: 200, body: { property: {
   propertyIdentification: { county: 'MIAMI-DADE', currentOwner: { ownerName: 'SECRET OWNER' } },
   propertyLocation: { addressFull: '1 TEST ST APT 5, MIAMI, FL 33101', unitNumberStripped: '5' },
@@ -114,6 +132,7 @@ globalThis.fetch = async function (url, opts) {
   url = String(url);
   if (url.includes('pinellas.floridatax.us')) return pinellasSite(url, opts);
   if (url.includes('manateepao.gov')) return manateeSite(url, opts);
+  if (url.includes('search.pascopa.com')) return pascoSite(url);
   if (url.includes('api.emailjs.com')) { lastEmail = JSON.parse(arguments[1].body); if (emailjsStatus !== 200) return new Response('Nope', { status: emailjsStatus }); emailsSent++; return new Response('OK', { status: 200 }); }
   if (url.includes('places.googleapis.com/v1/places:autocomplete')) { googleCalls++; lastGoogleBody = JSON.parse(arguments[1].body); return new Response(JSON.stringify({ suggestions: [
     { placePrediction: { placeId: 'ChIJ_abcdefghij123', text: { text: '4900 Brittany Dr S, St. Petersburg, FL, USA' }, structuredFormat: { mainText: { text: '4900 Brittany Dr S' }, secondaryText: { text: 'St. Petersburg, FL, USA' } } } },
@@ -403,6 +422,30 @@ async function lookup(env, body) {
   r = await ask('99999 Nowhere Blvd');
   check('Manatee: address not on record → plain "not found"', /not found/i.test(r.error || '') && r.needs_unit === undefined, JSON.stringify(r));
 }
+/* 12d. Pasco: reads the search form's key, matches the street, takes the county's Estimate Taxes page (incl. non-ad valorem), flags it as an estimate */
+{
+  const env = baseEnv(); env.LOOKUP_KV = fakeKV();
+  const ask = async (address, unit) => (await lookup(env, { address, unit: unit || '', state: 'FL', county: 'Pasco', city: 'New Port Richey' })).body;
+  pascoParcels = [
+    { id: '1626360060000007090', dash: '36-26-16-0060-00000-7090', situs: '10001 MILANO DRIVE', just: 996080, hs: 51411, taxable: 944669, adv: 16052.11, total: 16626.79 },
+    { id: '1626360060000007091', dash: '36-26-16-0060-00000-7091', situs: '10001 MILANO COURT', just: 400000, hs: 0, taxable: 400000, adv: 8000, total: 8000 },
+    { id: '1626050030207000100', dash: '05-26-16-0030-20700-0100', situs: '5310 MAIN STREET', just: 382609, hs: 0, taxable: 382609, adv: 8604.57, total: 9539.91 },
+    { id: '1425010000001000001', dash: '01-25-14-0000-00100-0001', situs: '700 BAY DRIVE 101', just: 200000, hs: 0, taxable: 200000, adv: 3000, total: 3100 },
+    { id: '1425010000001000002', dash: '01-25-14-0000-00100-0002', situs: '700 BAY DRIVE 102', just: 210000, hs: 0, taxable: 210000, adv: 3200, total: 3300 },
+  ];
+  let r = await ask('10001 Milano Dr');
+  check('Pasco: finds the home with the key read from the search page, tax = estimate total incl. non-ad valorem, labeled as an estimate', r.annual_tax === 16626.79 && r.is_estimate === true && /estimate/i.test(r._note || '') && r.county === 'Pasco', JSON.stringify(r));
+  check('Pasco: reads value, homestead and last real sale (not the $0 transfer)', r.just_value === 996080 && r.is_homesteaded === true && r.homestead_value === 51411 && r._internal.last_sale_price === 310000, JSON.stringify(r));
+  check('Pasco: matched street → no "is this the right property?" question and no owner name leaked', r.needs_confirmation === false && !/SECRET/.test(JSON.stringify(r)), JSON.stringify(r));
+  r = await ask('5310 Main St');
+  check('Pasco: non-homesteaded home uses its own total ($9,539.91)', r.annual_tax === 9539.91 && r.is_homesteaded === false, JSON.stringify(r));
+  r = await ask('700 Bay Dr');
+  check('Pasco: two units at one address → asks for the Unit / Apt # (needs_unit)', r.needs_unit === true, JSON.stringify(r));
+  r = await ask('700 Bay Dr', '102');
+  check('Pasco: unit typed → that unit', r.annual_tax === 3300 && !r.error, JSON.stringify(r));
+  r = await ask('99999 Nowhere Blvd');
+  check('Pasco: not on record → plain "not found"', /not found/i.test(r.error || '') && r.needs_unit === undefined, JSON.stringify(r));
+}
 /* 12a. Pinellas numbers come from the Tax Collector bill: FULL-PRICE tax (not the discounted "Charged"), exemptions, millage */
 {
   const env = baseEnv(); env.LOOKUP_KV = fakeKV();
@@ -452,7 +495,7 @@ async function lookup(env, body) {
 /* 13. Q5 — the 3 scraper counties report whether the address came from the county (no echoing the typed one) */
 {
   check('Q5: Hillsborough flags when the county gave no address', /addressVerified: !!countySite/.test(src));
-  check('Q5: Pasco flags when the county gave no address', /const addressVerified = !!addrMatch;/.test(src));
+  check('Q5: Pasco flags when the county gave no address', /addressVerified: !!situs,/.test(src));
   check('Q5: Manatee flags when the county gave no address', /addressVerified: !!matchedLine,/.test(src));
 }
 /* 14. ADDR1 Google address autocomplete */
