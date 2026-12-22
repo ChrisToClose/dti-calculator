@@ -209,7 +209,7 @@ async function readScreen(page, pattern) {
         cddActive: S.cddActive, cddAnnual: S.cddAnnual,
         countyMillRate: S.countyMillRate, pmiOverride: S.pmiOverride, ficoVal: S.ficoVal,
         rentalActive: S.rentalActive, grossRent: S.grossRent, departingPitia: S.departingPitia,
-        taxOverride: S.taxOverride, insOverride: S.insOverride, homestead: S.homestead,
+        taxOverride: S.taxOverride, insOverride: S.insOverride, propType: S.propType, homestead: S.homestead,
       });
       const url = new URL(buildClientUrl());
       url.searchParams.set('ts', date);

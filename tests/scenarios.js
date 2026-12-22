@@ -32,6 +32,12 @@ module.exports = [
   { id: 'conv-tax-ins-actual', note: 'Actual tax bill + insurance quote replace estimates',
     in: { ...PINELLAS, loanType: 'CONV', purchasePrice: 400000, downPct: 10, rate: 6.75, income: 12000, otherDebts: 500, taxOverride: 481, insOverride: 310 } },
 
+  { id: 'conv-townhome-ins', note: 'Townhome insurance estimate (0.7% of the price a year), PROP-TYPE Dec 21, 2026',
+    in: { ...PINELLAS, loanType: 'CONV', purchasePrice: 550000, downPct: 10, rate: 6.75, income: 14000, otherDebts: 400, propType: 'TOWN' } },
+
+  { id: 'conv-condo-ins', note: 'Condo insurance estimate (0.45% of the price a year), PROP-TYPE Dec 21, 2026',
+    in: { ...PINELLAS, loanType: 'CONV', purchasePrice: 304000, downPct: 5, rate: 6.75, income: 9000, otherDebts: 300, hoa: 663, propType: 'CONDO' } },
+
   { id: 'conv-15yr', note: '15-year term',
     in: { ...PINELLAS, loanType: 'CONV', purchasePrice: 350000, downPct: 25, termYears: 15, rate: 6.25, income: 14000, otherDebts: 300 } },
 

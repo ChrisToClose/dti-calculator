@@ -466,6 +466,11 @@ async function post(env, path, body) {
     const rec4 = r4.body && r4.body.id ? JSON.parse(env.LOOKUP_KV.m.get('link:' + r4.body.id)) : { p: {} };
     check('the price a tax amount belongs to (tqp) is stored with the link', r4.status === 200 && rec4.p.tqp === '400000' && rec4.p.tax === '250' && rec4.p.pp === '500000', JSON.stringify(rec4.p));
   }
+  {  /* property type (Dec 21, 2026): pt (CONDO, TOWN or HOUSE, for the insurance estimate) is kept with the link */
+    const r5 = await post(env, '/link-create', { params: { pp: '550000', dp: '10', inc: '14000', dbt: '400', rt: '6.75', nm: 'Sam', cn: 'Pinellas', mr: '17.43', pt: 'TOWN' }, pin: 'correct horse 42' });
+    const rec5 = r5.body && r5.body.id ? JSON.parse(env.LOOKUP_KV.m.get('link:' + r5.body.id)) : { p: {} };
+    check('the property type (pt) is stored with the link', r5.status === 200 && rec5.p.pt === 'TOWN' && rec5.p.pp === '550000', JSON.stringify(rec5.p));
+  }
   {  /* lender address (Dec 1, 2026): ad (the house's address) is kept, capped at 120 characters */
     const addr = '456 Oak Ave, St. Petersburg, FL';
     const r3 = await post(env, '/link-create', { params: Object.assign({}, P, { ad: addr }), pin: 'correct horse 42' });

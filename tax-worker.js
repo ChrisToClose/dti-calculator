@@ -133,6 +133,7 @@ const NEEDS_FACEID_MSG = 'For your security, adding or removing a Face ID device
 const LINK_FIELDS = ['pp', 'dp', 'lt', 'tm', 'inc', 'dbt', 'rt', 'rr', 'cn', 'mr', 'tax', 'ins', 'hoa', 'hs',
   'fld', 'fi', 'cdd', 'ca', 'ren', 'grn', 'pit', 'pmi', 'pqp', 'pqd', 'fco', 'nm', 'nm2', 'ts',   // nm2 = co-borrower first name (Nov 16, 2026)
   'ad',    // ad = the address of the specific house, when Chris loads one (Dec 1, 2026) — never the client's own home
+  'pt',    // pt = property type for the insurance estimate: CONDO, TOWN or HOUSE (HOUSE travels as nothing) (Dec 21, 2026)
   'nt',    // nt = 1 when the lender left property tax out of the link on purpose (Dec 20, 2026); then no cn, mr or tax travels
   'txe', 'ine', 'fla', 'pme',   // MARK-EST (Dec 21, 2026): tax / insurance / PMI quote marked as an estimate; flood marked as actual
   'tqp',   // tqp = the price a tax amount belongs to, on a link with no county, once the client has moved the price (Dec 20, 2026)

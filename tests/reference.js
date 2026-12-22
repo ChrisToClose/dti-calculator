@@ -11,7 +11,8 @@
 
 const RULES = {
   homesteadExemption: 50000,          // FL standard homestead exemption
-  insuranceAnnualPctOfPrice: 0.005,   // default insurance estimate
+  // default insurance estimate by property type (PROP-TYPE, Dec 21, 2026; provisional until real premiums replace them)
+  insuranceAnnualPctOfPrice: { CONDO: 0.0045, TOWN: 0.007, HOUSE: 0.0075 },
   fhaUpfrontMip: 0.0175,              // financed into the loan
   fhaAnnualMip: 0.0055,               // on the total (financed) loan
   usdaUpfrontFee: 0.01,               // financed into the loan
@@ -66,7 +67,7 @@ function reference(s) {
     tax = taxable * s.countyMillRate / 1000 / 12;
   }
 
-  const ins = s.insOverride != null ? s.insOverride : s.purchasePrice * RULES.insuranceAnnualPctOfPrice / 12;
+  const ins = s.insOverride != null ? s.insOverride : s.purchasePrice * RULES.insuranceAnnualPctOfPrice[s.propType || 'HOUSE'] / 12;
 
   let mi = 0;
   if (s.loanType === 'CONV' && s.downPct < 20) {
