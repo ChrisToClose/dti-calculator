@@ -29,6 +29,7 @@ let turnstileAnswer = { success: true, hostname: 'christoclose.github.io' };
 let realieCalls = 0;
 let pinellasAccounts = [];   // fake Pinellas Tax Collector accounts (see acct() below)
 let pinellasDown = null;     // null = county site answers normally; 'http-500' / 'html' / 'no-tables' = it is broken
+let pinellasBlankMany = false; // true = like the real county: a search that matches several units gets a BLANK page
 let pinellasFailNext = 0;   // fail this many county requests with a 503, then behave
 let pinellasSearches = [];   // what was typed into the county search box
 let googleCalls = 0, lastGoogleBody = null;
@@ -74,6 +75,7 @@ function pinellasSite(url, opts) {
     const q = form.get('ctl00$MainContent$txtSearchCriteria').toUpperCase().trim();
     pinellasSearches.push(q);
     const hits = pinellasAccounts.filter((a) => a.street.toUpperCase().startsWith(q));
+    if (pinellasBlankMany && hits.length > 1 && !hits.some((a) => a.street.toUpperCase() === q)) return new Response('<html><body>Search the tax rolls</body></html>', { status: 200 });
     return new Response(hits.length ? siteResultsHtml(hits.slice(0, 10), hits.length) : '<html><span>No Records Found</span></html>', { status: 200 });
   }
   if (u.pathname === '/PropertyDetail') {
@@ -336,6 +338,24 @@ async function lookup(env, body) {
   pinellasAccounts = [acct('300 PINE ST', { type: 'Real Estate' }), acct('300 PINE ST', { type: 'Real Estate' })];
   r = await ask('300 Pine St');
   check('two accounts at one address → asks for the unit', /2 accounts/.test(r.error || ''), JSON.stringify(r));
+}
+/* 12b. Unit required: a big building makes the county answer with a blank page; the Worker must say "enter the unit" and flag it */
+{
+  const env = baseEnv(); env.LOOKUP_KV = fakeKV();
+  const ask = async (address, unit) => (await lookup(env, { address, unit: unit || '', state: 'FL', county: 'Pinellas', city: 'St Petersburg' })).body;
+  pinellasBlankMany = true;
+  pinellasAccounts = [acct('4900 BRITTANY DR S 409'), acct('4900 BRITTANY DR S 410'), acct('4900 BRITTANY DR S 411')];
+  let r = await ask('4900 Brittany Dr S');
+  check('blank county page + no unit typed → asks for the Unit / Apt # and flags needs_unit', r.needs_unit === true && /Unit \/ Apt #/.test(r.error || ''), JSON.stringify(r));
+  check('that answer is not the generic "not found" and not the "county down" message', !/not found/i.test(r.error || '') && !/aren't answering/i.test(r.error || ''), JSON.stringify(r));
+  r = await ask('4900 Brittany Dr S', '410');
+  check('same building with the unit typed → finds the bill, no needs_unit', r.needs_unit === undefined && !r.error && /UNIT 410/.test(r.address_confirmed || ''), JSON.stringify(r));
+  r = await ask('99999 Nowhere Blvd');
+  check('an address that truly does not exist → plain "not found", NOT flagged as needing a unit', /not found/i.test(r.error || '') && r.needs_unit === undefined, JSON.stringify(r));
+  pinellasBlankMany = false;
+  pinellasAccounts = [acct('200 OCEAN DR 5'), acct('200 OCEAN DR 6')];
+  r = await ask('200 Ocean Dr');
+  check('building the county does list (several units) → asks for the unit and flags needs_unit', r.needs_unit === true && /2 units/.test(r.error || ''), JSON.stringify(r));
 }
 /* 12a. Pinellas numbers come from the Tax Collector bill: FULL-PRICE tax (not the discounted "Charged"), exemptions, millage */
 {

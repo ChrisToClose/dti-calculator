@@ -278,7 +278,7 @@ export default {
 
       } catch (err) {
         console.error('County PA lookup error:', err);
-        return new Response(JSON.stringify({ error: err.message || 'Something went wrong. Please try again.' }), {
+        return new Response(JSON.stringify({ error: err.message || 'Something went wrong. Please try again.', ...(err && err.needsUnit ? { needs_unit: true } : {}) }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -1400,6 +1400,13 @@ function pinDown(code, ...detail) {
   return err;
 }
 
+// An answer that means "this address needs a Unit / Apt #": the page uses the flag to highlight the Unit box.
+function needsUnit(message) {
+  const err = new Error(message);
+  err.needsUnit = true;
+  return err;
+}
+
 // A bad answer from the county is often a brief hiccup: try one more time before giving up.
 // A slow site (timeout) is not retried, so nobody waits twice as long.
 const PINELLAS_RETRY_MS = 800;
@@ -1501,7 +1508,10 @@ async function pinSearch(keywords, headers) {
     });
   }
   const total = (html.match(/of\s+([\d,]+)\s+records found/i) || [])[1];
-  return { cards, total: total ? Number(total.replace(/,/g, '')) : cards.length, cookie };
+  // The county answers a search it can't narrow down (a big building, a very common street) with a BLANK page:
+  // no cards, no "No Records Found", no "Showing records". That is different from an address that truly isn't there.
+  const blank = cards.length === 0 && !/No Records Found/i.test(html) && !/Showing records/i.test(html);
+  return { cards, total: total ? Number(total.replace(/,/g, '')) : cards.length, cookie, blank };
 }
 
 async function lookupPinellas(address, city, unit) {
@@ -1532,15 +1542,20 @@ async function lookupPinellas(address, city, unit) {
   // ── Search the county site: the full street first, then number + street name only ──
   const attempts = [unitKey ? `${targetAddr} ${unitNum}` : targetAddr];
   if (!unitKey && coreWord && `${streetNum} ${coreWord}` !== attempts[0]) attempts.push(`${streetNum} ${coreWord}`);
-  let found = null;
+  let found = null, sawBlank = false;
   for (const keywords of attempts) {
     const res = await pinSearch(keywords, headers);
     if (res.cards.length > 0) { found = res; break; }
+    if (res.blank) sawBlank = true;
   }
   if (!found) {
+    if (!unitKey && sawBlank) {
+      // The county couldn't pick one property for this address: almost always a building with many units.
+      throw needsUnit('This address matches several properties at the county. If it is a condo or apartment, enter the Unit / Apt # so we pull the right tax bill. Otherwise add the full street name with direction and type, like 4900 Brittany Dr S.');
+    }
     throw new Error(unitKey
       ? `Property not found in Pinellas County records. Check the street number, street name and unit ${unitNum}.`
-      : 'Property not found in Pinellas County records. Check the street number and street name. For a condo, enter the Unit / Apt #.');
+      : 'Property not found in Pinellas County records. Check the street number and street name.');
   }
 
   // ── Narrow to the right property (handles N/S/E/W and St vs Street) ──
@@ -1563,12 +1578,12 @@ async function lookupPinellas(address, city, unit) {
     // Same building, different last word (the unit) → ask for the unit rather than blaming the street.
     const stripLast = l => pinNormalizeTokens(l).slice(0, -1).join(' ');
     if (remainingLines.every(l => stripLast(l) === wantedLine)) {
-      throw new Error(`${stripLast(remainingLines[0])} has ${remainingLines.length} units on record. Please enter the Unit / Apt # to get the right tax bill.`);
+      throw needsUnit(`${stripLast(remainingLines[0])} has ${remainingLines.length} units on record. Please enter the Unit / Apt # to get the right tax bill.`);
     }
     throw new Error(`More than one Pinellas street matches: ${remainingLines.slice(0, 4).join('; ')}. Please enter the full street name including direction (N/S/E/W).`);
   }
   if (candidates.length > 1) {
-    throw new Error(`${remainingLines[0]} has ${candidates.length} accounts on record. Please enter the Unit / Apt # to get the right tax bill.`);
+    throw needsUnit(`${remainingLines[0]} has ${candidates.length} accounts on record. Please enter the Unit / Apt # to get the right tax bill.`);
   }
   if (found.total > found.cards.length && exact.length === 0) {
     // A common street name filled the first page and our property wasn't on it.

@@ -536,6 +536,45 @@ async function readScreen(page, pattern) {
   if (M.afterYes !== '400.00') failures.push(`Q5: "Yes, use this property" should fill 400.00/mo, got "${M.afterYes}"`);
   if (M.exactFill !== '400.00' || !M.askHiddenForExact) failures.push(`Q5: an exact match should fill straight away, got "${M.exactFill}"`);
 
+  /* M2. Unit required (Chris, Dec 21, 2026): when the Worker says the address needs a Unit / Apt #, the Unit box
+         turns red, says "required" and gets the cursor; typing a unit or looking up again puts it back to normal */
+  await client.goto(BASE);
+  const MU = await client.evaluate(async () => {
+    const out = {};
+    const panel = document.getElementById('tax-lookup-panel');
+    if (panel && panel.style.display === 'none') toggleTaxLookup();   // the box can only take the cursor when the panel is open, as it is when a client looks up
+    const unit = document.getElementById('realie-unit');
+    document.getElementById('realie-address').value = '4900 Brittany Dr S';
+    document.getElementById('realie-county').value = 'Pinellas';
+    const fail = (obj) => async () => ({ ok: false, status: 500, text: async () => JSON.stringify(obj) });
+    out.startPlaceholder = unit.placeholder;
+    window.fetch = fail({ error: 'This address matches several properties at the county. Enter the Unit / Apt #.', needs_unit: true });
+    await lookupRealieAddress();
+    out.statusText = document.getElementById('realie-status').textContent;
+    out.requiredPlaceholder = unit.placeholder;
+    out.requiredBorder = unit.style.borderColor;
+    out.focused = document.activeElement === unit;
+    unit.value = '4'; unit.dispatchEvent(new Event('input', { bubbles: true }));
+    out.afterTyping = { placeholder: unit.placeholder, border: unit.style.borderColor };
+    // an ordinary "not found" must NOT turn the box red
+    unit.value = '';
+    window.fetch = fail({ error: 'Property not found in Pinellas County records. Check the street number and street name.' });
+    await lookupRealieAddress();
+    out.plainBorder = unit.style.borderColor; out.plainPlaceholder = unit.placeholder;
+    // red box, then another lookup attempt → back to normal while it runs
+    window.fetch = fail({ error: 'needs unit', needs_unit: true });
+    await lookupRealieAddress();
+    window.fetch = fail({ error: 'Property not found in Pinellas County records.' });
+    await lookupRealieAddress();
+    out.afterRetry = unit.style.borderColor;
+    return out;
+  });
+  if (!/optional/.test(MU.startPlaceholder)) failures.push(`UNIT-REQ: the Unit box should start as optional, says "${MU.startPlaceholder}"`);
+  if (!/Unit \/ Apt #/.test(MU.statusText) || !/required/.test(MU.requiredPlaceholder) || !MU.requiredBorder || !MU.focused) failures.push(`UNIT-REQ: needs_unit should show the message, mark the Unit box required (red) and put the cursor there (${JSON.stringify(MU)})`);
+  if (MU.afterTyping.border || !/optional/.test(MU.afterTyping.placeholder)) failures.push(`UNIT-REQ: typing a unit should clear the red box (${JSON.stringify(MU.afterTyping)})`);
+  if (MU.plainBorder || !/optional/.test(MU.plainPlaceholder)) failures.push(`UNIT-REQ: an ordinary "not found" must not mark the Unit box (${JSON.stringify(MU)})`);
+  if (MU.afterRetry) failures.push(`UNIT-REQ: a new lookup should clear the red box (${JSON.stringify(MU)})`);
+
   /* DB. Debts, one box per debt (Chris, Nov 16, 2026): type 400, 24, 80, 119 in their own boxes → $623 total;
          change or remove one → the total follows; the link carries only the total. */
   {
